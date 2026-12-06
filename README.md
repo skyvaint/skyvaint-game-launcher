@@ -36,9 +36,11 @@ Your settings and accounts are saved in `%APPDATA%\SkyvaintGameLauncher` on your
 - **Desktop widgets:**
   - Clock (digital, stacked, minimal, analog), music player, performance (graphs, bars, rings, text), network, calendar, your own text with live values, picture, app grid, desktop icon, date, note and countdown.
   - Everything about each one is yours: font (any installed one), weight, letter case, text size and every colour; background (glass, your colour, gradient, accent, picture or none), corners and border.
-  - 3D: tilt, leaning towards the mouse, a shine that follows it, a solid depth side, bevel, coloured shadow or glow, reflection and turn. Ten quick looks to start from.
+  - A separate font for numbers and for labels, label styles, an accent mark (tick, line, bar, corner brackets) and textures (grain, scan lines, dots, grid).
+  - 3D: tilt, leaning towards the mouse, a shine that follows it, a solid depth side, bevel, coloured shadow or glow, reflection and turn. Twelve quick looks to start from.
   - App grids are edited icon by icon: name, picture, size, tile colour, name colour, sound. Tiles, hover effects and 3D depth for the grid.
   - Unlock to drag them anywhere (with an optional snap grid) and drag a corner or Ctrl + wheel to resize. Duplicate, copy one look to all, or share your whole layout as a code.
+- **Game cards:** Settings → CARDS changes every part of the covers: shape, size, spacing, corners, frame, shadow, reflection, outline, glow, mouse-over effect, shine, and the names (where, font, size, weight, case, colours).
 - **Rainmeter skins inside the launcher:** the launcher runs .ini skins itself, no Rainmeter needed. Import a .rmskin, change the skin's own variables (colours get colour pickers) and give it the same size, colour and 3D options as the other widgets. Covers the usual meters, measures, shapes and bangs, with now playing, system info, power, audio, web parser and a few more plugins built in. Plugin DLLs and Lua scripts are never run.
 - **Discord Rich Presence:** you write the text and buttons yourself.
 - **Looks:**

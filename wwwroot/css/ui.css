@@ -933,3 +933,37 @@ body.gv-glow .gv-card.on .gv-cover, body.gv-glow .gv-card:hover .gv-cover { box-
 body[data-gv-hover="grow"] .gv-card:hover .gv-cover { transform: scale(1.05); }
 body[data-gv-hover="tilt"] .gv-card:hover .gv-cover { transform: perspective(40rem) rotateX(6deg) rotateY(-6deg) scale(1.03); }
 body.gv-nonames .gv-card b, body.gv-nonames .gv-card small { display: none; }
+/* Card designs, every part (Settings → CARDS; the variables and data-* come from explore.js syncCard). Animates only transform and opacity. */
+body[data-gv-shape] .gv-grid { grid-template-columns: repeat(auto-fill, minmax(var(--gv-size, 9.5rem), 1fr)); } .gv-grid { gap: calc(1.1rem * var(--gv-gap, 1)) calc(.9rem * var(--gv-gap, 1)); }
+.gv-card { position: relative; }
+.gv-cover { position: relative; background: var(--gv-coverbg, #1b1b22); box-shadow: var(--gv-rest); transition: transform .4s var(--soft, ease), opacity .25s ease; }
+body[data-gv-shape="custom"] .gv-cover { aspect-ratio: var(--gv-ratio, .75); }
+body.gv-framed .gv-cover { padding: var(--gv-frame); background: var(--gv-framec); }
+body.gv-framed .gv-cover .gv-img, body.gv-framed .gv-cover .gv-noart { border-radius: calc(var(--gv-r, .55rem) * .5); }
+body.gv-framed .gv-cover .gv-noart { background: var(--gv-coverbg, #1b1b22); }
+body[data-gv-border="white"] .gv-card.on .gv-cover { box-shadow: 0 0 0 var(--gv-bw, 2px) #fff, 0 .7rem 1.6rem rgba(0, 0, 0, .5); }
+body[data-gv-border="accent"] .gv-card.on .gv-cover { box-shadow: 0 0 0 var(--gv-bw, 2px) var(--accent), 0 .7rem 1.6rem rgba(0, 0, 0, .5); }
+body[data-gv-border="custom"] .gv-card.on .gv-cover { box-shadow: 0 0 0 var(--gv-bw, 2px) var(--gv-bc, #fff), 0 .7rem 1.6rem rgba(0, 0, 0, .5); }
+body.gv-glow .gv-card.on .gv-cover, body.gv-glow .gv-card:hover .gv-cover { box-shadow: 0 0 0 var(--gv-bw, 2px) var(--gv-glowc, var(--accent)), 0 0 var(--gv-glows, 1.6rem) var(--gv-glowc, var(--accent)); }
+body[data-gv-hover="lift"] .gv-card:hover .gv-cover { transform: translateY(calc(-3px * var(--gv-ha, 1))); }
+body[data-gv-hover="grow"] .gv-card:hover .gv-cover { transform: scale(calc(1 + .05 * var(--gv-ha, 1))); }
+body[data-gv-hover="tilt"] .gv-card:hover .gv-cover { transform: perspective(40rem) rotateX(calc(6deg * var(--gv-ha, 1))) rotateY(calc(-6deg * var(--gv-ha, 1))) scale(1.03); }
+body[data-gv-hover="none"] .gv-card:hover .gv-cover { transform: none; }
+body.gv-dim .gv-card:not(.on):not(:hover) .gv-cover { opacity: var(--gv-dimv, 1); }
+body.gv-mono .gv-card:not(.on):not(:hover) .gv-img { filter: grayscale(1); }
+body.gv-reflect .gv-cover { -webkit-box-reflect: below 4px linear-gradient(transparent 68%, rgba(255, 255, 255, .22)); }
+body.gv-reflect .gv-grid { row-gap: calc(1.1rem * var(--gv-gap, 1) + var(--gv-size, 9.5rem) * .3); }
+body.gv-shine .gv-cover::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .3) 48%, transparent 62%); opacity: 0; transform: translateX(-70%); transition: transform .7s var(--soft, ease), opacity .3s ease; }
+body.gv-shine .gv-card:hover .gv-cover::before { opacity: 1; transform: translateX(70%); }
+.gv-card b { font-family: var(--gv-nf, var(--body)); font-size: calc(.85rem * var(--gv-ns, 1)); font-weight: var(--gv-nw, 600); color: var(--gv-nc, #f2f2f2); text-transform: var(--gv-nt, none); text-align: var(--gv-na, left); }
+.gv-card small { color: var(--gv-sc, #8a8a8a); text-align: var(--gv-na, left); }
+body.gv-nosub .gv-card small { display: none; }
+body[data-gv-names="over"] .gv-cover::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(transparent 45%, rgba(0, 0, 0, .78)); }
+body[data-gv-names="over"] .gv-card b, body[data-gv-names="over"] .gv-card small { position: absolute; left: .7rem; right: .7rem; z-index: 3; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+body[data-gv-names="over"] .gv-card b { bottom: 1.45rem; }
+body[data-gv-names="over"].gv-nosub .gv-card b { bottom: .7rem; }
+body[data-gv-names="over"] .gv-card small { bottom: .65rem; }
+body[data-gv-names="over"] .gv-card:hover b, body[data-gv-names="over"] .gv-card:hover small { transform: translateY(calc(-3px * var(--gv-ha, 1))); }
+body[data-gv-names="over"][data-gv-hover="grow"] .gv-card:hover b, body[data-gv-names="over"][data-gv-hover="grow"] .gv-card:hover small,
+body[data-gv-names="over"][data-gv-hover="tilt"] .gv-card:hover b, body[data-gv-names="over"][data-gv-hover="tilt"] .gv-card:hover small,
+body[data-gv-names="over"][data-gv-hover="none"] .gv-card:hover b, body[data-gv-names="over"][data-gv-hover="none"] .gv-card:hover small { transform: none; }

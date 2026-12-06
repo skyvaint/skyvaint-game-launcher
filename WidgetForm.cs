@@ -47,7 +47,10 @@ sealed class WidgetForm : Form
     sealed class Look
     {
         public string Style = "glass", Font = "", Weight = "", Case = "", Align = "left", Layout = "";
-        public Color? Bg, Bg2, Ink, Sub, Acc, BorderColor, ShadowColor, DepthColor, TileColor, LabelColor;
+        // Fonts by role (big numbers, small labels), how labels are written, the accent mark and a surface texture.
+        public string NumFont = "", LabelFont = "", LabelStyle = "plain", Marker = "none", Texture = "none";
+        public float TextureStrength = 1;
+        public Color? Bg, Bg2, Ink, Sub, Acc, BorderColor, ShadowColor, DepthColor, TileColor, LabelColor, MarkerColor;
         public float BgAlpha = -1, BgAngle = 90, Radius = 16, Border, TextSize = 1;
         public string BgImage = "";
         public bool TextShadow, Bevel, Glare, ClickThrough;
@@ -102,15 +105,20 @@ sealed class WidgetForm : Form
         accent = Hex(theme?["accent"]?.ToString(), accent);
         accent2 = Hex(theme?["accent2"]?.ToString(), accent2);
         themeBg = Hex(theme?["bg"]?.ToString(), themeBg);
+        var style = S(w, "style", kind is "icon" ? "none" : "studio");
+        bool studio = style == "studio";
         var l = new Look
         {
-            Style = S(w, "style", kind is "icon" ? "none" : "glass"),
+            Style = style,
+            NumFont = S(w, "numFont", studio ? "Bahnschrift" : ""), LabelFont = S(w, "labelFont"),
+            LabelStyle = S(w, "labelStyle", studio ? "tag" : "plain"), Marker = S(w, "marker", studio ? "tick" : "none"), Texture = S(w, "texture", "none"),
+            TextureStrength = F(w, "textureStrength", 1, 0.2f, 3f), MarkerColor = Col(w, "markerColor"),
             Font = S(w, "font"), Weight = S(w, "weight"), Case = S(w, "textCase"), Align = S(w, "align", "left"), Layout = S(w, "layout"),
             Bg = Col(w, "bgColor"), Bg2 = Col(w, "bgColor2"), Ink = Col(w, "textColor"), Sub = Col(w, "subColor"), Acc = Col(w, "accentColor"),
             BorderColor = Col(w, "borderColor"), ShadowColor = Col(w, "shadowColor"), DepthColor = Col(w, "depthColor"), TileColor = Col(w, "tileColor"), LabelColor = Col(w, "labelColor"),
-            BgAlpha = F(w, "bgAlpha", -1, -1, 1), BgAngle = F(w, "bgAngle", 90, -360, 360), Radius = F(w, "radius", 16, 0, 200), Border = F(w, "border", 0, 0, 20), TextSize = F(w, "textSize", 1, 0.4f, 3f),
+            BgAlpha = F(w, "bgAlpha", -1, -1, 1), BgAngle = F(w, "bgAngle", 90, -360, 360), Radius = F(w, "radius", studio ? 4 : 16, 0, 200), Border = F(w, "border", 0, 0, 20), TextSize = F(w, "textSize", 1, 0.4f, 3f),
             BgImage = S(w, "bgImage"),
-            TextShadow = B(w, "textShadow", S(w, "style", "glass") == "none"), Bevel = B(w, "bevel", false), Glare = B(w, "glare", false), ClickThrough = B(w, "clickThrough", false),
+            TextShadow = B(w, "textShadow", style == "none"), Bevel = B(w, "bevel", false), Glare = B(w, "glare", false), ClickThrough = B(w, "clickThrough", false),
             Shadow = F(w, "shadow", 0, 0, 60), ShadowX = F(w, "shadowX", 0, -60, 60), ShadowY = F(w, "shadowY", 6, -60, 60),
             Depth = F(w, "depth", 0, 0, 60), DepthAngle = F(w, "depthAngle", 60, -360, 360),
             TiltX = F(w, "tiltX", 0, -70, 70), TiltY = F(w, "tiltY", 0, -70, 70), HoverTilt = F(w, "hoverTilt", 0, 0, 35), Rotate = F(w, "rotate", 0, -180, 180), Reflect = F(w, "reflect", 0, 0, 1),
@@ -596,19 +604,34 @@ sealed class WidgetForm : Form
                     g.ResetClip();
                     break;
                 }
+            case "studio":
+                {
+                    // Studio: a flat, almost-black panel with a hairline edge. No blur, no gradient: the type does the work.
+                    var c = L.Bg ?? Mix(themeBg, Color.FromArgb(12, 12, 13), 0.75f);
+                    using var b = new SolidBrush(Color.FromArgb((int)(255 * alpha(0.9f)), c));
+                    g.FillPath(b, path);
+                    if (L.Border <= 0)
+                    {
+                        using var hair = new Pen(Color.FromArgb(34, Ink), Math.Max(1, k));
+                        using var hp = Rounded(RectangleF.Inflate(all, -1.5f, -1.5f), Math.Max(0, L.Radius * k - 0.5f));
+                        g.DrawPath(hair, hp);
+                    }
+                    break;
+                }
             default: Glass(); break;
         }
         void Glass()
         {
-            // Glass: a dark, slightly see-through panel with a faint top light.
+            // Glass: a dark, slightly see-through panel with a faint light that fades out from the top (no hard edge).
             var c = L.Bg ?? Mix(themeBg, Color.FromArgb(18, 18, 20), 0.6f);
             using var b = new SolidBrush(Color.FromArgb((int)(255 * alpha(0.62f)), c));
             g.FillPath(b, path);
-            using var hl = new LinearGradientBrush(all, Color.FromArgb(22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f);
+            using var hl = new LinearGradientBrush(new RectangleF(0, -1, all.Width, all.Height * 0.7f + 2), Color.FromArgb(18, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f);
             g.SetClip(path);
-            g.FillRectangle(hl, new RectangleF(0, 0, all.Width, all.Height * 0.5f));
+            g.FillRectangle(hl, new RectangleF(0, 0, all.Width, all.Height * 0.7f));
             g.ResetClip();
         }
+        if (L.Texture != "none") DrawTexture(g, path, all, k);
         if (L.Bevel)
         {
             g.SetClip(path);
@@ -627,6 +650,97 @@ sealed class WidgetForm : Form
             using var bp = Rounded(RectangleF.Inflate(all, -L.Border * k / 2 - 0.5f, -L.Border * k / 2 - 0.5f), Math.Max(0, L.Radius * k - L.Border * k / 2));
             g.DrawPath(pen, bp);
         }
+        DrawMarker(g, path, all, k);
+    }
+
+    Bitmap? texture;
+    string textureKey = "";
+
+    /// <summary>A surface texture over the background: film grain, scan lines, a dot grid or a line grid.</summary>
+    void DrawTexture(Graphics g, GraphicsPath path, RectangleF all, float k)
+    {
+        int w = Math.Max(1, (int)all.Width), h = Math.Max(1, (int)all.Height);
+        var key = $"{L.Texture}|{w}|{h}|{k:0.00}|{L.TextureStrength:0.00}|{Ink.ToArgb()}";
+        if (texture == null || textureKey != key)
+        {
+            texture?.Dispose();
+            texture = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            textureKey = key;
+            using var t = Graphics.FromImage(texture);
+            float s = L.TextureStrength;
+            int A(float a) => Math.Clamp((int)(a * s), 0, 255);
+            switch (L.Texture)
+            {
+                case "grain":
+                    {
+                        var rnd = new Random(1234);
+                        using var lite = new SolidBrush(Color.FromArgb(A(16), 255, 255, 255));
+                        using var dark = new SolidBrush(Color.FromArgb(A(22), 0, 0, 0));
+                        int n = w * h / 7;
+                        for (int i = 0; i < n; i++) t.FillRectangle(i % 2 == 0 ? lite : dark, rnd.Next(w), rnd.Next(h), 1, 1);
+                        break;
+                    }
+                case "lines":
+                    {
+                        using var pen = new Pen(Color.FromArgb(A(34), 0, 0, 0), Math.Max(1, k));
+                        float step = 3 * k;
+                        for (float y = 0; y < h; y += step) t.DrawLine(pen, 0, y, w, y);
+                        break;
+                    }
+                case "dots":
+                    {
+                        using var b = new SolidBrush(Color.FromArgb(A(26), Ink));
+                        float step = 9 * k, d = Math.Max(1, 1.3f * k);
+                        for (float y = step / 2; y < h; y += step) for (float x = step / 2; x < w; x += step) t.FillEllipse(b, x - d / 2, y - d / 2, d, d);
+                        break;
+                    }
+                case "grid":
+                    {
+                        using var pen = new Pen(Color.FromArgb(A(14), Ink), 1);
+                        float step = 16 * k;
+                        for (float x = step; x < w; x += step) t.DrawLine(pen, x, 0, x, h);
+                        for (float y = step; y < h; y += step) t.DrawLine(pen, 0, y, w, y);
+                        break;
+                    }
+            }
+        }
+        g.SetClip(path);
+        g.DrawImageUnscaled(texture, 0, 0);
+        g.ResetClip();
+    }
+
+    /// <summary>The accent mark: a short tick on the top edge, a full top line, a bar down the left, or four corner brackets.</summary>
+    void DrawMarker(Graphics g, GraphicsPath path, RectangleF all, float k)
+    {
+        if (L.Marker == "none") return;
+        var c = L.MarkerColor ?? Acc;
+        using var b = new SolidBrush(c);
+        float r = L.Radius * k;
+        switch (L.Marker)
+        {
+            case "tick":
+                g.FillRectangle(b, Math.Max(16 * k, r + 4 * k), 0, 22 * k, 2.5f * k);
+                break;
+            case "line":
+                g.SetClip(path);
+                g.FillRectangle(b, 0, 0, all.Width, 2.5f * k);
+                g.ResetClip();
+                break;
+            case "side":
+                g.SetClip(path);
+                g.FillRectangle(b, 0, Math.Max(10 * k, r), 3 * k, all.Height - Math.Max(10 * k, r) * 2);
+                g.ResetClip();
+                break;
+            case "corners":
+                {
+                    float L2 = 12 * k, t = 1.6f * k, i = 3 * k, R = all.Width - i, B2 = all.Height - i;
+                    g.FillRectangle(b, i, i, L2, t); g.FillRectangle(b, i, i, t, L2);
+                    g.FillRectangle(b, R - L2, i, L2, t); g.FillRectangle(b, R - t, i, t, L2);
+                    g.FillRectangle(b, i, B2 - t, L2, t); g.FillRectangle(b, i, B2 - L2, t, L2);
+                    g.FillRectangle(b, R - L2, B2 - t, L2, t); g.FillRectangle(b, R - t, B2 - L2, t, L2);
+                    break;
+                }
+        }
     }
 
     // ---------- fonts and text ----------
@@ -642,9 +756,10 @@ sealed class WidgetForm : Form
 
     /// <summary>A font in the widget's own family and the weight asked for (Light, Semibold, Black… use the real
     /// weights where the family has them, e.g. Segoe UI Light or Bahnschrift SemiBold).</summary>
-    Font MakeFont(float px, string weight, bool italic = false)
+    Font MakeFont(float px, string weight, bool italic = false, string role = "text")
     {
-        var fam = L.Font.Length > 0 ? L.Font : "Segoe UI Variable Display";
+        // role "num": big numbers (time, values); "label": the small names over them. Each can have its own font.
+        var fam = role == "num" && L.NumFont.Length > 0 ? L.NumFont : role == "label" ? LabelFamily() : L.Font.Length > 0 ? L.Font : "Segoe UI Variable Display";
         if (Family(fam) == null) fam = "Segoe UI";
         var w = weight;
         string[] suffixes = w switch
@@ -677,11 +792,37 @@ sealed class WidgetForm : Form
         _ => s,
     };
 
+    /// <summary>A label as the label style writes it: as typed, SPACED CAPITALS, or [ TAG ] like the launcher's own headings.</summary>
+    string LabelFamily() => L.LabelFont.Length > 0 ? L.LabelFont
+        : L.LabelStyle == "tag" ? (Family("Cascadia Mono") != null ? "Cascadia Mono" : "Consolas")
+        : L.Font.Length > 0 ? L.Font : "Segoe UI Variable Display";
+
+    static readonly Dictionary<string, bool> monoFonts = new(StringComparer.OrdinalIgnoreCase);
+    static bool IsMono(string family)
+    {
+        if (monoFonts.TryGetValue(family, out var m)) return m;
+        try { using var f = new Font(family, 20, GraphicsUnit.Pixel); m = Math.Abs(measureG.MeasureString("iiiii", f).Width - measureG.MeasureString("WWWWW", f).Width) < 2; } catch { m = false; }
+        return monoFonts[family] = m;
+    }
+
+    string Lab(string s)
+    {
+        if (L.LabelStyle == "plain") return Cased(s);
+        var up = s.ToUpper(CultureInfo.CurrentCulture);
+        // Letter spacing for capitals, except in monospaced fonts: they are spaced already, and a space there is a whole letter wide.
+        var spaced = IsMono(LabelFamily()) ? up : string.Join("\u200A", up.EnumerateRunes().Select(r => r.ToString()));
+        return L.LabelStyle == "tag" ? "[ " + spaced + " ]" : spaced;
+    }
+    Font LabelFont(float px) => MakeFont(px * (L.LabelStyle == "tag" ? 0.92f : 1f), L.LabelStyle == "plain" ? "semibold" : "regular", false, "label");
+
     StringAlignment HAlign => L.Align switch { "center" => StringAlignment.Center, "right" => StringAlignment.Far, _ => StringAlignment.Near };
 
-    void Say(Graphics g, string text, Font font, Color color, RectangleF r, StringAlignment h = StringAlignment.Near, StringAlignment v = StringAlignment.Near, bool ellipsis = true, bool shadow = true)
+    // tight: lay the text out the way GenericTypographic measures it (no GDI+ side padding), for text placed next to other text.
+    void Say(Graphics g, string text, Font font, Color color, RectangleF r, StringAlignment h = StringAlignment.Near, StringAlignment v = StringAlignment.Near, bool ellipsis = true, bool shadow = true, bool tight = false)
     {
-        using var fmt = new StringFormat { Alignment = h, LineAlignment = v, Trimming = ellipsis ? StringTrimming.EllipsisCharacter : StringTrimming.None, FormatFlags = StringFormatFlags.NoWrap };
+        using var fmt = tight ? new StringFormat(StringFormat.GenericTypographic) : new StringFormat();
+        fmt.Alignment = h; fmt.LineAlignment = v; fmt.Trimming = ellipsis ? StringTrimming.EllipsisCharacter : StringTrimming.None;
+        fmt.FormatFlags |= StringFormatFlags.NoWrap | (tight ? StringFormatFlags.NoClip : 0);
         if (shadow && L.TextShadow)
         {
             using var sb = new SolidBrush(Color.FromArgb(Math.Min(170, (int)color.A), 0, 0, 0));
@@ -701,42 +842,42 @@ sealed class WidgetForm : Form
         var w = content!.Width; var h = content.Height;
         string time = L.TimeFormat.Length > 0 ? SafeFormat(now, L.TimeFormat) : now.ToString(L.H24 ? "HH:mm" : "h:mm", CultureInfo.InvariantCulture);
         string secs = now.ToString("ss", CultureInfo.InvariantCulture);
-        string date = Cased(SafeFormat(now, L.DateFormat.Length > 0 ? L.DateFormat : "dddd, d MMMM"));
+        string date = Cased(SafeFormat(now, L.DateFormat.Length > 0 ? L.DateFormat : L.Layout == "stacked" ? "ddd d MMM" : "dddd, d MMMM"));
         var ha = HAlign;
         switch (L.Layout)
         {
             case "analog": DrawAnalog(g, k, now); return;
             case "stacked":
                 {
-                    using var big = MakeFont(86 * k * t, L.Weight.Length > 0 ? L.Weight : "semibold");
+                    using var big = MakeFont(86 * k * t, L.Weight.Length > 0 ? L.Weight : "semibold", false, "num");
                     var hh = now.ToString(L.H24 ? "HH" : "hh", CultureInfo.InvariantCulture);
                     var mm = now.ToString("mm", CultureInfo.InvariantCulture);
                     Say(g, hh, big, Ink, new RectangleF(pad, 6 * k * t, w - pad * 2, 96 * k * t), ha, StringAlignment.Near, false);
                     Say(g, mm, big, Acc, new RectangleF(pad, 84 * k * t, w - pad * 2, 96 * k * t), ha, StringAlignment.Near, false);
-                    if (L.ShowDate) { using var small = MakeFont(15 * k * t, "regular"); Say(g, date, small, SubInk, new RectangleF(pad, h - 40 * k * t, w - pad * 2, 24 * k * t), ha); }
+                    if (L.ShowDate) { using var small = L.LabelStyle == "plain" ? MakeFont(15 * k * t, "regular") : LabelFont(12.5f * k * t); Say(g, L.LabelStyle == "plain" ? date : Lab(date), small, SubInk, new RectangleF(pad, h - 40 * k * t, w - pad * 2, 24 * k * t), ha); }
                     return;
                 }
             case "minimal":
                 {
-                    using var big = MakeFont(62 * k * t, L.Weight.Length > 0 ? L.Weight : "light");
+                    using var big = MakeFont(62 * k * t, L.Weight.Length > 0 ? L.Weight : "light", false, "num");
                     Say(g, time + (L.Seconds ? ":" + secs : ""), big, Ink, new RectangleF(pad, 0, w - pad * 2, h), ha, StringAlignment.Center, false);
                     return;
                 }
             default:
                 {
-                    using var big = MakeFont(70 * k * t, L.Weight.Length > 0 ? L.Weight : "light");
+                    using var big = MakeFont(70 * k * t, L.Weight.Length > 0 ? L.Weight : "light", false, "num");
                     var tr = new RectangleF(pad, 8 * k * t, w - pad * 2, 86 * k * t);
                     if (L.Seconds)
                     {
-                        using var sf = MakeFont(26 * k * t, "regular");
+                        using var sf = MakeFont(26 * k * t, "regular", false, "num");
                         var tw = g.MeasureString(time, big, new PointF(0, 0), StringFormat.GenericTypographic).Width;
                         var sw = g.MeasureString(secs, sf, new PointF(0, 0), StringFormat.GenericTypographic).Width;
                         float total = tw + 8 * k + sw, x0 = ha == StringAlignment.Center ? (w - total) / 2 : ha == StringAlignment.Far ? w - pad - total : pad;
-                        Say(g, time, big, Ink, new RectangleF(x0, tr.Y, tw + 6 * k, tr.Height), StringAlignment.Near, StringAlignment.Near, false);
-                        Say(g, secs, sf, Acc, new RectangleF(x0 + tw + 8 * k, tr.Y + 44 * k * t, sw + 6 * k, 36 * k * t), StringAlignment.Near, StringAlignment.Near, false);
+                        Say(g, time, big, Ink, new RectangleF(x0, tr.Y, tw + 6 * k, tr.Height), StringAlignment.Near, StringAlignment.Near, false, true, true);
+                        Say(g, secs, sf, Acc, new RectangleF(x0 + tw + 8 * k, tr.Y + 44 * k * t, sw + 6 * k, 36 * k * t), StringAlignment.Near, StringAlignment.Near, false, true, true);
                     }
                     else Say(g, time, big, Ink, tr, ha, StringAlignment.Near, false);
-                    if (L.ShowDate) { using var small = MakeFont(16 * k * t, "regular"); Say(g, date, small, SubInk, new RectangleF(pad + 3 * k, 96 * k * t, w - pad * 2, 26 * k * t), ha); }
+                    if (L.ShowDate) { using var small = L.LabelStyle == "plain" ? MakeFont(16 * k * t, "regular") : LabelFont(12.5f * k * t); Say(g, L.LabelStyle == "plain" ? date : Lab(date), small, SubInk, new RectangleF(pad + 3 * k, 96 * k * t, w - pad * 2, 26 * k * t), ha); }
                     return;
                 }
         }
@@ -769,8 +910,8 @@ sealed class WidgetForm : Form
         g.FillEllipse(dot, cx - 4 * k, cy - 4 * k, 8 * k, 8 * k);
         if (L.ShowDate)
         {
-            using var f = MakeFont(12 * k * L.TextSize, "semibold");
-            Say(g, Cased(now.ToString(L.DateFormat.Length > 0 ? L.DateFormat : "ddd d", CultureInfo.CurrentCulture)), f, SubInk, new RectangleF(cx - r, cy + r * 0.32f, r * 2, 20 * k), StringAlignment.Center);
+            using var f = LabelFont(12 * k * L.TextSize);
+            Say(g, Lab(now.ToString(L.DateFormat.Length > 0 ? L.DateFormat : "ddd d", CultureInfo.CurrentCulture)), f, SubInk, new RectangleF(cx - r, cy + r * 0.32f, r * 2, 20 * k), StringAlignment.Center);
         }
     }
 
@@ -793,7 +934,16 @@ sealed class WidgetForm : Form
             using var path = Rounded(r, radius);
             g.SetClip(path);
             if (img != null) g.DrawImage(img, r, Cover(img.Size, r.Size), GraphicsUnit.Pixel);
-            else { using var b = new LinearGradientBrush(r, Acc, Darken(Acc, 0.5f), 45f); g.FillPath(b, path); }
+            else
+            {
+                // No cover: a record, drawn in the widget's own colours.
+                using (var b = new SolidBrush(Color.FromArgb(40, Ink))) g.FillPath(b, path);
+                float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, rad = Math.Min(r.Width, r.Height) * 0.36f;
+                using (var disc = new SolidBrush(Color.FromArgb(200, 10, 10, 10))) g.FillEllipse(disc, cx - rad, cy - rad, rad * 2, rad * 2);
+                using (var groove = new Pen(Color.FromArgb(40, 255, 255, 255), Math.Max(1, k * 0.8f)))
+                    for (float q = 0.5f; q < 0.95f; q += 0.15f) g.DrawEllipse(groove, cx - rad * q, cy - rad * q, rad * 2 * q, rad * 2 * q);
+                using (var label = new SolidBrush(Acc)) g.FillEllipse(label, cx - rad * 0.3f, cy - rad * 0.3f, rad * 0.6f, rad * 0.6f);
+            }
             g.ResetClip();
         }
         void Controls(float x, float cy, float size, float gap)
@@ -869,22 +1019,22 @@ sealed class WidgetForm : Form
         float pad = 16 * k, y = pad, W = content!.Width, ts = L.TextSize;
         double cpu = Num(data?["cpu"]) ?? 0, used = Num(data?["ramUsed"]) ?? 0, total = Math.Max(1, Num(data?["ramTotal"]) ?? 1);
         var drives = (data?["drives"] as JsonArray)?.OfType<JsonObject>().Take(2).ToList() ?? [];
-        using var label = MakeFont(11 * k * ts, "semibold");
-        using var val = MakeFont(20 * k * ts, L.Weight.Length > 0 ? L.Weight : "light");
+        using var label = LabelFont(11 * k * ts);
+        using var val = MakeFont(20 * k * ts, L.Weight.Length > 0 ? L.Weight : "light", false, "num");
         var rows = new List<(string name, double pct, string text, Queue<double>? hist)>();
         foreach (var p in L.Parts)
         {
             switch (p)
             {
-                case "cpu": rows.Add((Cased("CPU"), cpu, $"{cpu:0}%", cpuHist)); break;
-                case "ram": rows.Add((Cased("Memory"), used / total * 100, $"{used / 1073741824:0.0} / {total / 1073741824:0} GB", ramHist)); break;
-                case "net": rows.Add((Cased("Network"), 0, $"↓ {Speed(RmShared.NetIn)}   ↑ {Speed(RmShared.NetOut)}", inHist)); break;
-                case "uptime": { var up = TimeSpan.FromMilliseconds(Environment.TickCount64); rows.Add((Cased("Up"), 0, up.Days > 0 ? $"{up.Days}d {up.Hours}h {up.Minutes}m" : $"{up.Hours}h {up.Minutes}m", null)); break; }
+                case "cpu": rows.Add((Lab("CPU"), cpu, $"{cpu:0}%", cpuHist)); break;
+                case "ram": rows.Add((Lab("Memory"), used / total * 100, $"{used / 1073741824:0.0} / {total / 1073741824:0} GB", ramHist)); break;
+                case "net": rows.Add((Lab("Network"), 0, $"↓ {Speed(RmShared.NetIn)}   ↑ {Speed(RmShared.NetOut)}", inHist)); break;
+                case "uptime": { var up = TimeSpan.FromMilliseconds(Environment.TickCount64); rows.Add((Lab("Up"), 0, up.Days > 0 ? $"{up.Days}d {up.Hours}h {up.Minutes}m" : $"{up.Hours}h {up.Minutes}m", null)); break; }
                 case "drives":
                     foreach (var d in drives)
                     {
                         double tot = Math.Max(1, Num(d["total"]) ?? 1), free = Num(d["free"]) ?? 0;
-                        rows.Add((d["name"]?.ToString() ?? "", (1 - free / tot) * 100, $"{free / 1073741824:0} GB free", null));
+                        rows.Add((Lab(d["name"]?.ToString() ?? ""), (1 - free / tot) * 100, $"{free / 1073741824:0} GB free", null));
                     }
                     break;
             }
@@ -893,7 +1043,7 @@ sealed class WidgetForm : Form
         {
             float size = 72 * k, gap = (W - pad * 2 - rows.Count * size) / Math.Max(1, rows.Count);
             float x = pad + gap / 2;
-            using var pct = MakeFont(17 * k * ts, "semibold");
+            using var pct = MakeFont(17 * k * ts, "semibold", false, "num");
             foreach (var r in rows)
             {
                 var rr = new RectangleF(x, pad, size, size);
@@ -967,11 +1117,11 @@ sealed class WidgetForm : Form
     void DrawNet(Graphics g, float k)
     {
         float pad = 16 * k, W = content!.Width, H = content.Height, ts = L.TextSize;
-        using var label = MakeFont(11 * k * ts, "semibold");
-        using var val = MakeFont(19 * k * ts, L.Weight.Length > 0 ? L.Weight : "light");
-        Say(g, Cased("Download"), label, SubInk, new RectangleF(pad, pad, W / 2, 16 * k));
+        using var label = LabelFont(11 * k * ts);
+        using var val = MakeFont(19 * k * ts, L.Weight.Length > 0 ? L.Weight : "light", false, "num");
+        Say(g, Lab("Download"), label, SubInk, new RectangleF(pad, pad, W / 2, 16 * k));
         Say(g, Speed(RmShared.NetIn), val, Acc, new RectangleF(pad, pad + 13 * k, W / 2, 28 * k * ts));
-        Say(g, Cased("Upload"), label, SubInk, new RectangleF(W / 2, pad, W / 2 - pad, 16 * k), StringAlignment.Far);
+        Say(g, Lab("Upload"), label, SubInk, new RectangleF(W / 2, pad, W / 2 - pad, 16 * k), StringAlignment.Far);
         Say(g, Speed(RmShared.NetOut), val, Ink, new RectangleF(W / 2, pad + 13 * k, W / 2 - pad, 28 * k * ts), StringAlignment.Far);
         double max = Math.Max(1024, inHist.Concat(outHist).DefaultIfEmpty(1).Max());
         Graph(g, new RectangleF(pad, H - pad - 50 * k, W - pad * 2, 50 * k), inHist, max, k, outHist);
@@ -984,14 +1134,14 @@ sealed class WidgetForm : Form
         var now = DateTime.Now;
         float pad = 16 * k, W = content!.Width, H = content.Height, ts = L.TextSize;
         using var head = MakeFont(17 * k * ts, "semibold");
-        using var small = MakeFont(11 * k * ts, "semibold");
-        using var day = MakeFont(13 * k * ts, "regular");
+        using var small = LabelFont(11 * k * ts);
+        using var day = MakeFont(13 * k * ts, "regular", false, "num");
         Say(g, Cased(now.ToString("MMMM yyyy", CultureInfo.CurrentCulture)), head, Ink, new RectangleF(pad, pad - 2 * k, W - pad * 2, 24 * k * ts));
         bool mon = L.WeekStart != "sun";
         var names = CultureInfo.CurrentCulture.DateTimeFormat.ShortestDayNames;
         float cw = (W - pad * 2) / 7f, top = pad + 32 * k * ts, rh = (H - top - pad) / 7f;
         for (int i = 0; i < 7; i++)
-            Say(g, Cased(names[(i + (mon ? 1 : 0)) % 7]), small, SubInk, new RectangleF(pad + i * cw, top, cw, rh), StringAlignment.Center, StringAlignment.Center, false);
+            Say(g, L.LabelStyle == "plain" ? Cased(names[(i + (mon ? 1 : 0)) % 7]) : names[(i + (mon ? 1 : 0)) % 7].ToUpper(CultureInfo.CurrentCulture), small, SubInk, new RectangleF(pad + i * cw, top, cw, rh), StringAlignment.Center, StringAlignment.Center, false);
         var first = new DateTime(now.Year, now.Month, 1);
         int offset = ((int)first.DayOfWeek - (mon ? 1 : 0) + 7) % 7;
         int days = DateTime.DaysInMonth(now.Year, now.Month);
@@ -1268,10 +1418,10 @@ sealed class WidgetForm : Form
         }
         else { big = L.Text == "" ? "Your note" : L.Text; small = L.Label == "" ? "Note" : L.Label; }
         float pad = 18 * k, W = content!.Width, ts = L.TextSize;
-        using var bigFont = MakeFont(28 * k * ts, L.Weight.Length > 0 ? L.Weight : "semibold");
-        using var smallFont = MakeFont(12.5f * k * ts, "regular");
+        using var bigFont = MakeFont(28 * k * ts, L.Weight.Length > 0 ? L.Weight : "semibold", false, kind == "note" ? "text" : "num");
+        using var smallFont = L.LabelStyle == "plain" ? MakeFont(12.5f * k * ts, "regular") : LabelFont(11.5f * k * ts);
         Say(g, Cased(big), bigFont, Ink, new RectangleF(pad, pad - 4 * k, W - pad * 2, 40 * k * ts), HAlign);
-        Say(g, Cased(small), smallFont, L.Sub ?? Color.FromArgb(170, Acc2), new RectangleF(pad, pad + 38 * k * ts, W - pad * 2, 18 * k * ts), HAlign);
+        Say(g, L.LabelStyle == "plain" ? Cased(small) : Lab(small), smallFont, L.Sub ?? Color.FromArgb(170, Acc2), new RectangleF(pad, pad + 38 * k * ts, W - pad * 2, 18 * k * ts), HAlign);
     }
 
     // ================================================================ 3D and effects

@@ -15,18 +15,21 @@
   };
   // Everything that is "the look" (copied by COPY THIS LOOK TO ALL, replaced by a preset).
   const LOOK = ['style', 'bgColor', 'bgColor2', 'bgAngle', 'bgImage', 'bgAlpha', 'radius', 'border', 'borderColor', 'font', 'weight', 'textCase', 'textSize', 'textColor', 'subColor', 'accentColor',
-    'textShadow', 'align', 'shadow', 'shadowColor', 'shadowX', 'shadowY', 'depth', 'depthAngle', 'depthColor', 'bevel', 'tiltX', 'tiltY', 'hoverTilt', 'glare', 'rotate', 'reflect', 'opacity'];
+    'textShadow', 'align', 'numFont', 'labelFont', 'labelStyle', 'marker', 'markerColor', 'texture', 'textureStrength', 'shadow', 'shadowColor', 'shadowX', 'shadowY', 'depth', 'depthAngle', 'depthColor', 'bevel', 'tiltX', 'tiltY', 'hoverTilt', 'glare', 'rotate', 'reflect', 'opacity'];
   const FONTS = [['', 'Segoe UI Variable'], ['Segoe UI', 'Segoe UI'], ['Bahnschrift', 'Bahnschrift'], ['Arial', 'Arial'], ['Verdana', 'Verdana'], ['Trebuchet MS', 'Trebuchet'], ['Century Gothic', 'Century Gothic'],
     ['Franklin Gothic Medium', 'Franklin Gothic'], ['Corbel', 'Corbel'], ['Candara', 'Candara'], ['Georgia', 'Georgia'], ['Palatino Linotype', 'Palatino'], ['Cambria', 'Cambria'], ['Consolas', 'Consolas'],
     ['Cascadia Code', 'Cascadia Code'], ['Lucida Console', 'Lucida Console'], ['Impact', 'Impact'], ['Segoe Script', 'Segoe Script'], ['Ink Free', 'Ink Free']];
+  // Starting points. STUDIO is the launcher's own look: flat panel, hairline edge, an accent tick, [ BRACKETED ] labels.
   const PRESETS = {
-    clean: ['Clean', { style: 'none', textShadow: true, weight: 'light' }],
+    studio: ['Studio', { style: 'studio', radius: 4 }],
+    hud: ['HUD', { style: 'studio', radius: 0, marker: 'corners', texture: 'grid', bgAlpha: 0.8 }],
+    clean: ['Clean', { style: 'none', textShadow: true, weight: 'light', labelStyle: 'caps', numFont: 'Bahnschrift' }],
     glass: ['Glass', { style: 'glass', radius: 18, shadow: 16, shadowY: 8, weight: 'light' }],
-    solid: ['Solid card', { style: 'custom', bgColor: '#1c1b1f', bgAlpha: 1, radius: 12, shadow: 10, shadowY: 4 }],
-    outline: ['Outline', { style: 'none', border: 2, radius: 14, weight: 'regular' }],
-    neon: ['Neon', { style: 'custom', bgColor: '#07070c', bgAlpha: 0.88, border: 2, borderColor: '#00e5ff', shadow: 22, shadowColor: '#00e5ff', shadowX: 0, shadowY: 0, textColor: '#c9fbff', accentColor: '#00e5ff', font: 'Bahnschrift', radius: 12 }],
-    lcd: ['Retro LCD', { style: 'custom', bgColor: '#0b1a0f', bgAlpha: 0.95, textColor: '#7dff9a', subColor: '#3f9a55', accentColor: '#7dff9a', font: 'Consolas', weight: 'regular', radius: 6, border: 1, borderColor: '#2e6b3a', textCase: 'upper' }],
-    paper: ['Paper', { style: 'custom', bgColor: '#f4efe6', bgAlpha: 0.97, textColor: '#1f1b16', subColor: '#6b6157', accentColor: '#c2410c', radius: 10, shadow: 14, shadowY: 6, font: 'Georgia', textShadow: false }],
+    solid: ['Solid card', { style: 'custom', bgColor: '#1c1b1f', bgAlpha: 1, radius: 12, shadow: 10, shadowY: 4, marker: 'side' }],
+    outline: ['Outline', { style: 'none', border: 1.5, radius: 2, weight: 'regular', labelStyle: 'caps' }],
+    neon: ['Neon', { style: 'custom', bgColor: '#07070c', bgAlpha: 0.88, border: 2, borderColor: '#00e5ff', shadow: 22, shadowColor: '#00e5ff', shadowX: 0, shadowY: 0, textColor: '#c9fbff', accentColor: '#00e5ff', font: 'Bahnschrift', numFont: 'Bahnschrift', labelStyle: 'caps', radius: 12 }],
+    lcd: ['Retro LCD', { style: 'custom', bgColor: '#0b1a0f', bgAlpha: 0.95, textColor: '#7dff9a', subColor: '#3f9a55', accentColor: '#7dff9a', font: 'Consolas', numFont: 'Consolas', labelStyle: 'caps', texture: 'lines', weight: 'regular', radius: 3, border: 1, borderColor: '#2e6b3a' }],
+    paper: ['Paper', { style: 'custom', bgColor: '#f4efe6', bgAlpha: 0.97, textColor: '#1f1b16', subColor: '#6b6157', accentColor: '#c2410c', radius: 2, shadow: 14, shadowY: 6, font: 'Georgia', numFont: 'Georgia', labelStyle: 'caps', texture: 'grain', textShadow: false }],
     block: ['3D block', { style: 'gradient', bgAngle: 90, depth: 12, depthAngle: 60, bevel: true, radius: 14, shadow: 16, shadowY: 10 }],
     float: ['Floating 3D', { style: 'glass', tiltX: 10, tiltY: -16, shadow: 26, shadowY: 16, glare: true, radius: 18 }],
     lean: ['Leans to the mouse', { hoverTilt: 14, glare: true, shadow: 14, shadowY: 8 }],
@@ -56,8 +59,8 @@
   }
 
   function add(kind, after, extra) {
-    const w = { id: newId(), kind, enabled: true, visibility: kind === 'icon' ? 'always' : 'desktop', style: kind === 'icon' ? 'none' : 'glass', scale: 1, opacity: kind === 'icon' ? 1 : 0.95,
-      clock24: A.cfg.behavior.clock24 !== false, apps: [], radius: 16, iconSize: 64, showName: true, hover: 'glow', ...(extra || {}) };
+    const w = { id: newId(), kind, enabled: true, visibility: kind === 'icon' ? 'always' : 'desktop', style: kind === 'icon' ? 'none' : 'studio', scale: 1, opacity: kind === 'icon' ? 1 : 0.95,
+      clock24: A.cfg.behavior.clock24 !== false, apps: [], radius: kind === 'icon' ? 16 : 4, iconSize: 64, showName: true, hover: 'glow', ...(extra || {}) };
     place(w);
     W().items.push(w);
     editing = w.id;
@@ -321,10 +324,10 @@
     // ---- the look
     out.push(
       heading('LOOK'),
-      R.buttons('Quick looks', 'A starting point: change anything after.', Object.entries(PRESETS).slice(0, 5).map(([k, [label, look]]) => [label.toUpperCase(), () => applyPreset(w, k, look, rerender)])),
-      R.buttons('', '', Object.entries(PRESETS).slice(5).map(([k, [label, look]]) => [label.toUpperCase(), () => applyPreset(w, k, look, rerender)])),
-      R.choice('Background', '', P('style'), [['glass', 'Dark glass'], ['custom', 'My colour'], ['gradient', 'Gradient'], ['accent', 'Accent colour'], ['image', 'A picture'], ['none', 'None: just the content']], () => rerender()),
-      ...(w.style === 'custom' || w.style === 'gradient' || w.style === 'glass' ? [R.color(w.style === 'gradient' ? 'First colour' : 'Background colour', '', col('bgColor', w.style === 'glass' ? '#141214' : '#1c1b1f'))] : []),
+      R.buttons('Quick looks', 'A starting point: change anything after.', Object.entries(PRESETS).slice(0, 6).map(([k, [label, look]]) => [label.toUpperCase(), () => applyPreset(w, k, look, rerender)])),
+      R.buttons('', '', Object.entries(PRESETS).slice(6).map(([k, [label, look]]) => [label.toUpperCase(), () => applyPreset(w, k, look, rerender)])),
+      R.choice('Background', '', P('style'), [['studio', 'Studio: flat, with a hairline edge'], ['glass', 'Dark glass'], ['custom', 'My colour'], ['gradient', 'Gradient'], ['accent', 'Accent colour'], ['image', 'A picture'], ['none', 'None: just the content']], () => rerender()),
+      ...(['custom', 'gradient', 'glass', 'studio'].includes(w.style || 'studio') ? [R.color(w.style === 'gradient' ? 'First colour' : 'Background colour', '', col('bgColor', w.style === 'custom' || w.style === 'gradient' ? '#1c1b1f' : '#111012'))] : []),
       ...(w.style === 'gradient' ? [R.color('Second colour', '', col('bgColor2', '#0c0b0d')), R.slider('Gradient direction', '', num('bgAngle', 90), 0, 360, 5, (v) => v + '°')] : []),
       ...(w.style === 'image' ? [R.button('Background picture', w.bgImage ? 'Yours' : 'None yet', 'CHANGE', () => A.pick('image').then((f) => { if (f.url) { w.bgImage = f.url; A.changed(); rerender(); } }))] : []),
       ...(w.style !== 'none' ? [R.slider('How solid', 'How much shows through the background.', num('bgAlpha', -1), -1, 1, 0.05, (v) => (v < 0 ? 'AUTO' : Math.round(v * 100) + '%'))] : []),
@@ -334,8 +337,10 @@
       R.slider('See-through', 'The whole widget.', P('opacity'), 0.1, 1, 0.05, (v) => Math.round(v * 100) + '%'),
 
       heading('TEXT'),
-      R.choice('Font', 'Or type any installed font below.', { get: () => (FONTS.some((f) => f[0] === (w.font || '')) ? w.font || '' : '__own'), set: (v) => { if (v !== '__own') w.font = v; } }, [...FONTS, ['__own', 'My own (below)']], () => rerender()),
-      R.text('Any installed font', 'The exact name, e.g. Montserrat.', P('font'), 'Segoe UI Variable'),
+      ...fontRows(w, 'font', 'Font', 'Everything written, unless the two below have their own.', rerender),
+      ...fontRows(w, 'numFont', 'Font for numbers', 'The time, values and day numbers.', rerender),
+      ...fontRows(w, 'labelFont', 'Font for labels', 'The small names over values (CPU, Memory, the date…).', rerender),
+      R.choice('Labels', 'How the small names are written.', { get: () => w.labelStyle || ((w.style || 'studio') === 'studio' ? 'tag' : 'plain'), set: (v) => { w.labelStyle = v; } }, [['tag', '[ BRACKETED ] in a mono font'], ['caps', 'S P A C E D  capitals'], ['plain', 'As written']]),
       R.choice('Weight', '', pick('weight', ''), [['', 'Automatic'], ['thin', 'Thin'], ['light', 'Light'], ['regular', 'Regular'], ['semibold', 'Semibold'], ['bold', 'Bold'], ['black', 'Black']]),
       R.choice('Letters', '', pick('textCase', ''), [['', 'As written'], ['upper', 'UPPER CASE'], ['lower', 'lower case'], ['title', 'Title Case']]),
       R.slider('Text size', '', num('textSize', 1), 0.5, 2.5, 0.05, (v) => Math.round(v * 100) + '%'),
@@ -345,6 +350,13 @@
       R.color('Accent colour', 'Graphs, seconds, buttons. Empty follows your theme.', col('accentColor', accent)),
       R.toggle('Shadow under the text', '', flag('textShadow', w.style === 'none')),
       R.buttons('Text colours', 'Back to automatic.', [['RESET', reset(['textColor', 'subColor', 'accentColor'])]]),
+
+      heading('DETAILS'),
+      R.choice('Accent mark', 'A small sign in the accent colour.', { get: () => w.marker || ((w.style || 'studio') === 'studio' ? 'tick' : 'none'), set: (v) => { w.marker = v; } }, [['tick', 'A tick on the top edge'], ['line', 'A line along the top'], ['side', 'A bar down the left'], ['corners', 'Corner brackets'], ['none', 'None']]),
+      R.color('Mark colour', 'Empty follows the accent colour.', col('markerColor', accent)),
+      R.choice('Texture', 'Over the background.', pick('texture', 'none'), [['none', 'None'], ['grain', 'Film grain'], ['lines', 'Scan lines'], ['dots', 'Dot grid'], ['grid', 'Line grid']]),
+      R.slider('Texture strength', '', num('textureStrength', 1), 0.2, 3, 0.1, (v) => Math.round(v * 100) + '%'),
+      R.buttons('Details', 'Back to the look\'s own.', [['RESET', reset(['marker', 'markerColor', 'texture', 'textureStrength'])]]),
 
       heading('3D AND EFFECTS'),
       R.slider('Tilt left / right', 'Turns it in 3D.', num('tiltY', 0), -60, 60, 1, (v) => (v ? v + '°' : 'FLAT')),
@@ -376,6 +388,15 @@
       ]),
     );
     return out;
+  }
+
+  // A font picker: the common ones, or any installed font typed in.
+  function fontRows(w, key, label, desc, rerender) {
+    const list = key === 'font' ? FONTS : [['', 'Same as the text'], ...FONTS.slice(1)];
+    return [
+      R.choice(label, desc, { get: () => (list.some((f) => f[0] === (w[key] || '')) ? w[key] || '' : '__own'), set: (v) => { if (v === '__own') w[key] = 'Montserrat'; else if (v) w[key] = v; else delete w[key]; } }, [...list, ['__own', 'My own (type it below)']], () => rerender()),
+      ...(list.some((f) => f[0] === (w[key] || '')) ? [] : [R.text('Font name', 'Exactly as installed, e.g. Montserrat.', A.prop(w, key), 'Montserrat')]),
+    ];
   }
 
   function applyPreset(w, key, look, rerender) {

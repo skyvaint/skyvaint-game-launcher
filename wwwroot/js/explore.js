@@ -75,15 +75,25 @@
 
   // ---------------------------------------------------------------- card designs (the compact launcher's covers)
 
-  const CARD_DEFAULT = { shape: 'tall', radius: 0.55, border: 'white', glow: false, hover: 'lift', names: true };
+  // Every part of a card. The first six keys are the original ones (community designs only use those).
+  const CARD_DEFAULT = { shape: 'tall', radius: 0.55, border: 'white', glow: false, hover: 'lift', names: true,
+    ratio: 0.75, size: 9.5, gap: 1, frame: 0, frameColor: '#141418', coverBg: '#1b1b22', shadow: 0, reflect: false,
+    borderColor: '#ffffff', borderWidth: 2, glowColor: '', glowSize: 1.6, hoverAmount: 1, shine: false, dim: 1, mono: false,
+    namePos: 'under', showSub: true, nameSize: 1, nameWeight: 600, nameCase: '', nameAlign: 'left', nameFont: '', nameColor: '#f2f2f2', subColor: '#8a8a8a' };
   const CARDS = [
-    { id: 'k-epic', name: 'Store', by: 'Skyvaint', card: { ...CARD_DEFAULT } },
+    { id: 'k-epic', name: 'Store', by: 'Skyvaint', card: {} },
     { id: 'k-glow', name: 'Neon glow', by: 'Skyvaint', card: { shape: 'tall', radius: 1, border: 'accent', glow: true, hover: 'grow', names: true } },
     { id: 'k-sharp', name: 'Sharp', by: 'Skyvaint', card: { shape: 'tall', radius: 0, border: 'white', glow: false, hover: 'lift', names: true } },
     { id: 'k-square', name: 'Square tiles', by: 'Skyvaint', card: { shape: 'square', radius: 0.9, border: 'white', glow: false, hover: 'grow', names: false } },
     { id: 'k-wide', name: 'Wide banners', by: 'Skyvaint', card: { shape: 'wide', radius: 0.6, border: 'white', glow: false, hover: 'lift', names: true } },
     { id: 'k-tilt', name: 'Tilt', by: 'Skyvaint', card: { shape: 'tall', radius: 0.8, border: 'accent', glow: true, hover: 'tilt', names: true } },
+    { id: 'k-poster', name: 'Poster', by: 'Skyvaint', card: { shape: 'tall', radius: 0, frame: 0.45, frameColor: '#f1ece4', border: 'none', hover: 'lift', hoverAmount: 1.6, shadow: 1.5, namePos: 'under', nameCase: 'upper', nameFont: 'display', nameSize: 1.1, showSub: false } },
+    { id: 'k-cinema', name: 'Cinema', by: 'Skyvaint', card: { shape: 'wide', radius: 0.3, namePos: 'over', nameFont: 'display', nameSize: 1.25, nameCase: 'upper', dim: 0.45, border: 'none', hover: 'grow', shine: true, size: 16 } },
+    { id: 'k-shelf', name: 'Shelf', by: 'Skyvaint', card: { shape: 'tall', radius: 0.2, shadow: 2, reflect: true, namePos: 'over', hover: 'lift', border: 'accent', borderWidth: 3, gap: 1.4 } },
+    { id: 'k-archive', name: 'Archive', by: 'Skyvaint', card: { shape: 'square', radius: 0, mono: true, border: 'white', borderWidth: 1, nameFont: 'mono', nameSize: 0.8, nameCase: 'upper', subColor: '#6c6c6c', gap: 0.5, hover: 'none' } },
   ];
+  const hexOr = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
+  const numIn = (v, d, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
   const cardNow = () => ({ ...CARD_DEFAULT, ...(A.cfg.home.gvCard || {}) });
   function applyCard(card) {
     A.cfg.home.gvCard = { ...CARD_DEFAULT, ...card };
@@ -91,28 +101,122 @@
     A.changed();
     audio.play('pick');
   }
-  // The compact launcher reads these classes and variables.
+  // The compact launcher reads these classes and variables. Everything is checked here, since designs can come from other people.
   function syncCard() {
-    const c = cardNow(), b = document.body;
-    b.dataset.gvShape = c.shape; b.dataset.gvBorder = c.border; b.dataset.gvHover = c.hover;
+    const c = cardNow(), b = document.body, st = b.style;
+    const pick = (v, list, d) => (list.includes(v) ? v : d);
+    b.dataset.gvShape = pick(c.shape, ['tall', 'square', 'wide', 'custom'], 'tall');
+    b.dataset.gvBorder = pick(c.border, ['white', 'accent', 'custom', 'none'], 'white');
+    b.dataset.gvHover = pick(c.hover, ['lift', 'grow', 'tilt', 'none'], 'lift');
+    b.dataset.gvNames = c.names === false ? 'hidden' : pick(c.namePos, ['under', 'over', 'hidden'], 'under');
     b.classList.toggle('gv-glow', !!c.glow);
-    b.classList.toggle('gv-nonames', c.names === false);
-    b.style.setProperty('--gv-r', (Math.max(0, Math.min(1.6, +c.radius || 0))).toFixed(2) + 'rem');
+    b.classList.toggle('gv-nonames', c.names === false || c.namePos === 'hidden');
+    b.classList.toggle('gv-nosub', c.showSub === false);
+    b.classList.toggle('gv-framed', +c.frame > 0);
+    b.classList.toggle('gv-reflect', !!c.reflect);
+    b.classList.toggle('gv-shine', !!c.shine);
+    b.classList.toggle('gv-mono', !!c.mono);
+    b.classList.toggle('gv-dim', +c.dim < 1);
+    const shape = b.dataset.gvShape;
+    const size = numIn(c.size, 9.5, 5, 30);
+    st.setProperty('--gv-r', numIn(c.radius, 0.55, 0, 1.6).toFixed(2) + 'rem');
+    st.setProperty('--gv-size', (shape === 'wide' && size === 9.5 ? 15 : size) + 'rem');
+    st.setProperty('--gv-gap', numIn(c.gap, 1, 0, 4));
+    st.setProperty('--gv-ratio', numIn(c.ratio, 0.75, 0.4, 2.5));
+    st.setProperty('--gv-frame', numIn(c.frame, 0, 0, 1.5) + 'rem');
+    st.setProperty('--gv-framec', hexOr(c.frameColor, '#141418'));
+    st.setProperty('--gv-coverbg', hexOr(c.coverBg, '#1b1b22'));
+    const sh = numIn(c.shadow, 0, 0, 3);
+    st.setProperty('--gv-rest', sh ? `0 ${(0.3 * sh).toFixed(2)}rem ${(0.9 * sh).toFixed(2)}rem rgba(0, 0, 0, ${(0.25 + sh * 0.12).toFixed(2)})` : '0 0 0 transparent');
+    st.setProperty('--gv-bw', numIn(c.borderWidth, 2, 0, 8) + 'px');
+    st.setProperty('--gv-bc', hexOr(c.borderColor, '#ffffff'));
+    st.setProperty('--gv-glowc', hexOr(c.glowColor, 'var(--accent)'));
+    st.setProperty('--gv-glows', numIn(c.glowSize, 1.6, 0.2, 5) + 'rem');
+    st.setProperty('--gv-ha', numIn(c.hoverAmount, 1, 0, 3));
+    st.setProperty('--gv-dimv', numIn(c.dim, 1, 0.15, 1));
+    st.setProperty('--gv-ns', numIn(c.nameSize, 1, 0.5, 2.2));
+    st.setProperty('--gv-nw', pick(+c.nameWeight, [300, 400, 500, 600, 700, 800, 900], 600));
+    st.setProperty('--gv-nt', c.nameCase === 'upper' ? 'uppercase' : 'none');
+    st.setProperty('--gv-na', pick(c.nameAlign, ['left', 'center', 'right'], 'left'));
+    st.setProperty('--gv-nf', { display: 'var(--display)', mono: 'var(--mono)', serif: 'Georgia, serif' }[c.nameFont] || 'var(--body)');
+    st.setProperty('--gv-nc', hexOr(c.nameColor, '#f2f2f2'));
+    st.setProperty('--gv-sc', hexOr(c.subColor, '#8a8a8a'));
+  }
+
+  // Settings → CARDS: every part of the game cards.
+  function cardRows(rerender) {
+    const { R, heading } = A;
+    const ref = (k) => ({ get: () => cardNow()[k], set: (v) => { A.cfg.home.gvCard = { ...cardNow(), [k]: v }; syncCard(); } });
+    const col = (k) => ({ get: () => hexOr(cardNow()[k], CARD_DEFAULT[k] || '#ffffff'), set: (v) => { A.cfg.home.gvCard = { ...cardNow(), [k]: v }; syncCard(); } });
+    const flag = (k) => ({ get: () => !!cardNow()[k], set: (v) => { A.cfg.home.gvCard = { ...cardNow(), [k]: v }; syncCard(); } });
+    const reset = (keys) => () => { const c = cardNow(); for (const k of keys) c[k] = CARD_DEFAULT[k]; A.cfg.home.gvCard = c; syncCard(); A.changed(); rerender(); };
+    const c = cardNow();
+    const pct = (v) => Math.round(v * 100) + '%';
+    return [
+      el('<div class="row-note">The covers in GAMES, ROBLOX and APPS. Every change shows at once; start from a design and change anything.</div>'),
+      R.buttons('Designs', '', CARDS.slice(0, 5).map((d) => [d.name.toUpperCase(), () => { applyCard(d.card); rerender(); }])),
+      R.buttons('', '', [...CARDS.slice(5).map((d) => [d.name.toUpperCase(), () => { applyCard(d.card); rerender(); }]), ['MORE IN EXPLORE', () => { while (A.stack.length) A.pop(); open('cards'); }, 'ghost']]),
+
+      heading('SHAPE AND SIZE'),
+      R.choice('Shape', '', ref('shape'), [['tall', 'Tall cover (3 : 4)'], ['square', 'Square'], ['wide', 'Wide banner (16 : 9)'], ['custom', 'My own shape']], () => rerender()),
+      ...(c.shape === 'custom' ? [R.slider('Width : height', 'Below 100% is taller than wide.', ref('ratio'), 0.4, 2.5, 0.05, pct)] : []),
+      R.slider('Card size', 'How wide a card is at least.', ref('size'), 5, 30, 0.5, (v) => v + ' rem'),
+      R.slider('Space between cards', '', ref('gap'), 0, 4, 0.1, pct),
+      R.slider('Corners', '', ref('radius'), 0, 1.6, 0.05, (v) => (v ? (v * 16).toFixed(0) + ' px' : 'SQUARE')),
+
+      heading('PICTURE'),
+      R.slider('Frame', 'A border of colour around the picture, like a print.', ref('frame'), 0, 1.5, 0.05, (v) => (v ? (v * 16).toFixed(0) + ' px' : 'OFF')),
+      R.color('Frame colour', '', col('frameColor')),
+      R.color('Behind missing pictures', '', col('coverBg')),
+      R.slider('Shadow under every card', '', ref('shadow'), 0, 3, 0.1, (v) => (v ? pct(v / 3) : 'OFF')),
+      R.toggle('Reflection', 'A mirror image under each card. Best with the names on the picture or hidden.', flag('reflect')),
+      R.toggle('Black and white until chosen', 'Colour comes back on the selected card and under the mouse.', flag('mono')),
+      R.slider('Dim the others', 'Cards that are not selected or under the mouse.', ref('dim'), 0.15, 1, 0.05, (v) => (v >= 1 ? 'OFF' : pct(v))),
+
+      heading('SELECTED AND MOUSE OVER'),
+      R.choice('Outline of the selected card', '', ref('border'), [['white', 'White'], ['accent', 'Accent colour'], ['custom', 'My colour'], ['none', 'None: it lifts']]),
+      R.color('Outline colour', 'For MY COLOUR.', col('borderColor')),
+      R.slider('Outline width', '', ref('borderWidth'), 0, 8, 0.5, (v) => v + ' px'),
+      R.toggle('Glow', 'Around the selected card and under the mouse.', flag('glow')),
+      R.color('Glow colour', 'Empty follows the accent colour.', { get: () => hexOr(cardNow().glowColor, A.cfg.theme.accent || '#e2231a'), set: (v) => { A.cfg.home.gvCard = { ...cardNow(), glowColor: v }; syncCard(); } }),
+      R.slider('Glow size', '', ref('glowSize'), 0.2, 5, 0.1, (v) => (v * 16).toFixed(0) + ' px'),
+      R.choice('Mouse over a card', '', ref('hover'), [['lift', 'Lifts'], ['grow', 'Grows'], ['tilt', 'Leans in 3D'], ['none', 'Nothing']]),
+      R.slider('How much', '', ref('hoverAmount'), 0, 3, 0.1, pct),
+      R.toggle('Shine', 'A light sweeps across the picture under the mouse.', flag('shine')),
+
+      heading('NAMES'),
+      R.choice('Name', '', { get: () => (cardNow().names === false ? 'hidden' : cardNow().namePos), set: (v) => { A.cfg.home.gvCard = { ...cardNow(), namePos: v, names: v !== 'hidden' }; syncCard(); } }, [['under', 'Under the picture'], ['over', 'On the picture'], ['hidden', 'Hidden']]),
+      R.toggle('Store line', 'STEAM, EPIC, ROBLOX… under the name.', flag('showSub')),
+      R.slider('Name size', '', ref('nameSize'), 0.5, 2.2, 0.05, pct),
+      R.choice('Name weight', '', ref('nameWeight'), [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]),
+      R.choice('Name font', '', ref('nameFont'), [['', 'The launcher\'s text font'], ['display', 'The launcher\'s title font'], ['mono', 'Mono'], ['serif', 'Serif']]),
+      R.choice('Letters', '', ref('nameCase'), [['', 'As written'], ['upper', 'UPPER CASE']]),
+      R.choice('Line up', '', ref('nameAlign'), [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]),
+      R.color('Name colour', '', col('nameColor')),
+      R.color('Store line colour', '', col('subColor')),
+      R.buttons('Cards', '', [
+        ['SHARE MY DESIGN', () => shareCard()],
+        ['NAMES BACK', reset(['namePos', 'names', 'showSub', 'nameSize', 'nameWeight', 'nameCase', 'nameAlign', 'nameFont', 'nameColor', 'subColor']), 'ghost'],
+        ['ALL BACK TO DEFAULT', () => { applyCard({}); rerender(); }, 'danger'],
+      ]),
+    ];
   }
   host.on('init', () => setTimeout(syncCard, 0));
 
   // ---------------------------------------------------------------- widgets (desktop)
 
   const WIDGETS = [
-    { id: 'w-clock', name: 'Glass clock', by: 'Skyvaint', widget: { kind: 'clock', style: 'glass', scale: 1.2 } },
-    { id: 'w-perf', name: 'PC meter', by: 'Skyvaint', widget: { kind: 'perf', style: 'glass', scale: 1 } },
+    { id: 'w-clock', name: 'Studio clock', by: 'Skyvaint', widget: { kind: 'clock', style: 'studio', radius: 4, scale: 1.2 } },
+    { id: 'w-stack', name: 'Stacked HUD clock', by: 'Skyvaint', widget: { kind: 'clock', layout: 'stacked', style: 'studio', radius: 0, marker: 'corners', texture: 'grid', scale: 1 } },
+    { id: 'w-perf', name: 'PC meter', by: 'Skyvaint', widget: { kind: 'perf', style: 'studio', radius: 4, scale: 1 } },
+    { id: 'w-lcd', name: 'Retro LCD meter', by: 'Skyvaint', widget: { kind: 'perf', layout: 'bars', style: 'custom', bgColor: '#0b1a0f', bgAlpha: 0.95, textColor: '#7dff9a', subColor: '#3f9a55', accentColor: '#7dff9a', font: 'Consolas', numFont: 'Consolas', labelStyle: 'caps', texture: 'lines', radius: 3, border: 1, borderColor: '#2e6b3a', scale: 1 } },
     { id: 'w-date', name: 'Big date', by: 'Skyvaint', widget: { kind: 'date', style: 'none', scale: 1.4 } },
-    { id: 'w-music', name: 'Now playing', by: 'Skyvaint', widget: { kind: 'music', style: 'glass', scale: 1 } },
+    { id: 'w-music', name: 'Now playing', by: 'Skyvaint', widget: { kind: 'music', style: 'studio', radius: 4, scale: 1 } },
   ];
-  const SAFE_W = ['kind', 'style', 'scale', 'opacity', 'radius', 'bgColor', 'textColor', 'hover', 'clock24', 'text', 'label', 'date', 'visibility', 'font', 'showName', 'iconSize'];
+  const SAFE_W = ['kind', 'style', 'scale', 'opacity', 'radius', 'bgColor', 'bgAlpha', 'textColor', 'subColor', 'accentColor', 'hover', 'clock24', 'text', 'label', 'date', 'visibility', 'font', 'numFont', 'labelStyle', 'marker', 'texture', 'border', 'borderColor', 'layout', 'showName', 'iconSize'];
   function addWidget(def) {
     const W = A.cfg.widgets || (A.cfg.widgets = { items: [], locked: true });
-    const w = { id: newId(), enabled: true, visibility: 'desktop', style: 'glass', scale: 1, opacity: 0.92, apps: [], radius: 16, x: Math.round(screen.availWidth - 420), y: 60 + W.items.length * 170 };
+    const w = { id: newId(), enabled: true, visibility: 'desktop', style: 'studio', scale: 1, opacity: 0.92, apps: [], radius: 4, x: Math.round(screen.availWidth - 420), y: 60 + W.items.length * 170 };
     for (const k of SAFE_W) if (def[k] !== undefined) w[k] = def[k];
     if (!w.kind) return toast("That widget can't be added.", 'bad');
     W.items.push(w);
@@ -303,5 +407,5 @@
     return [R.button('Explore', 'Themes, card designs, widgets and Rainmeter skins, made by other people.', 'EXPLORE', () => { while (A.stack.length) A.pop(); open(); })];
   }
 
-  SV.explore = { open, rows, syncCard, CARD_DEFAULT };
+  SV.explore = { open, rows, syncCard, cardRows, CARD_DEFAULT };
 })();

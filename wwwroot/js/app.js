@@ -550,6 +550,7 @@
     backdrop: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.500"/>',
     effects: '<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM19 16l.8 2.200L22 19l-2.200.8L19 22l-.8-2.200L16 19l2.200-.8z"/>',
     texts: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    cards: '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="14" y="5" width="7" height="10" rx="1.500"/><path d="M3 19h7M14 19h7"/>',
     feeds: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     games: '<rect x="2.500" y="7" width="19" height="11" rx="4"/><path d="M7.500 11v3M6 12.500h3"/><circle cx="16" cy="11.500" r=".9"/><circle cx="18" cy="14" r=".9"/>',
     widgets: '<rect x="3" y="3" width="8" height="8" rx="1.500"/><rect x="13" y="3" width="8" height="8" rx="1.500"/><rect x="3" y="13" width="8" height="8" rx="1.500"/><rect x="13" y="13" width="8" height="8" rx="1.500"/>',
@@ -1513,11 +1514,12 @@
 
   // ------------------------------------------------------------------ settings
 
-  const TABS = [['theme', 'THEME'], ['backdrop', 'BACKDROP'], ['effects', 'EFFECTS'], ['sound', 'SOUND'], ['texts', 'TEXTS'], ['feeds', 'FEEDS'], ['games', 'GAMES'], ['accounts', 'ACCOUNTS'], ['nexus', 'NEXUS'], ['widgets', 'WIDGETS'], ['social', 'SOCIAL'], ['discord', 'DISCORD'], ['developer', 'DEVELOPER'], ['performance', 'PERFORMANCE'], ['system', 'SYSTEM'], ['updates', 'UPDATES'], ['data', 'DATA'], ['icons', 'ICONS'], ['wallpaper', 'WALLPAPER'], ['roblox', 'ROBLOX'], ['homeicons', 'HOME ICONS'], ['deskwall', 'DESKTOP WALLPAPER'], ['creator', 'CREATOR'], ['leds', 'LED COLOURS'], ['install', 'INSTALLATION']];
-  const TAB_GROUPS = [['LOOK', ['theme', 'wallpaper', 'backdrop', 'effects', 'icons', 'texts', 'sound']], ['LIBRARY', ['games', 'roblox', 'feeds']],
+  const TABS = [['theme', 'THEME'], ['backdrop', 'BACKDROP'], ['effects', 'EFFECTS'], ['sound', 'SOUND'], ['texts', 'TEXTS'], ['feeds', 'FEEDS'], ['games', 'GAMES'], ['accounts', 'ACCOUNTS'], ['nexus', 'NEXUS'], ['widgets', 'WIDGETS'], ['social', 'SOCIAL'], ['discord', 'DISCORD'], ['developer', 'DEVELOPER'], ['performance', 'PERFORMANCE'], ['system', 'SYSTEM'], ['updates', 'UPDATES'], ['data', 'DATA'], ['icons', 'ICONS'], ['wallpaper', 'WALLPAPER'], ['roblox', 'ROBLOX'], ['homeicons', 'HOME ICONS'], ['deskwall', 'DESKTOP WALLPAPER'], ['creator', 'CREATOR'], ['leds', 'LED COLOURS'], ['install', 'INSTALLATION'], ['cards', 'CARDS']];
+  const TAB_GROUPS = [['LOOK', ['theme', 'wallpaper', 'backdrop', 'effects', 'cards', 'icons', 'texts', 'sound']], ['LIBRARY', ['games', 'roblox', 'feeds']],
     ['ACCOUNTS', ['accounts', 'discord', 'social']], ['DESKTOP', ['deskwall', 'widgets', 'creator', 'leds', 'homeicons', 'nexus']], ['SYSTEM', ['install', 'performance', 'system', 'updates', 'data', 'developer']]];
   const TAB_INFO = {
     theme: ['Theme', 'Colours, fonts, shapes and what shows on HOME.'], backdrop: ['Backdrop', 'The animated scene behind everything.'], effects: ['Effects', 'Motion, lights and transitions.'],
+    cards: ['Cards', 'Every part of the game covers: shape, size, frame, outline, glow, mouse over and names.'],
     texts: ['Texts', 'Every piece of wording on screen.'], sound: ['Sound', 'Sound packs, music and button sounds.'], games: ['Games', 'What is on your shelf.'],
     accounts: ['Accounts', 'Steam, Epic and Roblox sign-ins.'], feeds: ['Feeds', 'The rows under HOME.'], nexus: ['Nexus', 'Your desktop app bars.'], widgets: ['Widgets', 'Little windows on your desktop.'],
     social: ['Social', 'Sites beside HOME.'], discord: ['Discord', 'What your Discord profile shows.'], performance: ['Performance', 'Profiles, memory and shortcuts.'], system: ['System', 'Add-ons, behaviour and language.'],
@@ -1991,6 +1993,7 @@
     ];
     if (tab === 'developer') return SV.dev.rows(rerender);
     if (tab === 'widgets') return SV.widgets.rows(rerender);
+    if (tab === 'cards') return SV.explore.cardRows(rerender);
     if (tab === 'social') return SV.social.rows(rerender);
     if (tab === 'performance') return SV.care.rows(rerender);
     if (tab === 'texts') return [
