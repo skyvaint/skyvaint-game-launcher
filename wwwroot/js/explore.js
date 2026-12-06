@@ -2,8 +2,8 @@
 //   THEMES        whole looks (the same codes as the SHOP)
 //   CARD DESIGNS  how the covers in the compact launcher look (shape, corners, border, glow, hover)
 //   WIDGETS       desktop widgets (Settings → WIDGETS), ready-made
-//   RAINMETER     your Rainmeter skins, each switched on and off from here, and new .rmskin files added through
-//                 Rainmeter's own installer
+//   RAINMETER     every skin on this PC: run any of them in the launcher itself (no Rainmeter needed), or switch
+//                 them on and off in Rainmeter; new ones come from a .rmskin file or the community list
 // Other people's items come from the community list on GitHub (themes/catalog.json); yours can be shared back.
 // Anything can say what it needs ("requirements: REMATCH"). Without that game it can't be used, but its pictures
 // can still be taken as an image pack.
@@ -242,7 +242,11 @@
     if (!gate(x.req, x.name, packIt)) return;
     if (tab === 'cards') { applyCard(x.card); toast(x.name + ' is on'); return paint(); }
     if (tab === 'widget') return addWidget(x.widget);
-    if (tab === 'rainmeter') return A.confirmMenu(`Install ${x.name}?`, 'INSTALL', () => host.send('rmInstall', { url: x.rmskin, name: x.name }));
+    if (tab === 'rainmeter') return A.openMenu(x.name.toUpperCase(), [
+      { label: 'RUN IN THE LAUNCHER', sub: 'Downloads it into the launcher: no Rainmeter needed', run: () => host.send('rmInstall', { url: x.rmskin, name: x.name, own: true }) },
+      ...(rm && rm.found ? [{ label: 'INSTALL IN RAINMETER', sub: "Rainmeter's installer shows what is inside first", run: () => host.send('rmInstall', { url: x.rmskin, name: x.name }) }] : []),
+      { label: 'CANCEL' },
+    ], x.by ? 'By ' + x.by : '');
   }
 
   function shareCard() {
@@ -252,30 +256,45 @@
     A.openMenu('SHARE MY CARD DESIGN', [{ label: 'PUT IT IN EXPLORE', sub: 'Opens GitHub with it filled in; you press submit', run: () => host.send('openUrl', { url }) }, { label: 'COPIED', sub: 'It is on your clipboard too' }]);
   }
 
-  // Rainmeter: your skins with on/off, new ones from a file, and community ones to install.
+  // Rainmeter: every skin on this PC (Rainmeter's and the launcher's own). Each one runs IN THE LAUNCHER as a desktop
+  // widget (no Rainmeter needed) or, with Rainmeter installed, is switched on and off in Rainmeter. New ones come from a
+  // .rmskin file or the community list.
+  function runInLauncher(path, name) {
+    SV.widgets.add('rainmeter', null, { skin: path, skinName: name, style: 'none', opacity: 1, rmVars: {} });
+    host.send('rmVars', { path });
+  }
+
   function paintRainmeter(grid, foot, community) {
     const tools = root.querySelector('.ex-tools');
     const b = (label, fn, primary) => { const n = el(`<button class="btn small ${primary ? 'primary' : ''}">${esc(label)}</button>`); n.onclick = fn; tools.prepend(n); };
-    b('Open Rainmeter', () => host.send('rmOpen'));
-    b('Add a .rmskin file', () => A.pick('rmskin').then((f) => f && f.path && host.send('rmInstall', { path: f.path })), true);
+    if (rm && rm.found) b('Open Rainmeter', () => host.send('rmOpen'));
+    b('My skins folder', () => host.send('rmFolder'));
+    if (rm && rm.found) b('Add to Rainmeter', () => A.pick('rmskin').then((f) => f && f.path && host.send('rmInstall', { path: f.path })));
+    b('Import a .rmskin', () => A.pick('rmskin').then((f) => f && f.path && host.send('rmImport', { path: f.path })), true);
     if (!host.native) { grid.innerHTML = '<div class="ex-empty">Rainmeter skins show here inside the launcher app.</div>'; foot.textContent = ''; return; }
-    if (!rm) { grid.innerHTML = '<div class="ex-empty">Looking for Rainmeter…</div>'; return; }
-    if (!rm.found) {
-      grid.innerHTML = '<div class="ex-empty">Rainmeter isn\'t installed. Get it in Settings → INSTALLATION (one click), then come back.</div>';
-      foot.textContent = '';
-      return;
-    }
+    if (!rm) { grid.innerHTML = '<div class="ex-empty">Looking for skins…</div>'; return; }
     const skins = (rm.skins || []).filter((s) => !query || s.config.toLowerCase().includes(query));
-    grid.innerHTML = `<div class="ex-rm">${skins.map((s, n) => `<div class="ex-rm-row ${s.active ? 'on' : ''}"><span><b>${esc(s.config)}</b><small>${esc(s.active ? 'ON · ' + s.active : s.files.length + (s.files.length === 1 ? ' skin' : ' skins'))}</small></span>
-        ${s.files.length > 1 && !s.active ? `<select data-n="${n}">${s.files.map((f) => `<option>${esc(f)}</option>`).join('')}</select>` : ''}
-        <button class="btn small ${s.active ? '' : 'primary'}" data-n="${n}">${s.active ? 'TURN OFF' : 'TURN ON'}</button></div>`).join('') || '<div class="ex-empty">No skins yet. Add a .rmskin file.</div>'}</div>`
+    const running = new Set(((A.cfg.widgets || {}).items || []).filter((w) => w.kind === 'rainmeter').map((w) => String(w.skin || '').toLowerCase()));
+    grid.innerHTML = `<div class="ex-rm">${skins.map((s, n) => {
+      const on = s.files.some((f) => running.has((s.dir + '\\' + f).toLowerCase()));
+      return `<div class="ex-rm-row ${s.active || on ? 'on' : ''}"><span><b>${esc(s.config)}</b><small>${esc([s.own ? 'IN THE LAUNCHER' : 'RAINMETER', on ? 'ON YOUR DESKTOP' : '', s.active ? 'ON IN RAINMETER · ' + s.active : s.files.length + (s.files.length === 1 ? ' skin' : ' skins')].filter(Boolean).join(' · '))}</small></span>
+        ${s.files.length > 1 ? `<select data-n="${n}">${s.files.map((f) => `<option ${f === s.active ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>` : ''}
+        <button class="btn small primary" data-run="${n}">RUN IN LAUNCHER</button>
+        ${!s.own && rm.found ? `<button class="btn small ghost" data-n="${n}">${s.active ? 'OFF IN RAINMETER' : 'ON IN RAINMETER'}</button>` : ''}</div>`;
+    }).join('') || '<div class="ex-empty">No skins yet. Import a .rmskin file: the launcher runs it itself, no Rainmeter needed.</div>'}</div>`
       + (community.length ? `<div class="tag ex-sub">[ FROM THE COMMUNITY ]</div><div class="ex-grid inner">${community.map((i, n) => `<button class="ex-card" data-c="${n}"><span class="ex-prev">${i.prev}</span><b>${esc(i.x.name)}</b><small>${esc([needs(i.x), i.sub].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : '');
-    grid.querySelectorAll('.ex-rm-row button').forEach((btn) => btn.addEventListener('click', () => {
-      const s = skins[+btn.dataset.n], sel = grid.querySelector(`select[data-n="${btn.dataset.n}"]`);
-      host.send('rmToggle', { config: s.config, file: s.active || (sel ? sel.value : s.files[0]), on: !s.active });
+    const file = (n) => { const s = skins[n], sel = grid.querySelector(`select[data-n="${n}"]`); return sel ? sel.value : s.active || s.files[0]; };
+    grid.querySelectorAll('button[data-n]').forEach((btn) => btn.addEventListener('click', () => {
+      const s = skins[+btn.dataset.n];
+      host.send('rmToggle', { config: s.config, file: s.active || file(+btn.dataset.n), on: !s.active });
+    }));
+    grid.querySelectorAll('button[data-run]').forEach((btn) => btn.addEventListener('click', () => {
+      const n = +btn.dataset.run, s = skins[n], f = file(n);
+      runInLauncher(s.dir + '\\' + f, s.config + (s.files.length > 1 ? ' · ' + f.replace(/\.ini$/i, '') : ''));
+      paint();
     }));
     grid.querySelectorAll('[data-c]').forEach((n) => n.addEventListener('click', () => choose(community[+n.dataset.c])));
-    foot.textContent = 'Skins run in Rainmeter, on your desktop. A .rmskin can include plugins (programs): only install ones from people you trust. Rainmeter shows what is inside before it installs.';
+    foot.textContent = 'RUN IN LAUNCHER draws the skin on your desktop with the launcher itself: resize it, recolour it and give it 3D in Settings → WIDGETS. Skin plugins (DLLs) and Lua scripts are never run; the common ones (now playing, system info, power, audio, web parser) are built in.';
   }
 
   // Settings → THEME

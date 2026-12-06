@@ -4,8 +4,12 @@ using Microsoft.Win32;
 
 namespace Skyvaint;
 
-// EXPLORE → RAINMETER: your Rainmeter skins, switched on and off from the launcher (Rainmeter itself draws them on
-// the desktop), and new .rmskin packages put in through Rainmeter's own installer, which shows what is inside first.
+// EXPLORE → RAINMETER and Settings → WIDGETS: Rainmeter skins.
+//  - Run in the launcher: any skin (from Rainmeter's skin folder or the launcher's own) becomes a desktop widget the
+//    launcher draws itself (RainmeterSkin.cs), with the widget's size, 3D effects and the skin's own variables.
+//  - .rmskin packages can be imported straight into the launcher's own skin folder: no Rainmeter needed, and their
+//    plugins (DLLs) are left out.
+//  - With Rainmeter installed: skins switched on and off in Rainmeter, and packages put in through its installer.
 // Also image packs: the pictures of a theme or profile you can't use, saved to a folder.
 public sealed partial class MainForm
 {
@@ -17,8 +21,26 @@ public sealed partial class MainForm
         {
             case "rmList": _ = Task.Run(RainmeterList).ContinueWith(t => { try { BeginInvoke(() => Send(t.Result)); } catch { } }, TaskScheduler.Default); return true;
             case "rmToggle": RainmeterToggle(m["config"]?.ToString() ?? "", m["file"]?.ToString() ?? "", m["on"]?.GetValue<bool>() == true); return true;
-            case "rmInstall": _ = RainmeterInstall(m["path"]?.ToString(), m["url"]?.ToString(), m["name"]?.ToString() ?? "the skin"); return true;
+            case "rmInstall": _ = RainmeterInstall(m["path"]?.ToString(), m["url"]?.ToString(), m["name"]?.ToString() ?? "the skin", m["own"]?.GetValue<bool>() == true); return true;
             case "rmOpen": { var exe = RainmeterExe(); if (exe != null) StartQuiet(exe, ""); else RmDone(false, "Rainmeter isn't installed."); return true; }
+            case "rmImport": _ = Task.Run(() => RainmeterImport(m["path"]?.ToString() ?? "")); return true;
+            case "rmVars": { var path = m["path"]?.ToString() ?? ""; _ = Task.Run(() => RainmeterVars(path)).ContinueWith(t => { try { BeginInvoke(() => Send(t.Result)); } catch { } }, TaskScheduler.Default); return true; }
+            case "rmFolder":
+                try
+                {
+                    // With a skin's .ini: show that file in Explorer. Without: the launcher's own skins folder.
+                    var ini = m["path"]?.ToString() ?? "";
+                    if (ini.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && File.Exists(ini)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{ini}\"") { UseShellExecute = false })?.Dispose();
+                    else { Directory.CreateDirectory(RainmeterSkin.OwnSkinsDir); Process.Start(new ProcessStartInfo("explorer.exe", $"\"{RainmeterSkin.OwnSkinsDir}\"") { UseShellExecute = false })?.Dispose(); }
+                }
+                catch { }
+                return true;
+            case "rmEdit":
+                {
+                    var path = m["path"]?.ToString() ?? "";
+                    if (path.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && File.Exists(path)) try { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = false })?.Dispose(); } catch { }
+                    return true;
+                }
             case "imagePack": _ = ImagePack(m["name"]?.ToString() ?? "Pack", (m["urls"] as JsonArray)?.Select(x => x?.ToString() ?? "").Where(x => x != "").ToList() ?? []); return true;
         }
         return false;
@@ -66,31 +88,70 @@ public sealed partial class MainForm
 
     JsonObject RainmeterList()
     {
-        var reply = new JsonObject { ["type"] = "rmList", ["found"] = RainmeterExe() != null };
+        var reply = new JsonObject { ["type"] = "rmList", ["found"] = RainmeterExe() != null, ["ownDir"] = RainmeterSkin.OwnSkinsDir };
         var skins = new JsonArray();
+        void Scan(string skinDir, bool own, Dictionary<string, Dictionary<string, string>>? ini)
+        {
+            if (!Directory.Exists(skinDir)) return;
+            foreach (var dir in Directory.EnumerateDirectories(skinDir, "*", SearchOption.AllDirectories).Take(800))
+            {
+                var rel = Path.GetRelativePath(skinDir, dir);
+                if (rel.Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('@'))) continue; // @Resources and the like
+                var files = Directory.GetFiles(dir, "*.ini").Select(Path.GetFileName).OfType<string>().OrderBy(x => x).ToList();
+                if (files.Count == 0) continue;
+                // Active=N: the Nth .ini (in name order) is on in Rainmeter; 0 or missing is off.
+                string active = "";
+                if (!own && ini != null && ini.TryGetValue(rel, out var sec) && sec.TryGetValue("Active", out var a) && int.TryParse(a, out int n) && n > 0 && n <= files.Count) active = files[n - 1];
+                skins.Add(new JsonObject { ["config"] = rel, ["dir"] = dir, ["own"] = own, ["files"] = new JsonArray(files.Select(f => (JsonNode)f).ToArray()), ["active"] = active });
+            }
+        }
         try
         {
             var ini = ReadIni(RainmeterIni);
             string skinDir = ini.TryGetValue("Rainmeter", out var main) && main.TryGetValue("SkinPath", out var sp) && sp.Length > 0
                 ? Environment.ExpandEnvironmentVariables(sp)
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Rainmeter", "Skins");
-            if (Directory.Exists(skinDir))
-            {
-                foreach (var dir in Directory.EnumerateDirectories(skinDir, "*", SearchOption.AllDirectories).Take(800))
-                {
-                    var rel = Path.GetRelativePath(skinDir, dir);
-                    if (rel.Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('@'))) continue; // @Resources and the like
-                    var files = Directory.GetFiles(dir, "*.ini").Select(Path.GetFileName).OfType<string>().OrderBy(x => x).ToList();
-                    if (files.Count == 0) continue;
-                    // Active=N: the Nth .ini (in name order) is on; 0 or missing is off.
-                    string active = "";
-                    if (ini.TryGetValue(rel, out var sec) && sec.TryGetValue("Active", out var a) && int.TryParse(a, out int n) && n > 0 && n <= files.Count) active = files[n - 1];
-                    skins.Add(new JsonObject { ["config"] = rel, ["files"] = new JsonArray(files.Select(f => (JsonNode)f).ToArray()), ["active"] = active });
-                }
-            }
+            Scan(skinDir, false, ini);
         }
         catch (Exception ex) { reply["error"] = ex.Message; }
+        try { Scan(RainmeterSkin.OwnSkinsDir, true, null); } catch { }
         reply["skins"] = skins;
+        return reply;
+    }
+
+    /// <summary>A .rmskin into the launcher's own skin folder (no Rainmeter needed; its plugins are left out).</summary>
+    void RainmeterImport(string path)
+    {
+        try
+        {
+            if (!path.EndsWith(".rmskin", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) { BeginInvoke(() => RmDone(false, "Pick a .rmskin file.")); return; }
+            var added = RainmeterSkin.Import(path);
+            var list = RainmeterList();
+            BeginInvoke(() =>
+            {
+                Send(list);
+                Send(new JsonObject { ["type"] = "rmImported", ["skins"] = new JsonArray(added.Select(a => (JsonNode)a).ToArray()) });
+                RmDone(added.Count > 0, added.Count > 0 ? "Added to the launcher: " + string.Join(", ", added) : "No skins inside that package.");
+            });
+        }
+        catch (Exception ex) { StartupGuard.Log("Rainmeter import", ex); try { BeginInvoke(() => RmDone(false, "Couldn't read that .rmskin.")); } catch { } }
+    }
+
+    /// <summary>A skin's [Variables] (its own settings), its [Metadata] and what the launcher can't run of it.</summary>
+    static JsonObject RainmeterVars(string path)
+    {
+        var reply = new JsonObject { ["type"] = "rmVars", ["path"] = path };
+        try
+        {
+            using var skin = new RainmeterSkin(path);
+            reply["vars"] = new JsonArray(skin.VariableList.Take(300).Select(v => (JsonNode)new JsonObject { ["name"] = v.name, ["value"] = v.value, ["file"] = Path.GetFileName(v.file) }).ToArray());
+            var meta = new JsonObject();
+            foreach (var (k, v) in skin.Metadata) meta[k] = v;
+            reply["meta"] = meta;
+            reply["unsupported"] = new JsonArray(skin.Unsupported.Select(u => (JsonNode)u).ToArray());
+            reply["size"] = new JsonArray(skin.Size.Width, skin.Size.Height);
+        }
+        catch (Exception ex) { reply["error"] = ex.Message; }
         return reply;
     }
 
@@ -111,10 +172,11 @@ public sealed partial class MainForm
         try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! })?.Dispose(); } catch (Exception ex) { StartupGuard.Log("Rainmeter", ex); }
     }
 
-    async Task RainmeterInstall(string? path, string? url, string name)
+    // own: download it into the launcher's own skins (no Rainmeter needed) instead of Rainmeter's installer.
+    async Task RainmeterInstall(string? path, string? url, string name, bool own = false)
     {
         var dir = RainmeterDir();
-        if (dir == null) { RmDone(false, "Rainmeter isn't installed. Get it in Settings → INSTALLATION first."); return; }
+        if (dir == null && !own) { RmDone(false, "Rainmeter isn't installed. Get it in Settings → INSTALLATION first, or run the skin in the launcher."); return; }
         try
         {
             if (string.IsNullOrEmpty(path) && url != null)
@@ -129,7 +191,8 @@ public sealed partial class MainForm
                 await File.WriteAllBytesAsync(path, bytes);
             }
             if (string.IsNullOrEmpty(path) || !File.Exists(path) || !path.EndsWith(".rmskin", StringComparison.OrdinalIgnoreCase)) { RmDone(false, "Pick a .rmskin file."); return; }
-            var installer = Path.Combine(dir, "SkinInstaller.exe");
+            if (own) { var file = path; _ = Task.Run(() => RainmeterImport(file)); return; }
+            var installer = Path.Combine(dir!, "SkinInstaller.exe");
             // Rainmeter's installer shows what is inside and asks before it installs anything.
             if (File.Exists(installer)) Process.Start(new ProcessStartInfo(installer, $"\"{path}\"") { UseShellExecute = false })?.Dispose();
             else Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();

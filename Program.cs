@@ -20,6 +20,14 @@ internal static class Program
 			Dump(args[dump + 1]);
 			return;
 		}
+		// --render-widget <settings.json> <out.png> / --render-skin <skin.ini> <out.png>: draw one desktop widget or
+		// Rainmeter skin into a picture and exit. Nothing is read from or written to the launcher's data.
+		int rw = Array.IndexOf(args, "--render-widget"), rs = Array.IndexOf(args, "--render-skin");
+		if ((rw >= 0 && rw + 2 < args.Length) || (rs >= 0 && rs + 2 < args.Length))
+		{
+			RenderPreview(rw >= 0 ? args[rw + 1] : null, rs >= 0 ? args[rs + 1] : null, args[(rw >= 0 ? rw : rs) + 2]);
+			return;
+		}
 		// --data <folder>: run on a separate, throw-away data folder (for testing a build) so the real settings,
 		// accounts, playtime and pictures in %APPDATA%\SkyvaintGameLauncher are never touched. Must be set before
 		// MainForm is used, because its paths are read from here.
@@ -63,6 +71,33 @@ internal static class Program
 			new Thread(() => { quit.WaitOne(); try { form.BeginInvoke(form.QuitFromOutside); } catch { } }) { IsBackground = true }.Start();
 			Application.Run(form);
 		}
+	}
+
+	private static void RenderPreview(string? widgetJson, string? skinIni, string png)
+	{
+		try
+		{
+			ApplicationConfiguration.Initialize();
+			var theme = new JsonObject { ["accent"] = "#e2231a", ["accent2"] = "#ff6a3d", ["bg"] = "#0e0c0c" };
+			JsonObject w;
+			JsonObject? feed = null;
+			if (skinIni != null) w = new JsonObject { ["kind"] = "rainmeter", ["skin"] = Path.GetFullPath(skinIni), ["style"] = "none" };
+			else
+			{
+				var doc = JsonNode.Parse(File.ReadAllText(widgetJson!))!.AsObject();
+				w = doc["widget"] as JsonObject ?? doc;
+				feed = doc["feed"] as JsonObject;
+				if (doc["theme"] is JsonObject t) theme = t;
+			}
+			WidgetForm.RenderToFile(null, (JsonObject)w.DeepClone(), theme, png, feed);
+			if (skinIni != null)
+			{
+				using var skin = new RainmeterSkin(skinIni);
+				skin.Update();
+				File.WriteAllText(Path.ChangeExtension(png, ".txt"), $"size {skin.Size.Width}x{skin.Size.Height}\nmeters {skin.Meters.Count}\nmeasures {skin.Measures.Count}\nunsupported: {string.Join(", ", skin.Unsupported)}\n" + string.Join("\n", skin.Meters.Select(m => $"{m.Name} {m.Type} {m.Box}")));
+			}
+		}
+		catch (Exception ex) { File.WriteAllText(Path.ChangeExtension(png, ".error.txt"), ex.ToString()); }
 	}
 
 	private static void Dump(string folder)

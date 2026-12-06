@@ -2852,6 +2852,13 @@ public sealed partial class MainForm : Form
 			["token"] = token
 		};
 		// A game file (ISO, CHD, RVZ…): it can be gigabytes, so only its path comes back, nothing is copied.
+		if (kind == "rmini")
+		{
+			using OpenFileDialog rmi = new OpenFileDialog { Filter = "Rainmeter skin (.ini)|*.ini" };
+			if (rmi.ShowDialog(this) == DialogResult.OK) { reply["path"] = rmi.FileName; reply["name"] = Path.GetFileName(rmi.FileName); }
+			Send(reply);
+			return;
+		}
 		if (kind == "rmskin")
 		{
 			using OpenFileDialog rmd = new OpenFileDialog { Filter = "Rainmeter skins|*.rmskin" };

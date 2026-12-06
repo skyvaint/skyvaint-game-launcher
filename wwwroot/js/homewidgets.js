@@ -136,8 +136,14 @@
     if (w.kind === 'custom' && window.SVW) return `<div${fxa} class="hw hw-custom ${cls} ${w.mono ? 'mono-item' : ''}" data-i="${i}" style="${style}">${SVW.render(w.spec, { perf: pc, music: SV.music && SV.music.track, name: A.cfg.profile && A.cfg.profile.name })}${tools}</div>`;
     if (w.kind === 'apps') {
       const pic = (a) => { const g = a.kind === 'game' && A.cfg.games.find((x) => x.id === a.gameId); return a.icon || (g && A.artSrc && (A.artSrc(g, 'icon') || A.artSrc(g, 'cover'))) || ''; };
-      const icons = (w.apps || []).map((a, k) => `<span class="hwa ${w.iconHover || 'grow'}" data-app="${k}" style="--d:${k * 45}ms">${pic(a) ? `<img src="${esc(pic(a))}" alt="" draggable="false">` : `<em>${esc((a.name || '?')[0])}</em>`}${w.names ? `<small>${esc(a.name || '')}</small>` : ''}</span>`).join('');
-      return `<div${fxa} class="hw hw-apps ${cls} ${w.bg ? 'bg-' + w.bg : ''} ${w.mono ? 'mono-item' : ''}" data-i="${i}" style="${style}--cols:${w.cols || 4};--gap:${w.gap == null ? 10 : w.gap}px;--px:${w.icon || 52}px;--ir:${w.radius == null ? 14 : w.radius}px">${icons || '<small class="hwa-empty">Add apps: right-click</small>'}${tools}</div>`;
+      // Each app can have its own size, tile colour, name colour and shape; the grid sets the rest.
+      const hex = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '');
+      const icons = (w.apps || []).map((a, k) => {
+        const own = `--d:${k * 45}ms;${a.size && a.size !== 1 ? `--s:${+a.size};` : ''}${hex(a.tile) ? `--tile:${a.tile};` : ''}${hex(a.labelColor) ? `--lc:${a.labelColor};` : ''}`;
+        return `<span class="hwa ${w.iconHover || 'grow'}${a.clip === false ? ' noclip' : ''}" data-app="${k}" style="${own}">${pic(a) ? `<img src="${esc(pic(a))}" alt="" draggable="false">` : `<em>${esc((a.name || '?')[0])}</em>`}${w.names ? `<small>${esc(a.name || '')}</small>` : ''}</span>`;
+      }).join('');
+      const grid = `${w.tile ? `--tilec:${hex(w.tilec) || 'rgba(255,255,255,.08)'};--tp:${w.tilePad == null ? 8 : w.tilePad}px;` : ''}${hex(w.lc) ? `--glc2:${w.lc};` : ''}`;
+      return `<div${fxa} class="hw hw-apps ${cls} ${w.bg ? 'bg-' + w.bg : ''} ${w.tile ? 'tile-' + w.tile : ''} ${w.depth3d ? 'dp-' + w.depth3d : ''} ${w.mono ? 'mono-item' : ''}" data-i="${i}" style="${style}--cols:${w.cols || 4};--gap:${w.gap == null ? 10 : w.gap}px;--px:${w.icon || 52}px;--ir:${w.radius == null ? 14 : w.radius}px;${grid}">${icons || '<small class="hwa-empty">Add apps: right-click</small>'}${tools}</div>`;
     }
     if (w.kind === 'picture') return `<button${fxa} class="hw hw-picture ${cls} ${w.mono ? 'mono-item' : ''}" data-i="${i}" style="${style}" title="${esc(w.label || '')}">${w.image ? SV.media.html(w.image, 'hw-img') : `<i><svg viewBox="0 0 24 24">${ICON.picture}</svg></i>`}${tools}</button>`;
     let [b, small] = value(w);
@@ -274,11 +280,11 @@
         ...(w.kind === 'apps' ? [
           heading('APPS'),
           R.button('Add to the grid', `${(w.apps || []).length} apps.`, 'ADD', () => { w.apps = w.apps || []; SV.widgets.addApp(w, () => { re(); build(p.idx); }); }),
-          ...(w.apps || []).map((a, k) => R.buttons(a.name || 'App', '', [
+          ...(w.apps || []).map((a, k) => R.buttons(a.name || 'App', [a.size && a.size !== 1 ? Math.round(a.size * 100) + '%' : '', a.tile ? 'OWN TILE' : '', a.labelColor ? 'OWN NAME COLOUR' : ''].filter(Boolean).join(' · '), [
+            ['EDIT', () => SV.widgets.appEditor(w, a, () => { re(); build(p.idx); })],
             ['<', () => { if (k > 0) { [w.apps[k - 1], w.apps[k]] = [w.apps[k], w.apps[k - 1]]; A.changed(); re(); build(p.idx); } }, 'ghost'],
             ['>', () => { if (k < w.apps.length - 1) { [w.apps[k + 1], w.apps[k]] = [w.apps[k], w.apps[k + 1]]; A.changed(); re(); build(p.idx); } }, 'ghost'],
             ['NAME', () => A.ask({ tag: 'APP', title: 'NAME', label: 'Name', value: a.name || '', done: (v) => { a.name = v.trim(); A.changed(); re(); build(p.idx); } })],
-            ['ICON', () => A.pick('image').then((f) => { if (f.url) { a.icon = f.url; A.changed(); re(); } })],
             ['REMOVE', () => { w.apps.splice(k, 1); A.changed(); re(); build(p.idx); }, 'danger'],
           ])),
           heading('GRID'),
@@ -288,7 +294,13 @@
           R.slider('Icon size', '', { get: () => w.icon || 52, set: (v) => { w.icon = v; re(); } }, 24, 160, 2, (v) => v + ' px'),
           R.slider('Icon corners', '', { get: () => (w.radius == null ? 14 : w.radius), set: (v) => { w.radius = v; re(); } }, 0, 80, 1, (v) => v + ' px'),
           R.choice('Behind the icons', '', { get: () => w.bg || '', set: (v) => { if (v) w.bg = v; else delete w.bg; re(); } }, [['', 'Nothing'], ['glass', 'Dark glass']]),
-          R.choice('Mouse over an icon', '', { get: () => w.iconHover || 'grow', set: (v) => { w.iconHover = v; re(); } }, [['grow', 'Gets bigger'], ['glow', 'Glows'], ['still', 'Nothing']]),
+          R.choice('Mouse over an icon', '', { get: () => w.iconHover || 'grow', set: (v) => { w.iconHover = v; re(); } }, [['grow', 'Gets bigger'], ['lift', 'Lifts'], ['glow', 'Glows'], ['tilt', 'Leans in 3D'], ['still', 'Nothing']]),
+          R.choice('Tiles behind the icons', 'Each app can have its own colour (EDIT).', opt('tile'), [['', 'None'], ['rounded', 'Rounded'], ['circle', 'Circles'], ['square', 'Squares']]),
+          R.color('Tile colour', '', lc('tilec', '#2a2626')),
+          R.slider('Space around the icon on its tile', '', lv('tilePad', 8), 0, 40, 1, (v) => v + ' px'),
+          R.color('Name colour', 'Every name. Each app can have its own (EDIT).', lc('lc', '#f5efee')),
+          R.choice('Depth of the icons', '3D for every icon.', opt('depth3d'), [['', 'Flat'], ['shadow', 'Soft shadow'], ['extrude', '3D block'], ['reflect', 'Reflection']]),
+          R.buttons('Every icon', 'Clear what each app set for itself.', [['SAME SIZE', () => { for (const a of w.apps || []) delete a.size; A.changed(); re(); build(p.idx); }], ['SAME COLOURS', () => { for (const a of w.apps || []) { delete a.tile; delete a.labelColor; } A.changed(); re(); build(p.idx); }, 'ghost']]),
         ] : []),
         ...(w.kind === 'custom' ? [R.button('Design', 'Change it in the widget creator.', 'EDIT', () => { const m = ((A.cfg.creator || {}).widgets || []).find((x) => x.id === w.specId); if (m && SV.creator) SV.creator.widgetCreator(m, re); })] : []),
         heading('SIZE AND PLACE'),
@@ -346,7 +358,7 @@
     if (w.kind === 'apps') {
       const k = e.target.closest('[data-app]'), a = k && (w.apps || [])[+k.dataset.app];
       if (!a) return;
-      const s2 = w.sound || FX().sound;
+      const s2 = a.sound || w.sound || FX().sound;
       if (s2 && audio.effect) audio.effect(s2); else audio.play('confirm');
       if (a.kind === 'game') { const g = A.cfg.games.find((x) => x.id === a.gameId); if (g) A.launch(g); }
       else host.send('openItem', { item: a });

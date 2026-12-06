@@ -33,6 +33,13 @@ Your settings and accounts are saved in `%APPDATA%\SkyvaintGameLauncher` on your
 - **My data:** see what is inside your settings or any backup (main profile, main menu, videos, NEXUS bars, accounts) before loading it.
 - **Set up and updates:** on first start it lists what's missing (Bloxstrap when there's no Roblox, Medal, Steam, Epic, Discord) with links to get them. Settings → UPDATES checks for new versions, updates in one click, keeps Roblox updated through Bloxstrap and manages backups of your settings.
 - **NEXUS bar:** a see-through desktop dock with just the logos of the apps, games and sites you pick.
+- **Desktop widgets:**
+  - Clock (digital, stacked, minimal, analog), music player, performance (graphs, bars, rings, text), network, calendar, your own text with live values, picture, app grid, desktop icon, date, note and countdown.
+  - Everything about each one is yours: font (any installed one), weight, letter case, text size and every colour; background (glass, your colour, gradient, accent, picture or none), corners and border.
+  - 3D: tilt, leaning towards the mouse, a shine that follows it, a solid depth side, bevel, coloured shadow or glow, reflection and turn. Ten quick looks to start from.
+  - App grids are edited icon by icon: name, picture, size, tile colour, name colour, sound. Tiles, hover effects and 3D depth for the grid.
+  - Unlock to drag them anywhere (with an optional snap grid) and drag a corner or Ctrl + wheel to resize. Duplicate, copy one look to all, or share your whole layout as a code.
+- **Rainmeter skins inside the launcher:** the launcher runs .ini skins itself, no Rainmeter needed. Import a .rmskin, change the skin's own variables (colours get colour pickers) and give it the same size, colour and 3D options as the other widgets. Covers the usual meters, measures, shapes and bangs, with now playing, system info, power, audio, web parser and a few more plugins built in. Plugin DLLs and Lua scripts are never run.
 - **Discord Rich Presence:** you write the text and buttons yourself.
 - **Looks:**
   - Themes, textures and an animated backdrop that runs on its own thread, so it keeps your monitor's full frame rate.
@@ -63,3 +70,5 @@ The shell is WinForms + WebView2 (C#). The whole interface is plain HTML, CSS an
 | `--debug-port 9333` | Open the page to Edge/Chrome dev tools |
 | `--dump <folder>` | Write what the game and clip scanners find, then exit |
 | `--data <folder>` | Run on a separate data folder (for testing builds): your real settings are not touched |
+| `--render-widget <file.json> <out.png>` | Draw one desktop widget into a picture, then exit |
+| `--render-skin <skin.ini> <out.png>` | Draw one Rainmeter skin into a picture, then exit |

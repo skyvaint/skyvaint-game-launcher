@@ -647,6 +647,20 @@ html.mono-bd :is(#bg, .bgvid, .fx-tex, .fx-vig, #fx, #space) { filter: grayscale
 .hwa.glow:hover img, .hwa.glow:hover em { box-shadow: 0 0 0 2px var(--accent), 0 0 1.2rem rgba(var(--a), .7); }
 .hwa:active { transform: scale(.94); }
 .hwa-empty { opacity: .6; font-size: .75rem; padding: .4rem; }
+/* One app's own size, tile and name colour (--s, --tile, --lc), and the grid's tiles, hovers and depth. */
+.hw.hw-apps { grid-template-columns: repeat(var(--cols, 4), minmax(var(--px), auto)); justify-items: center; align-items: end; }
+.hwa img, .hwa em { width: calc(var(--px) * var(--s, 1)); height: calc(var(--px) * var(--s, 1)); }
+.hwa.noclip img { border-radius: 0; object-fit: contain; background: none; box-shadow: none; }
+.hwa small { color: var(--lc, var(--glc2, inherit)); max-width: calc(var(--px) * var(--s, 1) + 1.5rem); }
+.hw-apps[class*='tile-'] .hwa img, .hw-apps[class*='tile-'] .hwa em { box-sizing: content-box; padding: var(--tp, 8px); background: var(--tile, var(--tilec)); }
+.hw-apps.tile-circle .hwa img, .hw-apps.tile-circle .hwa em { border-radius: 50%; }
+.hw-apps.tile-square .hwa img, .hw-apps.tile-square .hwa em { border-radius: 0; }
+.hwa.lift:hover { transform: translateY(-.45rem); }
+.hwa.tilt:hover { transform: perspective(420px) rotateX(14deg) rotateY(-14deg) scale(1.06); }
+.hw-apps.dp-shadow .hwa img, .hw-apps.dp-shadow .hwa em { box-shadow: 0 .9rem 1.6rem rgba(0, 0, 0, .6), 0 .2rem .4rem rgba(0, 0, 0, .4); }
+.hw-apps.dp-extrude .hwa img, .hw-apps.dp-extrude .hwa em { box-shadow: 0 1px 0 rgba(0, 0, 0, .45), 0 2px 0 rgba(0, 0, 0, .45), 0 3px 0 rgba(0, 0, 0, .5), 0 4px 0 rgba(0, 0, 0, .5), 0 5px 0 rgba(0, 0, 0, .55), 0 6px 0 rgba(0, 0, 0, .6), 0 .9rem 1.2rem rgba(0, 0, 0, .5); }
+.hw-apps.dp-reflect .hwa img, .hw-apps.dp-reflect .hwa em { -webkit-box-reflect: below 3px linear-gradient(transparent 55%, rgba(255, 255, 255, .28)); }
+.hw-apps.dp-reflect { padding-bottom: calc(var(--px) * .5); }
 body.hw-appear .hw.hw-apps .hwa { animation: hwa-in .5s cubic-bezier(.2, .8, .2, 1.1) both; animation-delay: var(--d); }
 body.hw-appear .hw.hw-apps.ap-none .hwa { animation: none; }
 @keyframes hwa-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
