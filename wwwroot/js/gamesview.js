@@ -316,7 +316,7 @@
     root.style.setProperty('--gv-dim', String(H().gvBgDim == null ? 0.35 : H().gvBgDim));
     root.style.setProperty('--gv-blur', (+H().gvBgBlur || 0) + 'px');
     root.classList.toggle('gv-has-pic', !!u);
-    if (bg) bg.run(!u && !document.hidden && !away);
+    if (bg) bg.run(!u && !document.hidden && !resting());
     if (u === bgShown) return;
     bgShown = u;
     root.querySelector('.gv-pic').innerHTML = !u ? '' : isVideo(u) ? `<video src="${esc(u)}" autoplay muted loop playsinline></video>` : `<img src="${esc(u)}" decoding="async" alt="">`;
@@ -364,10 +364,22 @@
     };
     run(!document.hidden && !H().gvBg);
   }
-  let away = false;
-  const rest = () => bg && bg.run(!document.hidden && on() && !away && !(H().gvBg));
+  // It keeps moving while another window is in front (a second screen, a chat): it only rests while a game is running
+  // and the launcher is behind it. Windows doesn't always say when the launcher is in front again, so a mouse move, a
+  // key or coming back to HOME wakes it as well.
+  var away = false;
+  function resting() { return away && document.body.classList.contains('calm'); }
+  const rest = () => {
+    if (bg) bg.run(!document.hidden && on() && !resting() && !(H().gvBg));
+    const v = root && root.querySelector('.gv-pic video');
+    if (v) { if (document.hidden || resting()) v.pause(); else if (v.paused) v.play().catch(() => {}); }
+  };
   document.addEventListener('visibilitychange', rest);
-  host.on('focus', (m) => { away = !m.on; rest(); const v = root && root.querySelector('.gv-pic video'); if (v) { if (away) v.pause(); else v.play().catch(() => {}); } });
+  host.on('focus', (m) => { away = !m.on; rest(); });
+  const wake = () => { if (away) { away = false; rest(); } };
+  addEventListener('pointermove', wake, { passive: true });
+  addEventListener('keydown', wake, true);
+  host.on('mode', (m) => { if (m.mode === 'home') { away = false; setTimeout(rest, 0); } });
 
   // ---- the opening: the aurora rises with your PS2 sound, speeds up, and the panels fly in partway through
   function intro({ src, volume = 1, drop = 14.35 } = {}) {
@@ -376,13 +388,25 @@
     const body = document.body;
     body.classList.add('gv-intro', 'entered');
     body.classList.remove('preinit');
-    if (bg) { bg.reset(); bg.rush(0.9); }
+    if (bg) { bg.reset(); bg.rush(0.9); bg.run(true); }
     const au = src ? new Audio(src) : null;
     if (au) { au.volume = Math.max(0, Math.min(1, volume)); au.play().catch(() => {}); }
     // Partway: the panels come in, one after another, from deep behind the screen.
     const at = Math.min(6500, Math.max(1600, drop * 1000 * 0.42));
+    // The PS2 orbs: a full-screen cutscene on top, in your colours, so they show even over your own background
+    // picture. They rise, spin faster and faster and pull into the middle; just before the panels come, it flashes out.
+    let orbs = null;
+    try {
+      if (window.SVAurora) {
+        orbs = SVAurora.play(body, { colors: colors(), start: Date.now(), text: false, accel: 0.55,
+          T: { rise: Math.min(1400, at * 0.3), spin: at * 0.55, merge: at + 900 } });
+        orbs.el.classList.add('gv-orbs');
+      }
+    } catch { orbs = null; }
+    setTimeout(() => { if (orbs) orbs.fade(900); }, Math.max(0, at - 450));
     setTimeout(() => { body.classList.add('gv-in'); bg && bg.calm(); }, at);
-    setTimeout(() => body.classList.remove('gv-intro', 'gv-in'), at + 1600);
+    setTimeout(() => { if (orbs) orbs.stop(); orbs = null; }, at + 1000);
+    setTimeout(() => { body.classList.remove('gv-intro', 'gv-in'); rest(); }, at + 1600);
     return true;
   }
 

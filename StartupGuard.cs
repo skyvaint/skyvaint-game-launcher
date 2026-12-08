@@ -93,9 +93,11 @@ static class StartupGuard
     /// <summary>The WebView2 switches for this start.</summary>
     public static string BrowserArgs(bool uncapped, bool dgpu)
     {
-        // Things a launcher's page has no use for, and caps on what the page may keep in memory.
+        // Things a launcher's page has no use for, and room for what it draws. The old caps (384 MB of graphics memory,
+        // 2 raster threads) were too tight for full-screen covers, videos and blurs: tiles were thrown away and drawn
+        // again while scrolling, which made the whole launcher stutter.
         const string lean = " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --no-pings"
-            + " --disk-cache-size=134217728 --force-gpu-mem-available-mb=384 --force-gpu-mem-discardable-limit-mb=128 --num-raster-threads=2";
+            + " --disk-cache-size=134217728 --force-gpu-mem-available-mb=1024 --force-gpu-mem-discardable-limit-mb=512 --num-raster-threads=4";
         const string common = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling" + lean;
         if (SafeGraphics) return common + " --disable-gpu --disable-gpu-compositing";
         var args = common + " --enable-gpu-rasterization --ignore-gpu-blocklist";

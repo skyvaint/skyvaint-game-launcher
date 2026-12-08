@@ -120,6 +120,8 @@ public sealed partial class MainForm
     }
 
     /// <summary>One screen's wallpaper.</summary>
+    static readonly string WallCacheDir = Path.Combine(DataSafety.Local, "webview-wall");
+
     sealed class WallForm : Form
     {
         readonly MainForm owner;
@@ -161,7 +163,11 @@ public sealed partial class MainForm
             BehindIcons(Handle, screen.Bounds);
             try
             {
-                var env = await CoreWebView2Environment.CreateAsync(null, CacheDir, WebOptions());
+                // Its own browser folder, so it can run with switches the launcher's window doesn't use: Chromium decides a
+                // window under the desktop icons is covered ("occluded") whenever another window is over it, stops
+                // drawing it and doesn't always notice when it can be seen again, which froze the wallpaper at random.
+                var env = await CoreWebView2Environment.CreateAsync(null, WallCacheDir, new CoreWebView2EnvironmentOptions(BrowserArgs()
+                    + " --disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding"));
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
                 core.Settings.AreDefaultContextMenusEnabled = false;

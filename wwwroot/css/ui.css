@@ -776,7 +776,8 @@ body.compact { --bg: #101014; --panel: #18181c; --panel2: #202024; --text: #f5f5
 body.compact > :not(#gv):not(#overlays):not(#toasts):not(#mini):not(script):not(style):not(.gv-ghost):not(.aurl):not(#sintro) { display: none !important; }
 body.compact[data-mode="mini"] #gv { display: none; }
 #gv { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; overflow: hidden; color: var(--text); font-family: var(--body); }
-.gv-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; filter: blur(22px) saturate(1.2); transform: scale(1.08); }
+/* drawn at 1/6 size and stretched, so it is already soft: no CSS blur filter, which cost a full-screen blur every frame */
+.gv-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 #gv::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 90% at 50% 0%, transparent 40%, rgba(5, 4, 7, .65)); pointer-events: none; }
 .gv-head { flex: none; height: 3.4rem; display: flex; align-items: center; gap: 1.4rem; padding: 0 .6rem 0 1.4rem; user-select: none; }
 .gv-brand { font: 800 .95rem/1 var(--body); letter-spacing: .18em; color: #fff; }
@@ -791,7 +792,10 @@ body.compact[data-mode="mini"] #gv { display: none; }
 .gv-ib:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .gv-close:hover { background: #c42b1c; }
 .gv-win { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: .7rem; padding: 0 .9rem .9rem; }
-.gv-main, .gv-side { min-height: 0; border-radius: .9rem; background: rgba(18, 18, 22, .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); backdrop-filter: blur(18px); }
+/* No blur behind the panels over the moving aurora: it had to be worked out again on every frame, over most of the
+   screen, and was the main reason HOME stuttered. Over a still picture of your own it is drawn once, so it stays. */
+.gv-main, .gv-side { min-height: 0; border-radius: .9rem; background: rgba(16, 16, 20, .86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+#gv.gv-has-pic:not(:has(.gv-pic video)) .gv-main, #gv.gv-has-pic:not(:has(.gv-pic video)) .gv-side { backdrop-filter: blur(18px); }
 .gv-main { display: flex; flex-direction: column; padding: 1.1rem 1.3rem 0; }
 .gv-tools { display: flex; gap: .7rem; margin-bottom: 1rem; }
 .gv-search { flex: 1; display: flex; align-items: center; gap: .6rem; padding: 0 1rem; height: 2.5rem; border-radius: 99rem; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
@@ -846,9 +850,13 @@ body.compact[data-mode="mini"] #gv { display: none; }
 body.gv-intro .gv-fly { opacity: 0; transform: perspective(70rem) translateZ(-26rem) rotateX(24deg) translateY(4rem); }
 body.gv-intro.gv-in .gv-fly { opacity: 1; transform: none; transition: opacity .7s ease calc(var(--d) * 160ms), transform 1.1s cubic-bezier(.16, 1, .3, 1) calc(var(--d) * 160ms); }
 body.gv-intro #gv { pointer-events: none; }
+/* compact HOME opening: the PS2 orbs on top; they pull together, flash and fade as the panels fly in */
+.aurl.gv-orbs .aurl-black { opacity: calc(var(--black, 0) * .45); }
+.aurl.gv-orbs::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .85) 0, rgba(255, 255, 255, .3) 30%, transparent 65%); opacity: 0; transition: opacity .35s ease-out; }
+body.gv-in .aurl.gv-orbs::after { opacity: 1; }
 
 /* Every other screen in compact mode: flat dark panels, rounded, plain type, like Epic. */
-body.compact .overlay { background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); }
+body.compact .overlay { background: rgba(0, 0, 0, .68); backdrop-filter: none; }
 body.compact .sheet { background: #18181c; border: 0; border-left: 1px solid rgba(255, 255, 255, .08); clip-path: none; border-radius: 0; padding: 1.6rem 1.8rem 0; width: min(46rem, 100%); }
 body.compact .sheet-head h2, body.compact .st-nav h2, body.compact .st-head h3 { font-family: var(--body); font-weight: 800; text-transform: none; letter-spacing: -.01em; }
 body.compact .sheet-head h2 { font-size: 1.7rem; margin: .4rem 0 1rem; }

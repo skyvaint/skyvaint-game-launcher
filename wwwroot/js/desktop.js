@@ -68,8 +68,10 @@
     const rnd = (n) => Math.random() * n;
     const stars = Array.from({ length: 220 }, () => ({ x: rnd(1), y: rnd(1), z: rnd(1) }));
     const lines = Array.from({ length: 14 }, (_, i) => ({ y: rnd(1), sp: 0.3 + rnd(1), w: 1 + rnd(2), hue: i % 2 }));
+    let seen = performance.now();
     const step = (now) => {
       if (dead) return;
+      seen = performance.now();
       raf = requestAnimationFrame(step);
       if (now - last < 1000 / fps) return;
       const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
@@ -120,7 +122,7 @@
       }
     };
     raf = requestAnimationFrame(step);
-    return { stop() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); } };
+    return { stop() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); }, age: () => performance.now() - seen };
   }
 
   // ---------- widgets ----------
@@ -263,6 +265,18 @@
     const v = $('#wp video');
     if (on) { if (fx) { fx.stop(); fx = null; } if (v) v.pause(); }
     else { wallKey = ''; if (data && layer === 'wall') drawWall(data); }
+  }
+  // The wallpaper must never freeze. If the effect stopped getting frames (Windows said the desktop was covered and
+  // never said it was back) or the video stopped by itself, start them again. Checked every 2 seconds.
+  if (layer === 'wall') {
+    const revive = () => {
+      if (paused || !data) return;
+      if (fx && fx.age() > 2500 && !document.hidden) { fx.stop(); fx = null; wallKey = ''; drawWall(data); }
+      const v = $('#wp video');
+      if (v && v.paused && !v.ended && !document.hidden) v.play().catch(() => {});
+    };
+    setInterval(revive, 2000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(revive, 50); });
   }
   if (wv) {
     wv.addEventListener('message', (e) => {
