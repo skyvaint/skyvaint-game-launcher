@@ -1,56 +1,51 @@
 namespace Skyvaint;
 
-// Hovering the launcher (its tray icon, or the Skyvaint logo on a NEXUS bar) brings up StatsFlyout: OPEN, QUIT and
-// live stats. It waits a moment first, so passing over it on the way somewhere else doesn't pop it up.
+// Right-clicking the launcher (the Skyvaint logo on a NEXUS bar, or Stats in the tray menu) brings up StatsFlyout:
+// OPEN, QUIT and live stats. It stays until you click somewhere else, or right-click the logo again.
 public sealed partial class MainForm
 {
     StatsFlyout? flyout;
-    System.Windows.Forms.Timer? hoverWait;
-    Point hoverAt;
-    Rectangle hoverNear;
-    string hoverEdge = "bottom";
 
-    /// <summary>The pointer is on the launcher at <paramref name="cursor"/>; <paramref name="near"/> is what it is
-    /// on, and <paramref name="edge"/> the screen edge that sits on (the panel opens away from it).</summary>
-    internal void LauncherHover(Rectangle near, Point cursor, string edge)
+    /// <summary>Shows the panel at <paramref name="cursor"/>; <paramref name="near"/> is what was clicked, and
+    /// <paramref name="edge"/> the screen edge that sits on (the panel opens away from it). A second call hides it.</summary>
+    internal void LauncherStats(Rectangle near, Point cursor, string edge)
     {
         if (quitting) return;
-        if (flyout is { Visible: true }) { flyout.ShowAt(near, cursor, edge); return; }
-        // Moved more than a little: the wait starts again.
-        if (hoverWait != null && Math.Abs(cursor.X - hoverAt.X) + Math.Abs(cursor.Y - hoverAt.Y) < 12) return;
-        hoverAt = cursor; hoverNear = near; hoverEdge = edge;
-        hoverWait ??= new System.Windows.Forms.Timer { Interval = 380 };
-        hoverWait.Tick -= HoverWaited;
-        hoverWait.Tick += HoverWaited;
-        hoverWait.Stop();
-        hoverWait.Start();
-    }
-
-    void HoverWaited(object? sender, EventArgs e)
-    {
-        hoverWait?.Stop();
-        var p = Cursor.Position;
-        // Still there?
-        if (!Rectangle.Inflate(hoverNear, 6, 6).Contains(p)) { hoverWait?.Dispose(); hoverWait = null; return; }
-        hoverWait?.Dispose(); hoverWait = null;
+        if (flyout is { Visible: true }) { HideFlyout(); return; }
         flyout ??= new StatsFlyout(() => SetMode("home"), Quit);
-        flyout.ShowAt(hoverNear, p, hoverEdge);
+        flyout.ShowAt(near, cursor, edge);
     }
 
     void HideFlyout() { try { flyout?.HideNow(); } catch { } }
 
-    /// <summary>The tray icon: Windows doesn't say where it is, so the panel goes by the pointer and the taskbar.</summary>
-    void HookTrayHover()
+    /// <summary>The tray: Windows doesn't say where its icon is, so the panel goes by the pointer and the taskbar.</summary>
+    void TrayStats()
     {
-        tray.MouseMove += (_, _) =>
+        var p = Cursor.Position;
+        var s = Screen.FromPoint(p);
+        var wa = s.WorkingArea;
+        string edge = wa.Bottom < s.Bounds.Bottom ? "bottom" : wa.Top > s.Bounds.Top ? "top" : wa.Left > s.Bounds.Left ? "left" : wa.Right < s.Bounds.Right ? "right" : "bottom";
+        int r = (int)(16 * DeviceDpi / 96f);
+        LauncherStats(new Rectangle(p.X - r, p.Y - r, r * 2, r * 2), p, edge);
+    }
+}
+
+/// <summary>Windows only closes a menu on a click elsewhere when its window is in front, and the bars never come to
+/// the front (they would take the focus from your game). So this watches the mouse while the menu is open.</summary>
+static class ClickAway
+{
+    public static void Watch(ToolStripDropDown menu)
+    {
+        var t = new System.Windows.Forms.Timer { Interval = 40 };
+        bool wasDown = Control.MouseButtons != MouseButtons.None;
+        t.Tick += (_, _) =>
         {
-            var p = Cursor.Position;
-            var s = Screen.FromPoint(p);
-            var wa = s.WorkingArea;
-            string edge = wa.Bottom < s.Bounds.Bottom ? "bottom" : wa.Top > s.Bounds.Top ? "top" : wa.Left > s.Bounds.Left ? "left" : wa.Right < s.Bounds.Right ? "right" : "bottom";
-            int r = (int)(16 * DeviceDpi / 96f);
-            LauncherHover(new Rectangle(p.X - r, p.Y - r, r * 2, r * 2), p, edge);
+            if (menu.IsDisposed || !menu.Visible) { t.Stop(); t.Dispose(); return; }
+            bool down = Control.MouseButtons != MouseButtons.None;
+            if (down && !wasDown && !menu.Bounds.Contains(Cursor.Position)) menu.Close(ToolStripDropDownCloseReason.AppClicked);
+            wasDown = down;
         };
-        tray.MouseDown += (_, _) => HideFlyout();
+        menu.Closed += (_, _) => { t.Stop(); t.Dispose(); };
+        t.Start();
     }
 }

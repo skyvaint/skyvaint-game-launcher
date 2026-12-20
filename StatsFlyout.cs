@@ -15,7 +15,6 @@ sealed class StatsFlyout : Form
     readonly Action open, quit;
     readonly System.Windows.Forms.Timer tick = new() { Interval = 1000 }, watch = new() { Interval = 120 };
     Rectangle anchor;
-    DateTime outsideSince = DateTime.MaxValue;
     LiveStats.Snapshot? live;
     JsonObject? sys;
     int hot = -1; // 0 open, 1 quit
@@ -46,7 +45,7 @@ sealed class StatsFlyout : Form
     public void ShowAt(Rectangle near, Point cursor, string edge)
     {
         anchor = near;
-        outsideSince = DateTime.MaxValue;
+        wasDown = true;
         if (!Visible) { Read(); }
         var size = Measure();
         var wa = Screen.FromPoint(cursor).WorkingArea;
@@ -80,14 +79,17 @@ sealed class StatsFlyout : Form
         LiveStats.Close();
     }
 
-    // Goes away once the pointer has been off both the panel and what opened it for a moment.
+    // Goes away on a click anywhere but the panel. A click on what opened it is left to that (it toggles the panel).
+    bool wasDown = true;
     void Watch()
     {
-        var p = Cursor.Position;
-        var keep = Rectangle.Inflate(Bounds, S(10), S(10));
-        if (keep.Contains(p) || Rectangle.Inflate(anchor, S(6), S(6)).Contains(p)) { outsideSince = DateTime.MaxValue; return; }
-        if (outsideSince == DateTime.MaxValue) outsideSince = DateTime.Now;
-        else if ((DateTime.Now - outsideSince).TotalMilliseconds > 450) HideNow();
+        bool down = Control.MouseButtons != MouseButtons.None;
+        if (down && !wasDown)
+        {
+            var p = Cursor.Position;
+            if (!Bounds.Contains(p) && !Rectangle.Inflate(anchor, S(6), S(6)).Contains(p)) HideNow();
+        }
+        wasDown = down;
     }
 
     async void Read()

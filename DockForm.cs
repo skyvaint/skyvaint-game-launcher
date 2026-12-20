@@ -304,13 +304,6 @@ sealed class DockForm : Form
             if (Math.Abs(mouse.Value.X - c[i]) <= (w + gap) / 2 && mouse.Value.Y <= lift + w + 4 * k) { hover = i; break; }
         }
         Cursor = hover >= 0 ? Cursors.Hand : Cursors.Default;
-        // The launcher's own logo: hovering it brings up OPEN, QUIT and the stats panel.
-        if (hover >= 0 && items[hover].Kind == "home")
-        {
-            var p = Cursor.Position;
-            int r = (int)(size * SizeFactor * items[hover].Scale * DeviceDpi / 96f * 0.6f);
-            owner.LauncherHover(new Rectangle(p.X - r, p.Y - r, r * 2, r * 2), p, position);
-        }
         Wake();
     }
 
@@ -339,6 +332,13 @@ sealed class DockForm : Form
             Wake();
             owner.OnDockMessage(new JsonObject { ["type"] = "open", ["id"] = items[hover].Id, ["bar"] = BarId });
         }
+        else if (e.Button == MouseButtons.Right && hover >= 0 && items[hover].Kind == "home")
+        {
+            // The launcher's own logo: right-click brings up OPEN, QUIT and the stats panel.
+            var p = Cursor.Position;
+            int r = (int)(size * SizeFactor * items[hover].Scale * DeviceDpi / 96f * 0.6f);
+            owner.LauncherStats(new Rectangle(p.X - r, p.Y - r, r * 2, r * 2), p, position);
+        }
         else if (e.Button == MouseButtons.Right) ShowMenu(hover >= 0 ? items[hover] : null);
     }
 
@@ -366,6 +366,7 @@ sealed class DockForm : Form
         if (it != null) Add("Remove from bar", "remove", null, true);
         menu.Closed += (_, _) => BeginInvoke(() => menu.Dispose());
         menu.Show(Cursor.Position);
+        ClickAway.Watch(menu);
     }
 
     sealed class MenuColors(Color accent) : ProfessionalColorTable

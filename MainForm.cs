@@ -2985,6 +2985,7 @@ public sealed partial class MainForm : Form
 			{
 				SetMode("home");
 			}, bold: true);
+			Add(menu, "Stats", TrayStats);
 			Add(menu, "Mini mode", delegate
 			{
 				SetMode("mini");
@@ -3022,7 +3023,6 @@ public sealed partial class MainForm : Form
 		tray.Icon = MakeIcon(32);
 		tray.Text = "Skyvaint";
 		tray.ContextMenuStrip = menu;
-		HookTrayHover();
 		tray.Visible = true;
 		tray.MouseClick += delegate(object? _, MouseEventArgs e)
 		{
