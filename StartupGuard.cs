@@ -7,14 +7,14 @@ namespace Skyvaint;
 /// until it has started, so anything that stops the start (a failing scan on someone's PC, a graphics driver that
 /// can't draw with the GPU settings we ask for) used to look like "it's all pitch black" with nothing to go on.
 ///
-///  - Everything that goes wrong is written to %LOCALAPPDATA%\SkyvaintGameLauncher\logs\launcher.log.
+///  - Everything that goes wrong is written to data\logs\launcher.log.
 ///  - A start that never reaches the page leaves a marker behind; the next start then uses safe graphics (no forced
 ///    GPU tricks, software drawing), and keeps doing so once that works. Settings → UPDATES can switch it back.
 ///  - <c>--safe-graphics</c> forces safe graphics for one start.
 /// </summary>
 static class StartupGuard
 {
-    static string LogDir => Path.Combine(DataSafety.Local, "logs");
+    static string LogDir => DataSafety.Logs;
     public static string LogFile => Path.Combine(LogDir, "launcher.log");
     static string PendingFlag => Path.Combine(DataSafety.Local, "start-pending.flag");
     static string SafeFlag => Path.Combine(DataSafety.Local, "safe-graphics.flag");
@@ -90,15 +90,18 @@ static class StartupGuard
         catch { }
     }
 
-    /// <summary>The WebView2 switches for this start.</summary>
-    public static string BrowserArgs(bool uncapped, bool dgpu)
+    /// <summary>The WebView2 switches for this start. <paramref name="gpu"/> is Settings, Memory, Graphics: "saving"
+    /// keeps the graphics process small, "fast" lets it hold more for smoother drawing, "auto" sits between.</summary>
+    public static string BrowserArgs(bool uncapped, bool dgpu, string gpu = "auto")
     {
-        // Things a launcher's page has no use for, and room for what it draws. The old caps (384 MB of graphics memory,
-        // 2 raster threads) were too tight for full-screen covers, videos and blurs: tiles were thrown away and drawn
-        // again while scrolling, which made the whole launcher stutter.
-        const string lean = " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --no-pings"
-            + " --disk-cache-size=134217728 --force-gpu-mem-available-mb=1024 --force-gpu-mem-discardable-limit-mb=512 --num-raster-threads=4";
-        const string common = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling" + lean;
+        // Things a page of ours has no use for. Version 3 let the graphics process keep up to 1 GB of pictures and
+        // four drawing threads, which is most of why it used 2 GB; the sky is drawn by the graphics card itself and
+        // needs little of that.
+        int gpuMb = gpu switch { "saving" => 192, "fast" => 768, _ => 384 };
+        int threads = gpu == "fast" ? 4 : 2;
+        string lean = " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --no-pings"
+            + $" --disk-cache-size=67108864 --force-gpu-mem-available-mb={gpuMb} --num-raster-threads={threads}";
+        string common = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling" + lean;
         if (SafeGraphics) return common + " --disable-gpu --disable-gpu-compositing";
         var args = common + " --enable-gpu-rasterization --ignore-gpu-blocklist";
         if (uncapped) args += " --disable-frame-rate-limit --disable-gpu-vsync";

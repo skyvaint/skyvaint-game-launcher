@@ -152,7 +152,7 @@ internal sealed class Clips
 	private void ScanMedal(string medal, JsonArray list, HashSet<string> known)
 	{
 		string source = Directory.GetFiles(Path.Combine(medal, "Databases"), "medal-*.db").OrderByDescending(File.GetLastWriteTimeUtc).First();
-		string copy = Path.Combine(Path.GetTempPath(), "skyvaint-medal.db");
+		string copy = Path.Combine(DataSafety.Temp, "skyvaint-medal.db");
 		File.Copy(source, copy, overwrite: true);
 		string[] array = new string[2] { "-wal", "-shm" };
 		foreach (string ext in array)

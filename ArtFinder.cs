@@ -22,7 +22,7 @@ internal static class ArtFinder
 			Timeout = TimeSpan.FromSeconds(25L)
 		};
 		StoreListings = new Dictionary<string, JsonNode>();
-		Http.DefaultRequestHeaders.UserAgent.ParseAdd("SkyvaintGameLauncher/2.0");
+		Http.DefaultRequestHeaders.UserAgent.ParseAdd("Skyvaint/4.0");
 	}
 
 	public static Dictionary<string, Dictionary<string, string>> EpicCatalog()

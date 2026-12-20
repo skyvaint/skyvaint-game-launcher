@@ -28,6 +28,14 @@ Rules:
 If the user's data does get lost, backups are in `%LOCALAPPDATA%\SkyvaintGameLauncher\backups\`. The launcher
 restores from them by itself on start, and Settings → UPDATES → BACKUPS can restore a chosen one (see `DataSafety.cs`).
 
+## Version 4 (Skyvaint) keeps its data beside the program
+
+Skyvaint 4 keeps everything in `data\` beside `Skyvaint.exe`, or in `<project>\data\` when it runs from `bin\`
+or `obj\` (so a rebuild cannot touch it). On its first start it copies the three AppData folders above in and never
+changes them. Treat `data\` exactly like those folders: never delete, move, reset or edit it, and never commit it
+(it is in `.gitignore`). Older versions for Fix application are in `versions\` beside it. See
+`docs/SKYVAINT_HANDOFF.txt`, section 12.
+
 ## Never start the launcher from a Claude shell
 
 The Claude desktop app is a packaged (MSIX) app. Windows gives it, and every program it starts, a **virtual copy of

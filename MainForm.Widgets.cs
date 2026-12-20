@@ -75,6 +75,32 @@ public sealed partial class MainForm
         finally { widgetBusy = false; }
     }
 
+    void EditWidget(string op, string id, JsonObject m)
+    {
+        if (config == null) return;
+        var root = config["widgets"] as JsonObject ?? (JsonObject)(config["widgets"] = new JsonObject { ["items"] = new JsonArray(), ["locked"] = true });
+        var items = root["items"] as JsonArray ?? (JsonArray)(root["items"] = new JsonArray());
+        var w = items.OfType<JsonObject>().FirstOrDefault(x => x["id"]?.ToString() == id);
+        switch (op)
+        {
+            case "moved" when w != null: w["x"] = m["x"]?.DeepClone(); w["y"] = m["y"]?.DeepClone(); break;
+            case "scaled" when w != null && m["scale"] is JsonValue s && s.TryGetValue<double>(out var scale) && scale > 0: w["scale"] = scale; break;
+            case "duplicate" when w != null:
+                var copy = (JsonObject)w.DeepClone();
+                copy["id"] = DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString("x") + Guid.NewGuid().ToString("N")[..5];
+                copy["x"] = (w["x"]?.GetValue<double>() ?? 0) + 30;
+                copy["y"] = (w["y"]?.GetValue<double>() ?? 0) + 30;
+                items.Add(copy);
+                break;
+            case "remove": if (w != null) items.Remove(w); break;
+            case "lock": root["locked"] = !WidgetsLocked(); break;
+            default: return;
+        }
+        WriteJson(ConfigPath, config);
+        EnsureWidgets();
+        Send(new JsonObject { ["type"] = "widgetsChanged", ["widgets"] = root.DeepClone() });
+    }
+
     internal void OnWidgetMessage(JsonObject m)
     {
         var id = m["id"]?.ToString() ?? "";
@@ -85,8 +111,8 @@ public sealed partial class MainForm
             case "lock":
             case "scaled":
             case "duplicate":
-                // The page owns the settings: it saves the change, which comes back here.
-                Send(new JsonObject { ["type"] = "widgetEdit", ["op"] = m["type"]?.ToString(), ["id"] = id, ["x"] = m["x"]?.DeepClone(), ["y"] = m["y"]?.DeepClone(), ["scale"] = m["scale"]?.DeepClone() });
+                // Done and saved here, then the page is told if it is open: it is never woken for this.
+                EditWidget(m["type"]!.ToString(), id, m);
                 break;
             case "manage":
                 SetMode("home");

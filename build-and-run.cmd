@@ -1,19 +1,23 @@
 @echo off
-rem Closes the launcher (like tray -> Quit, so it saves first), builds it (Release) and starts the new one.
+rem Closes Skyvaint (like tray -> Quit, so it saves first), builds it (Release) and starts the new one.
 rem Start it from File Explorer (double-click). Everything is logged to build.log.
+rem Version 3 was called SkyvaintGameLauncher.exe and version 4 is Skyvaint.exe: either one is closed. Both answer
+rem the same --quit, so whichever file is there can ask whichever copy runs.
 cd /d "%~dp0"
 echo [%date% %time%] build-and-run started > build.log
-set "EXE=%~dp0bin\Release\net9.0-windows\SkyvaintGameLauncher.exe"
-tasklist /FI "IMAGENAME eq SkyvaintGameLauncher.exe" 2>NUL | find /I "SkyvaintGameLauncher.exe" >NUL
+set "OUT=%~dp0bin\Release\net9.0-windows"
+set "EXE=%OUT%\Skyvaint.exe"
+set "OLD=%OUT%\SkyvaintGameLauncher.exe"
+call :running
 if not errorlevel 1 (
-  echo Closing the running launcher...
-  echo Closing the running launcher >> build.log
-  if exist "%EXE%" "%EXE%" --quit
+  echo Closing the running copy...
+  echo Closing the running copy >> build.log
+  if exist "%EXE%" ( "%EXE%" --quit ) else if exist "%OLD%" ( "%OLD%" --quit )
   for /L %%i in (1,1,30) do (
-    tasklist /FI "IMAGENAME eq SkyvaintGameLauncher.exe" 2>NUL | find /I "SkyvaintGameLauncher.exe" >NUL || goto closed
+    call :running || goto closed
     timeout /t 1 /nobreak >NUL
   )
-  echo The launcher didn't close. Quit it from the tray, then run this again.
+  echo Skyvaint didn't close. Quit it from the tray, then run this again.
   echo Did not close >> build.log
   pause
   exit /b 1
@@ -30,6 +34,13 @@ if errorlevel 1 (
   exit /b 1
 )
 echo BUILD OK >> build.log
-echo Build OK, starting the launcher.
+echo Build OK, starting Skyvaint.
 start "" "%EXE%"
 timeout /t 3 >NUL
+exit /b 0
+
+rem errorlevel 0 when Skyvaint (either name) is running
+:running
+tasklist /FI "IMAGENAME eq Skyvaint.exe" 2>NUL | find /I "Skyvaint.exe" >NUL && exit /b 0
+tasklist /FI "IMAGENAME eq SkyvaintGameLauncher.exe" 2>NUL | find /I "SkyvaintGameLauncher.exe" >NUL && exit /b 0
+exit /b 1

@@ -65,24 +65,29 @@ public sealed partial class MainForm
 
     // ---------- memory ----------
 
-    readonly System.Windows.Forms.Timer memoryTimer = new() { Interval = 10000 };
+    readonly System.Windows.Forms.Timer memoryTimer = new() { Interval = 5000 };
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
 
     /// <summary>What the launcher really uses, in MB: this process plus the WebView2 processes it runs (the page,
     /// the hidden Roblox page, the side browser), however deep they sit. Programs it started are not counted: those
     /// are games and apps, and since 2.9 they run on their own anyway (see Detached). The old count only followed the
-    /// main page's browser process and missed the rest.</summary>
+    /// main page's browser process and missed the rest.
+    /// The figure is the private working set, the number in Task Manager's Memory column (private bytes, used
+    /// before version 4, counted memory Windows had already put aside and read higher than Task Manager).</summary>
     async Task<(long mb, List<int> pids)> MemoryNow()
     {
-        await Task.CompletedTask;
-        var pids = new List<int> { Environment.ProcessId };
-        try { pids.AddRange(OwnWebViews()); } catch { }
-        long bytes = 0;
-        foreach (var id in pids.Distinct())
+        var own = await Task.Run(Sampler.Own);
+        if (own.Count == 0)
         {
-            try { using var p = Process.GetProcessById(id); bytes += p.PrivateMemorySize64; } catch { }
+            // Without Windows' process list (32-bit Windows), the older count.
+            var pids = new List<int> { Environment.ProcessId };
+            try { pids.AddRange(OwnWebViews()); } catch { }
+            long bytes = 0;
+            foreach (var id in pids.Distinct())
+                try { using var p = Process.GetProcessById(id); bytes += p.PrivateMemorySize64; } catch { }
+            return (bytes / (1024 * 1024), pids);
         }
-        return (bytes / (1024 * 1024), pids);
+        return (own.Sum(p => p.PrivateWorkingSet) / (1024 * 1024), own.Select(p => p.Pid).ToList());
     }
 
     /// <summary>Every msedgewebview2 process below the launcher, following only WebView2 processes downwards.</summary>
@@ -142,7 +147,71 @@ public sealed partial class MainForm
         return all;
     }
 
-    int MemoryLimit() { try { return Math.Max(0, config?["perf"]?["memoryLimit"]?.GetValue<int>() ?? 0); } catch { return 0; } }
+    /// <summary>Settings, Memory: the ceiling in megabytes, 500 unless changed.</summary>
+    int MemoryLimit()
+    {
+        try
+        {
+            if (config?["skyvaint"]?["mem"]?["limit"] is JsonValue v && v.TryGetValue<double>(out var mb)) return Math.Max(0, (int)mb);
+            return Math.Max(0, config?["perf"]?["memoryLimit"]?.GetValue<int>() ?? 500);
+        }
+        catch { return 500; }
+    }
+
+    /// <summary>False: Settings, Memory only shows the figure and the governor does nothing.</summary>
+    bool GovernorOn() => config?["skyvaint"]?["mem"]?["auto"] is not JsonValue v || !v.TryGetValue<bool>(out var on) || on;
+
+    int governorStep;
+    DateTime governorAt = DateTime.MinValue;
+
+    /// <summary>Above the limit, the first of these that still applies, one at a time, a step further each time the
+    /// figure stays above it. Browser tabs come first once the browser has them (sleep the ones out of sight, put
+    /// away the oldest sleeping one); a tab that plays, downloads or holds typed text is never touched.</summary>
+    async Task<string?> Govern(long mb, int limit, List<int> pids)
+    {
+        if (!GovernorOn() || limit <= 0) return null;
+        if (mb <= limit)
+        {
+            // Well under the limit for a minute: the next time starts from the first step again.
+            if (mb < limit * 0.9 && DateTime.Now - governorAt > TimeSpan.FromMinutes(1)) governorStep = 0;
+            return null;
+        }
+        if (DateTime.Now - governorAt < TimeSpan.FromSeconds(10)) return null; // let the last step work first
+        governorAt = DateTime.Now;
+        string? did = null;
+        while (did == null && governorStep < 4)
+        {
+            switch (governorStep++)
+            {
+                case 0:
+                    // Ask the engines for little memory: pages out of sight are made lean, the one on screen only
+                    // gives back what it is not using (making it lean could leave it black).
+                    await Trim(pids, hard: false);
+                    TrimSets(pids);
+                    did = "Asked the engine for less memory";
+                    break;
+                case 1:
+                    try { if (web?.CoreWebView2 != null) await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Network.clearBrowserCache", "{}"); } catch { }
+                    Send(new JsonObject { ["type"] = "memoryPressure", ["step"] = "images" });
+                    did = "Dropped pictures held in memory";
+                    break;
+                case 2:
+                    Send(new JsonObject { ["type"] = "memoryPressure", ["step"] = "sky" });
+                    did = "Lowered the sky's quality";
+                    break;
+                case 3:
+                    if (PageBusy()) { governorStep--; return null; }
+                    await FlushPage();
+                    try { web?.CoreWebView2?.Reload(); } catch { }
+                    did = "Reloaded the page in place";
+                    break;
+            }
+        }
+        if (did == null) return null;
+        governorLast = $"{DateTime.Now:HH:mm}: {did} ({mb} MB, limit {limit} MB)";
+        StartupGuard.Log("Memory: " + governorLast);
+        return did;
+    }
     string MemorySaver() => config?["perf"]?["memorySaver"]?.ToString() ?? "balanced";
 
     /// <summary>Frees what it can: the pages are told to use little memory, caches are dropped, and Windows takes
@@ -211,14 +280,13 @@ public sealed partial class MainForm
             try { if (web?.CoreWebView2 != null && saver != "off") web.CoreWebView2.MemoryUsageTargetLevel = level; } catch { }
             // Trimming is a one-time thing on the way out. Doing it every 10 seconds stopped the whole launcher for a
             // full garbage collection each time and pushed everything to disk, only for it to come straight back.
-            if (limit > 0 && mb > limit && away) { await Trim(pids, hard: true); (mb, _) = await MemoryNow(); }
+            if (await Govern(mb, limit, pids) != null) (mb, _) = await MemoryNow();
             else if (saver != "off" && away && !trimmedAway) { trimmedAway = true; await Trim(pids, hard: saver == "max"); }
             if (!away) trimmedAway = false;
             // Idle: on screen but you've been in another window for 30 seconds.
             bool idle = !away && (DateTime.Now - leftAt).TotalSeconds > 30;
             if (idle && !trimmedIdle && saver != "off") { trimmedIdle = true; TrimSets(pids); GC.Collect(2, GCCollectionMode.Optimized, false); (mb, _) = await MemoryNow(); }
-            else if (!away && limit > 0 && mb > limit) { TrimSets(pids); (mb, _) = await MemoryNow(); }
-            if (pageReady) Send(new JsonObject { ["type"] = "memory", ["mb"] = mb, ["limit"] = limit });
+            if (pageReady) Send(new JsonObject { ["type"] = "memory", ["mb"] = mb, ["limit"] = limit, ["governor"] = governorLast });
         };
         memoryTimer.Start();
     }
@@ -256,7 +324,7 @@ public sealed partial class MainForm
                     query = "?recovered=1";
                 }
                 if (again) query = query == "" ? "?safe=1" : query + "&safe=1";
-                try { web.CoreWebView2?.Navigate("https://skyvaint.example/index.html" + query); } catch { try { web.Reload(); } catch { } }
+                try { web.CoreWebView2?.Navigate(PageUrl + query); } catch { try { web.Reload(); } catch { } }
             });
         };
     }
@@ -289,8 +357,8 @@ public sealed partial class MainForm
         if (src == null) { Send(new JsonObject { ["type"] = "notice", ["ok"] = false, ["text"] = "This copy wasn't built from source here. Use INSTALL UPDATE instead." }); return; }
         if (OnPath("dotnet.exe") == null) { Send(new JsonObject { ["type"] = "notice", ["ok"] = false, ["text"] = "The .NET SDK isn't installed, so the launcher can't rebuild itself." }); return; }
         bool git = OnPath("git.exe") != null && Directory.Exists(Path.Combine(src, ".git"));
-        var exe = Path.Combine(src, "bin", "Release", "net9.0-windows", "SkyvaintGameLauncher.exe");
-        var script = Path.Combine(Path.GetTempPath(), "skyvaint-update.cmd");
+        var exe = Path.Combine(src, "bin", "Release", "net9.0-windows", "Skyvaint.exe");
+        var script = Path.Combine(DataSafety.Temp, "skyvaint-update.cmd");
         File.WriteAllText(script, $"""
 @echo off
 title Skyvaint - updating

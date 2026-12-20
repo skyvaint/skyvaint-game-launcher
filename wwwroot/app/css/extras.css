@@ -1,0 +1,32 @@
+/* Extras: rows on hairlines, the version in use in large figures, nothing in boxes but pictures of clips.
+   Every class starts with xs- so it never meets another place's names (stylesheets stay loaded). */
+.in-extras .body { display: flex; }
+.xs { flex: 1; }
+.xs-in { max-width: 62rem; padding-right: 1.4rem; }
+
+.xs-now { display: flex; align-items: baseline; gap: 1.2rem; padding: .4rem 0 1.4rem; border-bottom: 1px solid var(--line); color: var(--mist); }
+.xs-now b { font: 300 3.4rem/1 var(--menu); font-stretch: 112%; color: var(--ink); letter-spacing: .02em; }
+.xs-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--faint); align-self: center; }
+.xs-dot.ok { background: var(--boreal); box-shadow: 0 0 .8rem color-mix(in srgb, var(--boreal) 60%, transparent); }
+
+.xs-progress { display: flex; align-items: center; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--line-2); color: var(--mist); }
+.xs-progress span { flex: 1; } .xs-progress b { color: var(--ink); font-weight: 500; }
+.xs-bar { width: 12rem; height: 2px; background: var(--line); overflow: hidden; }
+.xs-bar i { display: block; height: 100%; background: var(--ice); transition: width .32s var(--out); }
+.row.xs-here b { color: var(--ice); }
+.row.xs-busy { opacity: .6; pointer-events: none; }
+.xs-notes { max-height: 50vh; overflow: auto; color: var(--mist); line-height: 1.55; white-space: normal; }
+
+.xs-filters { display: flex; gap: 1.6rem; padding: .2rem 0 .8rem; border-bottom: 1px solid var(--line); }
+.xs-filters button { font: 400 1.05rem/1 var(--menu); color: var(--mist); padding: .3rem 0; transition: color .12s; }
+.xs-filters button:hover { color: var(--ink); } .xs-filters button.on { color: var(--ice); }
+.xs-clips .row { grid-template-columns: 1fr auto; }
+/* A clip's picture is a real picture, so it may have its own frame. */
+.xs-thumb { width: 7.2rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .18rem; background: var(--deep); flex: none; display: grid; place-items: center; color: var(--faint); }
+.xs-thumb.none svg { width: 1.4rem; height: 1.4rem; }
+
+.xs-preview { display: grid; gap: .2rem; padding: 1rem 0 1.2rem 1rem; margin: .4rem 0 0; border-left: 2px solid var(--violet); color: var(--mist); }
+.xs-preview small { text-transform: none; color: var(--faint); font-size: .85rem; }
+.xs-preview b { color: var(--ink); font-weight: 500; }
+
+body[data-input=pad] .xs-filters button:focus-visible { color: var(--ice); }

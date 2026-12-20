@@ -5,16 +5,16 @@ using System.Text.Json.Nodes;
 namespace Skyvaint;
 
 /// <summary>
-/// Where the launcher keeps its data, and the safety net around it.
+/// Where Skyvaint keeps its data, and the safety net around it.
 ///
-/// Everything you set up lives in %APPDATA%\SkyvaintGameLauncher (config.json, state.json and media\). That folder
-/// used to be the only copy, so anything that replaced or deleted it (a test run, a rebuild script, a bad write)
-/// wiped games, accounts, playtime and pictures. Now:
-///  - every save first keeps a dated copy in %LOCALAPPDATA%\SkyvaintGameLauncher\backups (outside the data folder,
-///    so removing the data folder doesn't take the backups with it);
+/// Everything lives in one folder, <c>data\</c>, beside the program (or in the project folder for a copy built from
+/// source, so a rebuild cannot touch it). Nothing goes to AppData or to the Windows temp folder, so the whole thing
+/// can be moved or copied to another drive. Version 3 and older kept their data in AppData; the first start copies
+/// it in (see <see cref="FirstStart"/>) and never changes those folders.
+///  - config.json and state.json keep a dated copy in data\backups when the program turns off;
 ///  - custom pictures, sounds and videos are mirrored there too;
 ///  - on start, a missing, broken or replaced config is put back from the newest backup by itself;
-///  - <c>--data &lt;folder&gt;</c> runs the launcher on a separate, throw-away data folder for testing.
+///  - <c>--data &lt;folder&gt;</c> runs on a separate, throw-away data folder for testing.
 /// </summary>
 static class DataSafety
 {
@@ -25,14 +25,77 @@ static class DataSafety
     /// <summary>Set by <c>--data-chosen</c>: this start follows a pick in the data picker, so don't ask again.</summary>
     public static bool SkipDataPrompt { get; set; }
 
-    static string AppDataDir => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    static string LocalDir => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    /// <summary>The folder Skyvaint belongs to: the folder of the program, or the project folder when the program
+    /// runs from its bin\ or obj\ folder.</summary>
+    public static string Home { get; } = FindHome();
 
-    public static string Roaming => Override ?? Path.Combine(AppDataDir, "SkyvaintGameLauncher");
-    public static string Local => Override != null ? Path.Combine(Override, "local") : Path.Combine(LocalDir, "SkyvaintGameLauncher");
-    public static string RobloxLocal => Override != null ? Path.Combine(Override, "roblox-webview") : Path.Combine(LocalDir, "SkyvaintRobloxManager", "webview");
-    public static string BackupDir => Path.Combine(Local, "backups");
+    static string FindHome()
+    {
+        var exeDir = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\');
+        try
+        {
+            for (var d = new DirectoryInfo(exeDir); d != null; d = d.Parent)
+            {
+                if (!d.Name.Equals("bin", StringComparison.OrdinalIgnoreCase) && !d.Name.Equals("obj", StringComparison.OrdinalIgnoreCase)) continue;
+                var project = d.Parent;
+                if (project != null && project.EnumerateFiles("*.csproj").Any()) return project.FullName;
+            }
+        }
+        catch { }
+        return exeDir;
+    }
+
+    /// <summary>The data folder. Every path below sits inside it.</summary>
+    public static string Root => Override ?? Path.Combine(Home, "data");
+    /// <summary>Older versions kept for Extras, Fix application. Beside data\, replaced by nothing.</summary>
+    public static string Versions => Override != null ? Path.Combine(Override, "versions") : Path.Combine(Home, "versions");
+
+    // Version 3 had two places, "roaming" (settings) and "local" (browser data, backups, logs). Both are the data
+    // folder now; the names stay so the code that uses them reads the same.
+    public static string Roaming => Root;
+    public static string Local => Root;
+    /// <summary>Sign-ins and site data. One subfolder per browser engine.</summary>
+    public static string Engine => Path.Combine(Root, "engine");
+    public static string PageEngine => Path.Combine(Engine, "main");
+    public static string RobloxLocal => Path.Combine(Engine, "roblox");
+    public static string SideEngine => Path.Combine(Engine, "side");
+    public static string WallEngine => Path.Combine(Engine, "wall");
+    public static string BackupDir => Path.Combine(Root, "backups");
+    public static string Logs => Path.Combine(Root, "logs");
+    /// <summary>May be emptied at any time.</summary>
+    public static string Cache => Path.Combine(Root, "cache");
+    /// <summary>May be emptied at any time. Used instead of the Windows temp folder.</summary>
+    public static string Temp { get { var t = Path.Combine(Root, "temp"); Directory.CreateDirectory(t); return t; } }
     static string MediaMirror => Path.Combine(BackupDir, "media");
+
+    /// <summary>Makes sure the data folder can be written to. Returns why not, or null when it can.</summary>
+    public static string? CheckWritable()
+    {
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var probe = Path.Combine(Root, ".write-test-" + Environment.ProcessId);
+            using (var fs = new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None)) { fs.WriteByte(1); fs.Flush(true); }
+            File.Delete(probe);
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    /// <summary>Writes a file so that a crash or power cut leaves either the old file or the new one, never half of
+    /// one: to a temporary name, flushed to the disk, then swapped in.</summary>
+    public static void WriteAllText(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(true);
+        }
+        File.Move(tmp, path, overwrite: true);
+    }
 
     const int Keep = 60;
     static readonly TimeSpan Every = TimeSpan.FromMinutes(30);

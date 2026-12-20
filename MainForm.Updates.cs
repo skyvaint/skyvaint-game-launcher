@@ -14,7 +14,7 @@ public sealed partial class MainForm
     static HttpClient MakeGh()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("SkyvaintGameLauncher");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Skyvaint");
         h.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return h;
     }
@@ -64,12 +64,17 @@ public sealed partial class MainForm
             case "backupNow":
                 DataSafety.Snapshot(ConfigPath, force: true);
                 DataSafety.Snapshot(StatePath, force: true);
+                foreach (var more in MoreBackedUp()) DataSafety.Snapshot(more, force: true);
                 _ = Task.Run(() => DataSafety.MirrorMedia(MediaDir));
                 Send(new JsonObject { ["type"] = "notice", ["ok"] = true, ["text"] = "Backup saved" });
                 SendUpdateState();
                 return true;
             case "openBackups":
-                try { Directory.CreateDirectory(DataSafety.BackupDir); Process.Start("explorer.exe", $"\"{DataSafety.BackupDir}\"")?.Dispose(); } catch { }
+                {
+                    // {what: 'data'} opens the whole data folder, anything else the backups.
+                    var dir = m["what"]?.ToString() == "data" ? DataSafety.Root : DataSafety.BackupDir;
+                    try { Directory.CreateDirectory(dir); Process.Start("explorer.exe", $"\"{dir}\"")?.Dispose(); } catch { }
+                }
                 return true;
             case "safeGraphics":
                 StartupGuard.SetSafe(m["on"]?.GetValue<bool>() == true);
@@ -224,7 +229,7 @@ public sealed partial class MainForm
     }
 
     /// <summary>Downloads the release zip, then a small script swaps the files in once the launcher has closed and
-    /// starts the new one. Settings live in %APPDATA% and are not touched.</summary>
+    /// starts the new one. The data folder is not touched.</summary>
     async Task InstallUpdate()
     {
         if (appInstalling) return;
@@ -246,7 +251,7 @@ public sealed partial class MainForm
         SendUpdateState();
         try
         {
-            var work = Path.Combine(Path.GetTempPath(), "SkyvaintUpdate");
+            var work = Path.Combine(DataSafety.Temp, "update");
             if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
             Directory.CreateDirectory(work);
             var zip = Path.Combine(work, "update.zip");
@@ -275,11 +280,15 @@ public sealed partial class MainForm
             SendUpdateState();
             var unpacked = Path.Combine(work, "files");
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, unpacked));
-            var exeName = Path.GetFileName(Environment.ProcessPath ?? "SkyvaintGameLauncher.exe");
-            // The zip may hold the files at its root or inside one folder.
-            var root = Directory.GetFiles(unpacked, exeName, SearchOption.AllDirectories).Select(f => Path.GetDirectoryName(f)).FirstOrDefault()
-                ?? Directory.GetFiles(unpacked, "SkyvaintGameLauncher.exe", SearchOption.AllDirectories).Select(f => Path.GetDirectoryName(f)).FirstOrDefault();
-            if (root == null) throw new Exception("the download doesn't contain the launcher");
+            // The zip may hold the files at its root or inside one folder. Version 4 is Skyvaint.exe (in
+            // Skyvaint-win-x64.zip); version 3 and older were SkyvaintGameLauncher.exe. Whichever it holds is started.
+            string? exeName = null, root = null;
+            foreach (var name in new[] { "Skyvaint.exe", "SkyvaintGameLauncher.exe" })
+            {
+                root = Directory.GetFiles(unpacked, name, SearchOption.AllDirectories).Select(f => Path.GetDirectoryName(f)).FirstOrDefault();
+                if (root != null) { exeName = name; break; }
+            }
+            if (root == null || exeName == null) throw new Exception("the download doesn't contain Skyvaint");
             var target = AppContext.BaseDirectory.TrimEnd('\\');
             var script = Path.Combine(work, "apply.cmd");
             int pid = Environment.ProcessId;

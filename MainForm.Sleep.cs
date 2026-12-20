@@ -21,7 +21,8 @@ public sealed partial class MainForm
 
     // What the shell tells the page that matters even if nobody is looking: these wake it up and arrive afterwards.
     // Everything else is about what's on screen, and the page asks for it again when it loads.
-    static readonly HashSet<string> NeedsPage = ["requestLaunch", "openNexus", "openMenu", "openWidgets", "nexusEdit", "widgetEdit", "socialAdd", "playSound"];
+    // Changes made on the desktop (barsChanged, widgetsChanged) are saved by the shell and never wake it.
+    static readonly HashSet<string> NeedsPage = ["requestLaunch", "openNexus", "openMenu", "openWidgets", "socialAdd", "playSound", "timerStop"];
 
     static WebView2 NewPageView() => new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(7, 5, 5) };
 
@@ -40,13 +41,40 @@ public sealed partial class MainForm
     bool PageBusy() => !pageReady || launchBusy || robloxPlaying || epicAwaiting || steamAwaiting || restoring || quitting || robloxUpdating
         || Application.OpenForms.OfType<LoginForm>().Any();
 
-    /// <summary>Runs from the memory timer. Counts from the moment the launcher went out of sight.</summary>
+    /// <summary>Seconds out of sight before the page closes: Settings, Memory (skyvaint.mem). -1 is never. While a
+    /// game runs, "close" closes it at once and "keep" never does.</summary>
+    int SleepAfter()
+    {
+        var mem = config?["skyvaint"]?["mem"];
+        string onPlay = mem?["onPlay"]?.ToString() ?? "close";
+        if (running.Count > 0 && onPlay == "close") return 0;
+        if (running.Count > 0 && onPlay == "keep") return -1;
+        return mem?["tray"] is JsonValue v && v.TryGetValue<int>(out var s) ? s : SleepAfterSeconds;
+    }
+
+    bool sleepStarting;
+
+    /// <summary>Runs from the memory timer, and as soon as a game starts. Counts from the moment the launcher went
+    /// out of sight.</summary>
     void CheckPageSleep()
     {
         if (!OutOfSight()) { awaySince = DateTime.MaxValue; return; }
         if (awaySince == DateTime.MaxValue) awaySince = DateTime.Now;
-        if (pageAsleep || PageBusy() || !SleepAllowed()) return;
-        if ((DateTime.Now - awaySince).TotalSeconds >= SleepAfterSeconds) PageSleep();
+        if (pageAsleep || sleepStarting || PageBusy() || !SleepAllowed()) return;
+        int after = SleepAfter();
+        if (after >= 0 && (DateTime.Now - awaySince).TotalSeconds >= after) _ = SleepAfterFlush();
+    }
+
+    /// <summary>The page first sends what it still holds, then closes.</summary>
+    async Task SleepAfterFlush()
+    {
+        sleepStarting = true;
+        try
+        {
+            await FlushPage();
+            if (!pageAsleep && OutOfSight() && !PageBusy()) PageSleep();
+        }
+        finally { sleepStarting = false; }
     }
 
     void PageSleep()

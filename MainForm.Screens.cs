@@ -60,13 +60,15 @@ public sealed partial class MainForm
         PlaceOn(next);
     }
 
-    /// <summary>HOME as a compact window (Settings → Theme → MODE): rounded, about three quarters of the screen.</summary>
-    bool HomeWindowed => config?["home"]?["window"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    /// <summary>HOME as a compact window: rounded, about three quarters of the screen. See WindowKind.</summary>
+    bool HomeWindowed => WindowKind() == "window";
 
     /// <summary>Where HOME goes on a screen: the whole screen, or the compact window (centred, or where you dragged it).</summary>
     Rectangle HomeBounds(Screen s)
     {
-        if (!HomeWindowed) return s.Bounds;
+        var kind = WindowKind();
+        if (kind == "full") return s.Bounds;
+        if (kind == "max") return s.WorkingArea;
         var wa = s.WorkingArea;
         float k = DeviceDpi / 96f;
         int w = (int)Math.Min(wa.Width * 0.74, 1560 * k), h = (int)Math.Min(wa.Height * 0.8, 940 * k);

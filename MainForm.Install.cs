@@ -33,7 +33,7 @@ public sealed partial class MainForm
         string error = "";
         try
         {
-            string file = Path.Combine(Path.GetTempPath(), "skyvaint-winget-" + Guid.NewGuid().ToString("N") + ".json");
+            string file = Path.Combine(DataSafety.Temp, "skyvaint-winget-" + Guid.NewGuid().ToString("N") + ".json");
             using (var p = Process.Start(Winget($"export -o \"{file}\" --accept-source-agreements --disable-interactivity")))
             {
                 if (p == null) throw new Exception("winget didn't start");

@@ -29,8 +29,8 @@ internal static class Program
 			return;
 		}
 		// --data <folder>: run on a separate, throw-away data folder (for testing a build) so the real settings,
-		// accounts, playtime and pictures in %APPDATA%\SkyvaintGameLauncher are never touched. Must be set before
-		// MainForm is used, because its paths are read from here.
+		// accounts, playtime and pictures in data\ are never touched. Must be set before MainForm is used, because
+		// its paths are read from here. Add --import to test the first start's copy from version 3 as well.
 		int data = Array.IndexOf(args, "--data");
 		if (data >= 0 && data + 1 < args.Length)
 		{
@@ -45,8 +45,11 @@ internal static class Program
 		{
 			try { using var old = System.Diagnostics.Process.GetProcessById(oldPid); old.WaitForExit(20000); } catch { }
 		}
-		// A test run gets its own single-instance names, so it can run next to the real launcher.
+		// A test run gets its own single-instance names, so it can run next to the real one. The names stay those of
+		// version 3 on purpose: version 3 and 4 never run at the same time, and --quit closes either.
 		string inst = DataSafety.IsTest ? ".Test" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(DataSafety.Override!.ToLowerInvariant())), 0, 4) : "";
+		// --fix: the versions and repairs of Extras, Fix, in a plain window, for when the page does not start at all.
+		if (args.Contains("--fix")) { RunFix(inst); return; }
 		bool first;
 		using (new Mutex(initiallyOwned: true, "SkyvaintGameLauncher.Single" + inst, out first))
 		{
@@ -60,17 +63,62 @@ internal static class Program
 			}
 			if (args.Contains("--quit")) return; // nothing running to close
 			ApplicationConfiguration.Initialize();
-				// Crashes go to %LOCALAPPDATA%\SkyvaintGameLauncher\logs\launcher.log instead of vanishing.
-				StartupGuard.ForceSafe = args.Contains("--safe-graphics");
-				Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-				Application.ThreadException += (_, e) => StartupGuard.Log("Unhandled error", e.Exception);
-				AppDomain.CurrentDomain.UnhandledException += (_, e) => StartupGuard.Log("Fatal error", e.ExceptionObject as Exception);
+			// Crashes go to data\logs\launcher.log instead of vanishing. Set before any window exists.
+			StartupGuard.ForceSafe = args.Contains("--safe-graphics");
+			Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+			Application.ThreadException += (_, e) => StartupGuard.Log("Unhandled error", e.Exception);
+			AppDomain.CurrentDomain.UnhandledException += (_, e) => StartupGuard.Log("Fatal error", e.ExceptionObject as Exception);
+			// Everything is kept in one folder. If it cannot be written to, say so and stop: never fall back to
+			// another place without saying so.
+			var notWritable = DataSafety.CheckWritable();
+			if (notWritable != null)
+			{
+				MessageBox.Show("Skyvaint cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + notWritable +
+					"\n\nMove the Skyvaint folder to a place you can write to (not Program Files), or start it with --data <folder>.",
+					"Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				return;
+			}
+			// First start of version 4: copy what version 3 kept in AppData. The originals are only read.
+			FirstStart.ImportInTest = args.Contains("--import");
+			if (FirstStart.Needed()) { if (!FirstStart.Run()) return; }
+			else FirstStart.MarkNothing();
 			int port = Array.IndexOf(args, "--debug-port");
 			MainForm.DebugPort = ((port >= 0 && port + 1 < args.Length && int.TryParse(args[port + 1], out var n)) ? n : 0);
 			var form = new MainForm(wake, args.Contains("--background"), args.Contains("--dev"));
 			new Thread(() => { quit.WaitOne(); try { form.BeginInvoke(form.QuitFromOutside); } catch { } }) { IsBackground = true }.Start();
 			Application.Run(form);
 		}
+	}
+
+	private static void RunFix(string inst)
+	{
+		ApplicationConfiguration.Initialize();
+		Application.ThreadException += (_, e) => StartupGuard.Log("Fix window error", e.Exception);
+		if (DataSafety.CheckWritable() is { } why)
+		{
+			MessageBox.Show("Skyvaint cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + why, "Fix Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			return;
+		}
+		// A running copy is asked to close the normal way (it saves first), so its files can be replaced.
+		using var single = new Mutex(false, "SkyvaintGameLauncher.Single" + inst);
+		bool mine = false;
+		try
+		{
+			mine = single.WaitOne(0);
+			if (!mine)
+			{
+				try { using var quit = EventWaitHandle.OpenExisting("SkyvaintGameLauncher.Quit" + inst); quit.Set(); } catch { }
+				mine = single.WaitOne(25000);
+			}
+		}
+		catch (AbandonedMutexException) { mine = true; }
+		if (!mine)
+		{
+			MessageBox.Show("Skyvaint is still running and did not close. Quit it from the tray, then start --fix again.", "Fix Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			return;
+		}
+		try { Application.Run(new FixWindow(inApp: false)); }
+		finally { single.ReleaseMutex(); }
 	}
 
 	private static void RenderPreview(string? widgetJson, string? skinIni, string png)

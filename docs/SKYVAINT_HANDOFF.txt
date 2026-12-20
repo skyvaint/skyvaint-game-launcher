@@ -1,0 +1,1081 @@
+﻿SKYVAINT: HANDOFF FOR ANOTHER AI
+================================
+Written 20 December 2026 by Claude, which built it so far and has stopped. Everything that is
+left is yours.
+
+You need two things: this file, and the project folder, which is called GameLauncher.
+The code itself is not in here. If you cannot open folders on the user's PC, say so, and
+ask them for the files named in the part you are working on.
+
+  "the page"   the new interface in wwwroot/app (HTML, CSS, JavaScript)
+  "the shell"  the C# program around it, the .cs files in the project folder
+
+Read sections 1 and 2 before you touch anything.
+
+   1. What the user asked for
+   2. Rules that protect the user
+   3. Where everything is
+   4. What is done, and what was really checked
+   5. What is left
+   6. How the page is built
+   7. Messages between the page and the shell
+   8. What the shell does today
+   9. Facts that took time to find
+  10. How to check your work
+  11. The full brief: design, behaviour, numbers to hit
+  12. Progress after this file was written (read this first)
+
+
+1. WHAT THE USER ASKED FOR
+==========================
+Their first message, word for word (lines wrapped):
+
+  https://www.imsaud.me/
+  https://portfolio.devace.net/
+  https://karbon.cloud/
+
+  this is the reference for the new PS2 style, alongside the alredy existing aurora
+  background setting there is.
+
+  the launcher right now is really heavy, eats too much ram, widgets sucks kinda, they dont
+  calculate well, the sound on sound wont change the sound on pc, we are very limited
+  settings wise, and its easy to get lost inside the settings. i want to get maximum 500MB
+  ram wise while using it, and less when launching a game. i want to rework each aspect of
+  the ui, and plan the whole appliaction again. which is why i want you to write up the
+  master prompt, so i get a high end application, using html and css with the latest
+  technologies for UI effects and movements, like moving meshes on karbon.cloud, this imaud
+  moving aurora, more aurora boreals, and so on
+
+  what is up right now is the game launcher, which seems cool but i want to add a more easy
+  application isntead of this one.
+
+  it would have the PS2 startup we all know, coded on html, and with alot of auroras moving,
+  then loads the main menu that resembles the imsaud one, but with the following:
+
+  browser, games, work, console, extras, settings
+
+  browser is a built in browser that executes kinda like opera (add import settings too),
+  and can navigate on any website. (current one is really laggy, blocks videos and such)
+
+  games is what this launcher is on right now. shows up games, you can change icons and
+  stuff like that, but rn i dont like the bar saying start, account and details, the bar
+  with games seems cool but the main bar itself has too much shit, we can condense it to
+  START, with the profile icon of whatever account is logged on (if accounts is avalaible),
+  then basicalyl condense into something more ergonomic.
+
+  for work it serves me for deveopement, i can use mcps from here, with a vscode code
+  viewer, and i can select what i need to do  by creating tasks and presets such as CLAUDE
+  on medium opus 5.5 is for roblox coding etc, with options to track worked hours per day, a
+  calendar, an estimated revenue if i specify the worked time, for whom, why, hows the game
+  doing, the comission status and proofs, basically very ergonomic, id rather that this new
+  application has 100000 frames than only 50 but too heavy on the user. im planning to
+  release this, so start building it accordingly, effects wise and so on. also for extras
+  add FIX APPLICATION by reverting to old versions from github, and you can design more
+  options, but ive gave up my references, its your time to build and update the launcher
+  which is running live right now. do not delete data please, and ask for administrator
+  permissions b4 testing or b4 installing
+
+Later messages:
+
+  "don tuse cards, use my literal launcher right now"
+  "the new application is called skyvaint btw"
+  "icon can be a png later converted by the app as an .ico, keep everything inside 1 folder
+   please. nothing in ap pdata"
+  "work will serve to add comissions, plan work, track time, open studio or mcp or console
+   or wtv, have shortcuts, also keep this bars from settings the nexus ones yk"
+
+What was decided from that. The user was told, and has not objected:
+
+  - The name is Skyvaint everywhere. Not "game launcher", not "Aurora".
+  - It is built inside the existing GameLauncher project, not as a new one.
+  - No card-style interface: no grids of rounded boxes.
+  - Settings, sign-ins, caches and backups live in the application's own folder. On the first
+    start it copies the current data in. The old AppData copies stay where they are until
+    the user says to remove them.
+  - The icon can be a PNG; the application makes the .ico.
+  - Work has commissions, planning, time tracking and quick shortcuts (Studio, an MCP server,
+    a terminal, any program).
+  - The NEXUS desktop bars stay exactly as the user set them up, with their own group in the
+    new Settings.
+
+
+2. RULES THAT PROTECT THE USER
+==============================
+The old version is running on their PC and they use it every day. Their settings, sign-ins
+and pictures are real.
+
+  a. Never delete, move, rename, reset or edit these three folders, not even to test a first
+     start, and do not print or upload what is in them. They hold sign-ins.
+         %APPDATA%\SkyvaintGameLauncher
+         %LOCALAPPDATA%\SkyvaintGameLauncher
+         %LOCALAPPDATA%\SkyvaintRobloxManager
+  b. Ask before you run any build of the application, and say which data folder it will use.
+     Ask again, separately, before you replace the copy they use. NEITHER HAS BEEN ALLOWED
+     YET. Ask before downloading anything, too.
+  c. A test run always gets a throw-away data folder:  --data "%TEMP%\sv-test"
+  d. The launcher they use runs from bin\Release\net9.0-windows inside this very project. So
+     compile into another folder, never into bin\, and never end that process yourself: it may
+     be saving. The user closes it from the tray, with Quit.
+  e. THE NEW WORK IS NOT IN GIT YET. wwwroot/app and docs are untracked, so a fresh clone
+     does not contain them. "git clean" would delete all of it and "git stash -u" would take
+     it out of the folder. Never run either. "git checkout ." and "git reset --hard" would
+     throw away uncommitted changes to the .cs files.
+  f. Do not commit, push, publish a release or open a pull request unless the user asks.
+  g. Leave _commitmsg.txt, transfer-launcher.ps1 and undo-last-run.cmd alone. They are the
+     user's own files.
+  h. The project folder has a CLAUDE.md with more rules about data. Read it and follow it.
+  i. If more than one AI works in this folder, only one of them edits a file at a time.
+  j. No logos, sounds or fonts of Sony, PlayStation, Roblox, Steam or Epic in the build. The
+     startup is an original homage. The user plans to release this.
+  k. Say plainly what you did not test.
+
+
+3. WHERE EVERYTHING IS
+======================
+Branch feature/4.0-aurora, made from feature/3.1-widgets-rainmeter at commit 5017d75
+(version 3.1.1). The older branch has not been touched.
+
+  docs/MASTER_PROMPT.md       the full brief, also section 11 here. If a decision changes,
+                              change it there
+  docs/SKYVAINT_HANDOFF.txt   this file
+  wwwroot/app/                the new page
+  wwwroot/index.html, js/     the old page, 57 scripts. It stays and can be opened from
+                              Extras until everything in it has a new home
+  MainForm*.cs                the shell's main class, split over many files
+  the other .cs files         bars, widgets, game scanner, accounts, backups, Discord, lights
+  build-and-run.cmd           how the user builds and starts their own copy
+
+The shell is .NET 9 WinForms with WebView2 and Microsoft.Data.Sqlite, about 18,000 lines.
+
+Files of the new page, size in bytes:
+
+    24268  wwwroot/app/css/base.css
+     8542  wwwroot/app/css/browser.css
+     5266  wwwroot/app/css/console.css
+     6884  wwwroot/app/css/games.css
+     7994  wwwroot/app/css/settings.css
+    15448  wwwroot/app/css/work.css
+     1859  wwwroot/app/index.html
+     7367  wwwroot/app/js/accounts.js
+     3239  wwwroot/app/js/boot.js
+     4158  wwwroot/app/js/charts.js
+    14264  wwwroot/app/js/desk.js
+     8347  wwwroot/app/js/finder.js
+     2353  wwwroot/app/js/frame.js
+    11861  wwwroot/app/js/highlight.js
+     2097  wwwroot/app/js/host.js
+     9016  wwwroot/app/js/icons.js
+     6987  wwwroot/app/js/input.js
+     4801  wwwroot/app/js/launch.js
+     8815  wwwroot/app/js/library.js
+     8981  wwwroot/app/js/main.js
+     6031  wwwroot/app/js/menu.js
+    22475  wwwroot/app/js/mock.js
+     8867  wwwroot/app/js/ps2.js
+    17338  wwwroot/app/js/sections/agents.js
+    38386  wwwroot/app/js/sections/browser.js
+    20268  wwwroot/app/js/sections/code.js
+    15763  wwwroot/app/js/sections/console.js
+    27754  wwwroot/app/js/sections/games.js
+    33963  wwwroot/app/js/sections/settings-desk.js
+    40373  wwwroot/app/js/sections/settings.js
+    44436  wwwroot/app/js/sections/work.js
+     7352  wwwroot/app/js/settings-parts.js
+     3445  wwwroot/app/js/sky.js
+    50494  wwwroot/app/js/sky.worker.js
+     6967  wwwroot/app/js/sound.js
+     9414  wwwroot/app/js/store.js
+    22357  wwwroot/app/js/terminal.js
+    19010  wwwroot/app/js/ui.js
+    14020  wwwroot/app/js/work-model.js
+
+
+4. WHAT IS DONE, AND WHAT WAS REALLY CHECKED
+============================================
+The page has only ever run in a test browser, with made-up answers from js/mock.js instead
+of the shell. It has never run inside the real application.
+
+Written, and looked at with sample data:
+  the sky, the six-word menu, the launch screen
+  Games     covers, START with the account picture
+  Work      Today, Tasks, Commissions, Time, Games, Code, Agents
+  Browser   the column, tabs, the new-tab page
+  Console   discs, memory cards, terminal (its behaviour tests pass; 20,000 coloured lines
+            drew in about a tenth of a second)
+  Settings  all twelve groups open without errors and the search works; Look, Sky, Sound,
+            Bars, Widgets and Memory were looked at
+
+Written, not looked at yet:
+  the finder (Ctrl+K), the full startup with its word and sound, the short startup
+  the other six Settings groups, the bar and widget editors, the latest small layout fixes
+
+Not written:
+  Extras (part 1 in section 5)
+  every change to the C# shell (parts 3 to 9)
+
+Never tested: small windows, a controller, how fast the sky is on integrated graphics, how
+much memory the new version uses. The sky ran at about 240 frames a second at 1600 x 900 in
+the test browser.
+
+The old version was measured on this PC: the program itself 66 MB, its page about 1,828 MB,
+the Roblox sign-in page about 168 MB. About 2 GB together. The target is 500 MB.
+
+
+5. WHAT IS LEFT
+===============
+Tick a part when it is finished, so that whoever continues can see it.
+
+A good order: 3, 5 and 4 first, so that the page runs inside the real application early. Then 1,
+2, 6, 7, 8 and 9. Parts 10 and 11 need the user's yes.
+
+[x] 1. PAGE: EXTRAS   (done, see section 12)
+    js/sections/extras.js and css/extras.css do not exist yet. The word is already in the menu, and
+    the finder already points at the views fix, clips and tools. Until the file exists, Extras does
+    not open. Views, in this order:
+    - fix      the heart of it: the published versions with dates and notes, going back to one,
+               the versions kept on disk, repair, clear caches, restore a backup after showing
+               what is in it, safe graphics, open the log
+    - clips    newest first; play, favourite, show in folder, save a clip now, choose the recorder
+    - desktop  the live wallpaper, the same on every screen or one by one
+    - lights   the devices OpenRGB finds, effect, colours, what happens while a game runs
+    - discord  what friends see; profiles; lines of its own per game
+    - tools    Rainmeter skins, programs worth having (setupCheck), links to Settings, Bars and
+               Settings, Widgets, and the old launcher
+    The sky, the bars and the widgets have their one place in Settings. Do not repeat them here.
+    Build the rows with js/settings-parts.js, as Settings does. The messages are in section 7, the
+    settings keys at the end of section 8.
+
+[x] 2. PAGE: CHECKS AND SMALL FIXES   (done except controller and bar/widget editors, see 12)
+    Look at everything that section 4 lists as "not looked at yet", and at smaller windows.
+    Known to be open:
+    - main.js does not pass level {v} on to sky.level(v), and does not switch the meter on (audio,
+      op meter) while the sky is set to follow the music.
+    - The terminal does not follow its text size in Settings (skyvaint.console.size).
+    - js/mock.js has no sample answers yet for what Extras will ask.
+
+[x] 3. SHELL: NAME, ONE FOLDER, FIRST START   (written and compiled, never run, see 12)
+    - AssemblyName and product become Skyvaint, version 4.0.0, in one place. Window title,
+      tray text and shortcuts too.
+    - build-and-run.cmd calls SkyvaintGameLauncher.exe --quit and looks for it in tasklist;
+      the updater looks for SkyvaintGameLauncher-win-x64.zip. Both must know both names.
+    - Data folder: when the program runs from \bin\ or \obj\, use <project>\data, so a rebuild
+      cannot touch it. Otherwise <folder of the exe>\data. Older versions go in versions\
+      beside it. Add /data/ and /versions/ to .gitignore. --data <folder> keeps working.
+    - Nothing in AppData, nothing in the Windows temp folder. If the folder cannot be written
+      to, say so and stop. Never fall back to another place in silence.
+    - First start: copy the three old folders into a temporary name inside data, skip caches,
+      check the copy, then rename it. Never change the originals.
+    - config.json keeps its shape. Only add keys (the new ones are under "skyvaint"), keep
+      every key you do not know, write to a temporary name and swap.
+    - Show wwwroot/app/index.html instead of wwwroot/index.html.
+    Finished when: a copy put in any folder keeps all its files there, the three old folders
+    are unchanged (compare before and after), and a second start does not copy again.
+
+[~] 4. SHELL: TRUE NUMBERS, PC SOUND, MEMORY LIMIT   (all but one environment with profiles, see 12)
+    - One sampler, once a second. Widgets, bars and the page all read from it. Today every
+      caller resets the same processor reading, so the numbers are wrong as soon as two
+      widgets run; graphics adds both cards together; network adds every adapter.
+    - Processor: busy time over total time (GetSystemTimes). Graphics: per card, add up the
+      processes for each engine, take the busiest engine. Never add two cards. Memory: total
+      minus available. Disk: 100 minus idle time. Network: only the adapter that carries the
+      default route.
+    - Sound: the Windows master volume, mute, output device, microphone and the mixer, through
+      Core Audio (IAudioEndpointVolume, IAudioSessionManager2). Listen for changes made
+      elsewhere and send them to the page. IAudioMeterInformation gives the level the sky
+      follows.
+    - Memory figure: private working set, added up over every process the application owns.
+      Above the limit, do the first of these that applies: sleep tabs out of sight, put away
+      the oldest sleeping tab, ask the engine for low memory, drop pictures, lower the sky,
+      reload the page in place. Never touch a tab that plays, downloads or holds typed text.
+    - StartupGuard.BrowserArgs holds heavy graphics flags. Use one WebView2 environment with
+      three kinds of profile: "ui" for the page, "web" for tabs, "acct_<id>" for Roblox
+      sign-ins, closed after use.
+    - When a game starts, close the page at once (today it waits 20 seconds). Everything that
+      must go on while playing belongs in the shell, never in the page.
+    Finished when: the numbers agree with Task Manager, and moving the volume in Skyvaint moves
+    the Windows slider and the other way round.
+
+[x] 5. SHELL: WHAT EVERY PLACE NEEDS   (written and compiled, see 12)
+    - The messages under CORE, DESKTOP and SYSTEM in section 7.
+    - Send init at once with the last known games, then scan and send scan.
+    - https://thumb.skyvaint.example/<width>/<file> serves small versions of pictures, so fifty
+      covers cost less than 30 MB. Keep them in data\cache.
+    - Icon: PNG, JPG, WebP, SVG or ICO in, a real .ico with 16 to 256 pixels out. Use it for the
+      window, tray, taskbar and shortcuts.
+    - Set CoreWebView2Settings.IsNonClientRegionSupportEnabled = true. The page's title bar is
+      dragged with CSS app-region.
+    - Bars and widgets: nexusLive and widgetsLive apply a change at once, without writing to
+      disk. When the user changes a bar or a widget on the desktop, do it in the shell and tell
+      the page afterwards. Do not wake the page for it.
+
+[ ] 6. SHELL: BROWSER   (not started; the place is hidden until it is done, see 12)
+    - Every tab is its own WebView2 in the "web" profile with the normal desktop identity. The
+      page draws everything around it and sends the rectangle (web, op bounds). Web pages in
+      tabs must not be able to talk to the shell.
+    - When the page needs to draw a menu over a tab it sends op cover: take a still with
+      CapturePreview, send it as webCover, hide the tab. Show it again when cover is off.
+    - Pop-ups become real tabs that keep their opener, so sign-in windows work. Full screen,
+      picture in picture, print, find, zoom per site, downloads, permission questions.
+    - A tab out of sight sleeps after skyvaint.browser.sleepAfter seconds (TrySuspendAsync)
+      unless it plays or downloads. Put away means: dispose the view, keep title, address and
+      scroll, bring it back on one click.
+    - Import from Opera GX, Opera, Chrome, Edge, Brave, Vivaldi and Firefox: bookmarks, history,
+      search engine, home page, open tabs. Work on copies of their files, which are locked while
+      they run. Never read passwords or cookies.
+    Finished when: signing in through a pop-up, a 4K video, full screen and a download all work,
+    and ten tabs stay under the limit.
+
+[~] 7. SHELL: WORK   (all but mcp; Agents is hidden until mcp is done, see 12)
+    - data\work.json is written for the page. data\activity.json is written by the shell: tracked
+      time per day, also while the page is closed.
+    - files: read only, and only inside the folders the user listed and their project folders.
+      Check the full path after resolving links.
+    - mcp: finds servers set up in Claude, VS Code and Cursor, starts them on demand, lists and
+      calls tools. Never show keys or environment values. Protocol notes are in section 9.
+    - agentStart: opens the chosen tool with the brief. There is no claude command on this PC, so
+      without it copy the brief and open the chosen program. Nothing is sent without being shown
+      to the user first.
+    - robloxStats: Roblox's public data, stored once a day so the line has a history.
+
+[x] 8. SHELL: CONSOLE   (written; terminal tested, memory card reader not, see 12)
+    - terminal: a real one through ConPTY (CreatePseudoConsole). Keep the last output, so it is
+      still there after the page was closed.
+    - discs: PlayStation 2, GameCube and Wii games in the user's folders, started in the emulator
+      they already have.
+    - Memory cards: the file format is in section 9. Back up and restore. Restoring backs up the
+      current card first.
+
+[x] 9. SHELL: FIX APPLICATION   (written and compiled, never run, see 12)
+    - List the releases on GitHub. Install the chosen one beside the current one, check it, keep
+      the settings, start it. The version left behind stays until the new one has started well
+      three times.
+    - Also from the tray and with --fix, for when the page does not start at all.
+    - Version 3.1.1 and older know nothing about the data folder. Going back to one of them means
+      starting it with --data, or on the untouched AppData copy. Check which version first had
+      --data before you promise it.
+
+[ ] 10. TEST AND MEASURE. Ask the user first.
+    Throw-away data folder. Measure memory at the menu, in each place, with ten tabs and during a
+    game, and write it down in docs/MEASURED.md.
+
+[ ] 11. INSTALL OVER THE COPY IN USE. Ask again.
+
+Tell the user at the end: wwwroot/audio/intro.mp3 comes from the old version, and they should
+check its rights before a public release.
+
+
+6. HOW THE PAGE IS BUILT
+========================
+Plain JavaScript modules, no framework, nothing to bundle or install. It runs in WebView2 (Edge
+159 here), so current browser features are fine. Only system fonts. Comments and interface text
+are short, plain English.
+
+  js/main.js        starts everything, moves between places, keys, the bottom line
+  js/host.js        talking to the shell: send(type, data), ask(type, data), on(type, fn)
+  js/mock.js        made-up answers when there is no shell, for looking at pages in a browser
+  js/store.js       all settings and data: store.cfg, set(path, value), standard(path), save,
+                    watch, changed, defaults. New settings are under cfg.skyvaint
+  js/ui.js          rows, buttons, menus, questions, sheets, sliders, toasts
+  js/icons.js       every icon. A name that is not in there shows the info icon
+  js/frame.js       the frame every place has: title, views, right side, hints
+  js/input.js       keyboard, mouse and controller
+  js/menu.js        the six words
+  js/boot.js        the startup
+  js/sky.js         settings of the sky; js/sky.worker.js draws it with WebGL2 in a worker
+  js/sound.js       interface sounds, made in code
+  js/library.js     games, places, programs and accounts in one shape
+  js/launch.js      starting a game
+  js/accounts.js    adding, renaming and removing Epic, Steam and Roblox accounts
+  js/desk.js        data of the NEXUS bars and the widgets
+  js/finder.js      Ctrl+K
+  js/charts.js, work-model.js, highlight.js, terminal.js, ps2.js, settings-parts.js
+  js/sections/      one file per place, loaded when it is opened, with css/<place>.css
+
+A place exports: frame, open(root, args), close(), goto(view, args), wake(), action(a, e),
+hints(), side(). Copy js/sections/console.js as the example.
+
+Stylesheets stay loaded after a place is left, so class names must not clash between files.
+
+
+7. MESSAGES BETWEEN THE PAGE AND THE SHELL
+==========================================
+Page to shell:  window.chrome.webview.postMessage({type, ...})
+Shell to page:  the existing Send(JsonObject) in MainForm
+
+"a {x} => b {y}" means: the page sends a with x, the shell answers b with y.
+"shell: b {y}" means: the shell sends b by itself when something changes.
+A question made with ask() carries a token: send the same token back in the answer. The page stops
+waiting after 20 seconds, unless the caller chose another time.
+
+Checked against the code on 20 December 2026:
+
+The shell already has a handler for these. Some need new fields now, so compare them with the
+shapes below, for example memoryNow {detail} and openBackups {what}:
+  appIcon, applyIconToShortcuts, backupNow, checkUpdates, clientError, copyText,
+  epicCapture, epicPrepare, epicSignIn, findArt, gameDetails, launch, launchSkip,
+  memoryNow, moveScreen, nexusSeed, openBackups, openItem, openPath, openStudio, openUrl,
+  pickFile, quit, ready, rescan, revealFile, rmEdit, rmFolder, rmImport, rmList, rmVars,
+  robloxAddAccount, robloxCheck, robloxPlay, robloxRemoveAccount, robloxResolvePlace,
+  safeGraphics, saveConfig, saveDrop, screens, setAutostart, setMode, startMenu,
+  steamAddAccount, steamSwitch, stopGame, studioProjects, trimMemory, updatesState
+
+The page sends these and nothing answers them yet:
+  aboutInfo, agentStart, audio, autoTrack, discs, dropOld, exportPage, exportText, files,
+  flushed, iconFrom, mcp, nexusLive, restart, robloxStats, terminal, timer, web,
+  webExtension, webImport, widgetsLive, window, workLoad, workSave
+
+Extras will need these, once it is written: releases, fix, classic, and the clips, lights and
+Discord messages that the shell already has.
+
+CORE
+  workLoad => work {work, activity}
+  workSave {work}                             shell: activity {days}
+  window {op min|max|full} => window {full, max}
+  restart
+  shell: flush                                before it closes the page: the page saves what it
+                                              holds and answers flushed. Wait for that
+  clientError {text}                          goes into the log
+  memoryNow {detail} => memory {mb, limit, parts [{name, mb}]}
+  trimMemory, copyText {text}, openUrl {url}
+  init also carries version, and open {place, view, args} to return to where the user was
+
+DESKTOP
+  nexusLive {nexus}, widgetsLive {widgets}    apply now, do not write to disk
+  shell: barsChanged {nexus}, widgetsChanged {widgets}
+
+SYSTEM
+  screens => screens {screens [{name, label}]}
+  moveScreen {to}, setAutostart {on}, applyIconToShortcuts, backupNow, safeGraphics {on}
+  openBackups {what: 'data'}                  opens the data folder instead of the backups
+  iconFrom {path} => appIcon {url, error}     makes the .ico, sets cfg.appIcon style to ico
+  aboutInfo => aboutInfo {folder, backup (ms), old [{path, size}], engine, dotnet, gpus [], os}
+  dropOld                                     the old AppData copies go to the Recycle Bin, only
+                                              after the page asked the user, and only if the new
+                                              data was checked
+  updatesState, checkUpdates => updates {current, latest {version, tag, name, newer, notes},
+                                checking, error, checkedAt, installing, installStep, installPct,
+                                dev, backups, roblox}
+
+SOUND (every level is 0 to 1)
+  audio {op watch, on}, {op level, value}, {op mute, on}, {op device, id}, {op micLevel, value},
+        {op micMute, on}, {op micDevice, id}, {op app, key, level or mute}, {op meter, on}
+  shell: audio {level, mute, device, outputs [{id, name}],
+                mic {level, mute, device, devices [{id, name}]},
+                apps [{key, name, icon, level, mute}]}
+  shell: level {v}                            loudness for the sky, while meter is on
+
+WORK
+  timer {on, start, text}                     shell: timerStop
+  autoTrack {on, apps}
+  openStudio {placeId, universeId, path}
+  openPath {path, with code|explorer|'', line}
+  openItem {item {kind, name, target, process, args}}
+  exportPage {name, html}, exportText {name, text}
+  robloxStats {universeIds} => robloxStats {items [{universeId, name, playing, visits, favorites,
+                               up, down, updated, icon}], history {id: [{d, playing, visits}]}}
+  startMenu => startMenu {apps [{name, path, process, icon}]}
+  studioProjects => studioProjects {cloud, local}
+  pickFile {kind} => filePicked {path, name, title, url, icon, process, paths}
+
+CODE (read only)
+  files {op list, path} => files {path, items [{name, dir, size}]}
+  files {op read, path} => fileText {path, text, size, truncated}
+  files {op names, paths} => fileNames {items [path]}
+  files {op search, q, paths} => fileHits {items [{path, line, text}]}
+
+AGENTS
+  mcp {op list} => mcp {servers [{name, from, command, url, state off|starting|on, tools}]}
+  mcp {op open, name}, {op close, name}       shell: mcp {server, state, info, tools [], error}
+  mcp {op call, name, tool, args} => mcpResult {ok, text, images []}
+  agentStart {agent claude-code|claude-app|vscode|studio|command, model, effort, folder, mcp [],
+              command, brief, name} => agentStarted {ok, text}
+
+BROWSER: web {op ...}
+  state, open0 {url, restore}, open {url, background}, go {id, url}, back, forward, stop,
+  reload {id, hard}, activate, close, closeMany {ids}, reopen, move {id, index}, mute {id, on},
+  sleep, bounds {x, y, w, h}, show {on}, cover {on}, find, print, pip, shot, tools,
+  zoom {id, by or value}
+  suggest {q, online} => webSuggest {items [{url, title, icon}], words []}
+  history {q, before} => webHistory {items [{url, title, at, icon}]}, 100 at a time
+  forget {url}, bookmark {id, title, url, folder}, bookmarkDelete {id}
+  clear {since, history, cache, cookies, downloads}
+  download {act open|pause|resume|show|cancel|remove|folder|clear, id}
+  answer {id, allow, keep}                    the answer to webAsk
+  site {url} => webSite {items [{kind, allow}]}, siteReset {url, kind}, siteClear {url}
+  icon {url} => webIcon {url, icon}
+  webImport {op sources} => webImport {sources [{id, name, profile, bookmarks, history, tabs}]}
+  webImport {op run, id, bookmarks, history, tabs, search}
+            => webImport {bookmarks, history, tabs, search, home, error}
+  webExtension {op list}, {op add, path}, {op on, id, on}, {op remove, id}
+            => webExtension {items [{id, name, path, on, error}], error}
+  shell: web {tabs [{id, url, title, icon, loading, audible, muted, sleeping, canBack,
+              canForward, zoom, secure}], active, bookmarks, downloads, closed}
+  shell: webDownloads {items [{id, name, url, state running|paused|done|failed, done, total,
+              speed, why}]}
+  shell: webAsk {id, origin, kind, what}, webAskGone {id}, webCover {img}, webFull {on},
+         webKey {key: 'ctrl+t'}, webZoom {value}
+
+CONSOLE
+  discs {op list} => discs {items [{path, name, system, size, cover, last}],
+                     systems {id: {name, emu, path}}, folders [],
+                     cards [{path, name, system, size, at, copies [{at}]}]}
+  discs {op play, path, system} => discPlay {error}
+  discs {op game}, {op name}, {op cover, path, url}, {op folder, path, on},
+        {op emulator, system, path}
+  discs {op backup, path}, {op restore, path, at} => cardDone {copies, error}
+  discs {op card, path} => card {path, free, saves [{dir, title, size, at, icon}], error}
+                                              icon is the save's own icon file as base64
+  terminal {op list} => terminals {items [{id, name, shell}], shells [{id, name}]}
+  terminal {op open, id, shell powershell|pwsh|cmd|bash|wsl, folder, run, cols, rows}
+  terminal {op attach, id}                    sends the kept output again
+  terminal {op in, id, text}, {op size, id, cols, rows}, {op close, id}
+  shell: terminal {id, out, exit}
+
+EXTRAS
+  releases {op list|install|cancel} => releases {current, items [{tag, name, date, size, notes}],
+                                       kept [{tag, at}], backups [{file, at, games, why}]}
+  shell: fixState {stage, done, total, text, error}
+  fix {op cache|repair|safe|log|backup|restore, file}
+  classic {open: 'leds'}                      opens a screen of the old page, which needs a way to
+                                              be told which one, and a button back to Skyvaint
+  clipsScan {fresh} => clips {clips [{id, name, game, source folder|medal, url, size, time (ms),
+                       thumb, duration, link}], medal}
+  clipOpen, clipReveal, clipCopyPath {id}; clipDelete {id} => clipDeleted {id} or
+                       clipFailed {error}; recordClip {keys}
+  ledStatus {leds} => ledStatus {connected, devices [{name, leds, direct}], error}
+  ledApply {leds, accent, accent2}, ledFlash. Today the old page sends ledApply at every start.
+                       The shell should do that itself
+  discordReconnect                            shell: discordStatus {status}
+
+SETTINGS THE SHELL HAS TO FOLLOW (all in config.json, under skyvaint)
+  start.window      full | max | last
+  browser           search, home, newTab, suggest, column, sleepAfter (seconds), restore, pins,
+                    dark (site|...), scale, autoplay, popups, tracking, passwords, autofill,
+                    downloads, askWhere. They map to CoreWebView2Profile and
+                    CoreWebView2Settings. Standard values: js/store.js
+  mem.limit         megabytes, 500 by default
+  mem.onPlay        close | sleep | keep
+  mem.auto          false only shows the number
+  mem.tray          0 | 20 | 300 | -1 seconds before the hidden page is closed
+  mem.gpu           auto | saving | fast
+  behavior.afterLaunch (old key) may be "mini"; treat it as hidden
+  widgets: a performance widget's parts may now include "gpu"
+
+
+8. WHAT THE SHELL DOES TODAY
+============================
+  - MainForm is one class in many files. OnMessage handles some types itself, then asks the
+    handlers of the other files in turn (OnUpdateMessage, OnLedMessage, OnSetupMessage, ...).
+    Add a new handler the same way.
+  - https://skyvaint.example/ is wwwroot, https://media.skyvaint.example/ is the user's media
+    folder. StartPage(query) opens the page.
+  - ready => init {config, fresh, wake, stats, scan, mode, autostart, epic, steam, robloxImport,
+    safeGraphics}. saveConfig {config} stores it and then updates the desktop, bars, icons and
+    hotkeys. The whole object comes back every time, so keep keys you do not know.
+  - launch {id, account, wait}, launchSkip, setMode {home|mini|hidden}, rescan, stopGame {id},
+    quit, focus, requestLaunch, openMenu, openWidgets {id}, openNexus {bar}, notice {ok, text}.
+  - MainForm.Sleep.cs closes the page 20 seconds after it is hidden. NeedsPage lists the
+    messages that wake it.
+  - MainForm.Care.cs: hotkeys, the memory figure (private bytes today), the 10-second timer.
+  - MainForm.Extras.cs: bars, start menu, icons, Discord, clip shortcut. DockForm.cs draws bars.
+  - MainForm.Widgets.cs and WidgetForm.cs draw widgets. SystemStats.cs and LiveStats.cs measure;
+    both must read from the one sampler.
+  - MainForm.Updates.cs: GitHub releases, downloads into the Windows temp folder and swaps the
+    files with a script. It refuses to install on a copy that runs from bin.
+  - DataSafety.cs: backups and --data. StartupGuard.cs: safe graphics, log, browser flags.
+  - AppIcon.cs: draws and writes icons, and already has an IcoFile helper.
+  - NowPlaying.cs: what is playing, and the per-program mixer (AppVolume.All, SetApp).
+  - GameScanner.cs: finds installed games. Epic, Steam and Roblox accounts have
+    their own files.
+  - config.json today: appIcon, art, behavior, clips, desktop, discord, epic, fx, games, home,
+    leds, nexus, perf, profile, roblox, social, sound, theme, updates, widgets, and more.
+    nexus is the first bar, nexus.bars holds the others.
+
+  Keys that Extras works on (all exist in config.json today):
+    clips    favorites [], categories [], tagged {}, folders [], videos (on unless false), medal,
+             recorder gamebar|gamebarRec|nvidia|amd|medal|obs|custom, recordKeys for custom.
+             recordClip {keys} presses them: Win+Alt+G, Win+Alt+R, Alt+F10, Ctrl+Shift+S, F8,
+             Ctrl+Alt+R, in that order
+    leds     enabled, mode theme|static|breathe|wave|rainbow|off, followTheme, color, color2,
+             brightness 0.05 to 1, speed 0.2 to 4, whilePlaying keep|dim|color|off, playColor,
+             launchFlash, host, port, devices {name: false}
+    discord  enabled, clientId, activityType 0 playing|2 listening|3 watching|5 competing, details,
+             state, elapsed, idle, idleDetails, idleState, largeImage, largeText, smallImage,
+             smallText, partySize, partyMax, button1Label, button1Url, button2Label, button2Url,
+             rotateEvery (6 to 120 seconds), profiles [{name, ...}],
+             perGame {gameId: {details, state, largeImage, largeText}}.
+             Words it fills in: {game} {platform} {account} {count} {profile} {song} {artist}
+             {time}. A | in a line makes its parts take turns
+    desktop  enabled, sameOnAll, gameAuroras, all {kind vfx|image|video|color|none,
+             vfx aurora|stars|grid|lines|waves, src, color, colorA, colorB, dim, blur,
+             fit cover|contain|fill, speed, fps 15|20|30|60}, screens {name: {the same keys}}
+  Messages for them besides those in section 7: desktopLook {accent, accent2}, desktopRefresh,
+    setWindowsWallpaperFrom {src}; setupCheck => setupCheck {items [{id, name, why, installed, url,
+    recommended}]}; setupGet {id} opens the official download page.
+
+
+9. FACTS THAT TOOK TIME TO FIND
+===============================
+MCP
+  The newest revision, 2026-07-28, has no initialize step. Every request carries _meta with
+  io.modelcontextprotocol/protocolVersion, /clientCapabilities and /clientInfo, there is a
+  server/discover call, HTTP needs the headers MCP-Protocol-Version, Mcp-Method and Mcp-Name, and
+  error -32022 lists the supported versions. Most servers still speak the older way. Decision:
+  send initialize (2025-11-25) first, switch to the new way if that fails.
+  Over stdio it is one JSON message per line.
+  https://modelcontextprotocol.io/specification/2026-07-28/changelog
+
+Claude Code
+  --model, --effort low|medium|high|xhigh|max, --append-system-prompt, --mcp-config,
+  --strict-mcp-config. Models: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5.
+  https://code.claude.com/docs/en/cli-reference
+
+Roblox DevEx, dollars per Robux
+  0.0038 standard, 0.0035 for Robux earned before 5 September 2025, 0.0054 for eligible U.S.
+  players over 18. Keep it editable.
+  https://create.roblox.com/docs/production/monetization/developer-exchange
+
+PlayStation 2 memory card file
+  Starts with "Sony PS2 Memory Card Format ". Pages of 512 bytes; files of 8,650,752 bytes have 16
+  extra bytes after each page. Two pages per cluster. The superblock holds alloc_offset,
+  rootdir_cluster and, at 0x50, the list of indirect FAT clusters. FAT values: 0x80000000 + next,
+  0xFFFFFFFF is the end.
+  Directory entry, 512 bytes: mode u16 at 0, length u32 at 4, created at 8, cluster u32 at 0x10,
+  modified at 0x18, name 32 bytes at 0x40.
+  icon.sys: "PS2D", line break position u16 at 6, title 68 bytes Shift-JIS at 192, icon file name
+  64 bytes at 260. Shift-JIS needs CodePagesEncodingProvider; then normalise with FormKC.
+
+Lights go through OpenRGB, which has to run with its SDK server on port 6742.
+
+Desktop wallpaper is drawn by extra WebView2 windows (desktop.html). It costs memory; the settings
+must say so.
+
+Windows 11, Ryzen AI 7 350 with Radeon 860M, RTX 5060, 31 GB. .NET SDK 9.0.317, Python 3.9, gh.
+No Node.
+
+
+10. HOW TO CHECK YOUR WORK
+==========================
+The page without the shell:
+  Start a small web server in the wwwroot folder (PowerShell, one line):
+
+      python -c "import http.server as h, mimetypes; mimetypes.add_type('text/javascript', '.js'); h.test(h.SimpleHTTPRequestHandler, port=8123, bind='127.0.0.1')"
+
+  Then open http://127.0.0.1:8123/app/index.html in Edge or Chrome. js/mock.js answers in place of
+  the shell. Opening the file by double-click does not work.
+  What you can add to the address:
+  ?open=place/view     opens a place directly, e.g. ?open=work/tasks, ?open=settings/sound
+  ?boot=full|short     plays the startup
+  ?sky=&pal=           picks a sky and its colours
+  ?fresh               as if it were the first start
+  ?newtab              the browser's new-tab page
+  Names of skies and colours: js/sky.js
+
+The shell:
+  Compile to another folder for output and another for obj. This has not been done yet for the
+  new version, so there may be surprises.
+  Running it needs the user's yes (section 2).
+
+Before you say it is finished:
+  Keyboard only, then mouse only, then controller. Windows scaling at 100, 150 and 200 percent.
+  Numbers next to Task Manager. Old settings still open in 3.1.1.
+
+
+11. THE FULL BRIEF
+==================
+This is docs/MASTER_PROMPT.md, complete.
+
+## 1. Role and mission
+
+You are the lead engineer and the art director of **Skyvaint**, a Windows desktop application that turns a PC into a
+console. The name is Skyvaint everywhere: window, tray, program file, installer. Not "game launcher", no code name. It starts like a PlayStation 2 did, under a sky full of moving auroras, and opens on a menu of six words:
+
+**Browser · Games · Work · Console · Extras · Settings**
+
+It replaces a launcher that works but is heavy (about 2 GB of memory), shows wrong numbers on its widgets, has a sound
+page that does not change the PC's sound, has a browser that stutters and refuses video, and has settings people get
+lost in. Keep what is good in it, the bar of games above all, and rebuild the rest around one idea:
+
+> A quiet, dark, living place. The sky does the moving. The words stay still and are easy to read.
+
+Everything below is either a hard rule, a number to hit, or a design decision already made. Do not swap a decision for
+a more common one because it is easier to build.
+
+## 2. Hard rules
+
+1. **One folder, and never lose what is in it.** Everything the application owns lives in the folder it runs from:
+   settings, sign-ins, pictures, browser data, caches, logs, backups, older versions, temporary files. Nothing is written to
+   AppData, and nothing to the Windows temp folder. The folder can be moved or copied to another drive and still work.
+   On the first start, data of version 3 and older is **copied** in from `%APPDATA%\SkyvaintGameLauncher`,
+   `%LOCALAPPDATA%\SkyvaintGameLauncher` and `%LOCALAPPDATA%\SkyvaintRobloxManager`; those originals are never changed or
+   deleted unless the user says so. `config.json` keeps its shape: only add keys, keep every key you do not recognise,
+   write the whole object back. Every file is written to a temporary name, flushed, then swapped in, and is part of the
+   automatic backup. If the folder cannot be written to, say so and stop; never fall back to another place in silence.
+2. **Ask before running and before installing.** Say what will run, on which data folder, and wait for a yes. Test runs
+   use `--data "%TEMP%\sv-test"`. Installing over the copy in use is a second, separate question.
+3. **500 MB is the ceiling in use, and less while a game runs.** The figure is private working set added up over every
+   process the application owns, which is the number Task Manager shows. See section 12.
+4. **Numbers on screen are true.** If a value cannot be measured, show a dash and say why. Never invent, never smooth a
+   wrong figure into a plausible one.
+5. **No cards.** No grids of rounded boxes with borders. Structure comes from type, alignment, hairlines, space and
+   light. A box is allowed only where the object really is a box: a game cover, a web page, a code pane, a dialog.
+6. **No one else's property.** No Sony, PlayStation, Roblox, Steam or Epic logos, sounds or fonts shipped in the build;
+   the startup is an original homage. No licence that forbids a commercial release.
+7. **No dependency without a reason.** The page is plain HTML, CSS and JavaScript modules with nothing to bundle. The
+   shell is .NET 9 with WebView2 and SQLite. Ask before downloading anything.
+8. **Say what is unfinished.** A feature that is not built is not in the menu. No "coming soon", no dead buttons.
+
+## 3. The experience, minute by minute
+
+- **0.0 s** Double-click. A black window is on screen at once, on the monitor the pointer is on.
+- **0.4 s** The startup plays (section 6). Any key, click or button skips it.
+- **8.5 s** The sky stays, the camera settles, six words fade in on the right. Left of them, a cluster of light.
+- **Arrow keys, mouse wheel, hover or controller** move through the words. The chosen one turns ice blue, and the light
+  on the left gathers into the shape of where you are going: a globe, towers, a woven sheet, a cube, a ring, a clock.
+- Under the chosen word is one true line about it: "Continue Rocket League", "3 due this week", "Speakers at 40%".
+  **Right arrow** does that thing straight away without entering the section.
+- **Enter** goes in: the word travels to the top left and becomes the title, the light dissolves, the content arrives.
+- **Esc** always goes one step back and, from a section, always to the six words. Nobody can be more than three
+  steps deep. **Ctrl+K** finds anything: a game, a site, a task, a setting, an action.
+- **Start a game** and the launcher plays a short send-off, closes its whole page and drops to a background process. Quit
+  the game and it is back at the same place in about a second, without the startup.
+
+## 4. Art direction
+
+References: imsaud.me (menu on the right, orbs on the left, crystal clock, memory card screen, tube glow),
+karbon.cloud (halftone cloth that folds, hairlines, mono figures), devace (type at poster size, matter that changes shape).
+
+**Colour.** Black is the material; the aurora is the only thing allowed to be colourful.
+
+| Token | Value | Use |
+|---|---|---|
+| `--void` | `#020307` | the window |
+| `--deep` | `#071120` | fog, panels over video |
+| `--ink` | `#e8eff7` | what you read |
+| `--mist` | `#8b98a9` | words you have not chosen, labels |
+| `--faint` | `#56616f` | units, disabled |
+| `--line` | `rgba(150,185,220,.16)` | hairlines |
+| `--ice` | `#28c8ff` | the chosen thing, and nothing else |
+| `--gold` | `#dddd55` | titles only |
+| `--boreal` `--violet` `--ember` | `#46f0a8` `#9b7bff` `#ff6b6b` | good / running, secondary light, problem |
+
+`--ice` follows the aurora the user picks. Text over the sky always keeps a contrast of 4.5:1; the sky dims under text
+instead of the text getting a box.
+
+**Type.** System faces, so there is nothing to download or license. Bahnschrift for the menu, titles and figures (it is
+a variable DIN: use its width and weight axes), Segoe UI Variable for reading, Cascadia Mono for code and paths. Menu
+words are sentence case, large, a little open, with a soft tube bloom, as on the 2000 menu. Body text is sentence case,
+never below 13 px at 1080p. Figures are tabular. Key hints are small dark key caps with yellow letters.
+
+**Motion.** Three speeds: 120 ms for an answer to the hand, 320 ms for things that change place, 900 ms for the sky.
+One easing family (`cubic-bezier(.2,.8,.2,1)`), springs written with `linear()`. Only `transform`, `opacity` and
+`filter` on small elements move in the page; everything large moves in the sky engine. Continuity before decoration:
+a thing that travels is the same thing on both screens. "Reduce motion" keeps every change of state and removes the travel.
+
+**Glass tube.** Optional scanlines, vignette and bloom, drawn inside the sky shader at no extra cost. Off is respected.
+
+**Words.** Buttons say what happens ("Start timer", "Go back to 3.1.1"). Errors say what failed and what to do. No
+jokes, no exclamation marks, no words in capitals except START and the name during the startup.
+
+## 5. The sky engine
+
+One WebGL2 canvas behind the page, running in a worker through `OffscreenCanvas`, so a busy page never makes it stutter.
+
+- **Passes.** Sky at quarter resolution into an RGBA16F (or RGBA8) target; bodies (instanced glass, sprites, points) at full
+  resolution with additive light; composite with bloom from the quarter target, dither, vignette and tube.
+- **Auroras**, each a real look and not a colour swap:
+  1. *Boreal*: marched curtains in perspective, sharp lower edge, rays climbing to violet. The default.
+  2. *Corona*: the curtains seen from directly below, rays meeting overhead.
+  3. *Storm*: red and magenta, fast folds, flashes along the edge.
+  4. *Silk*: slow ribbons, close and wide.
+  5. *Console*: deep blue fog with drifting light, the 2000 menu.
+  6. *Cloth*: the halftone dot sheet, folding.
+  7. *Mine*: the aurora from version 3, in the user's own colours.
+- **Bodies.** Orbs with trails, glass towers, crystal rods, tumbling cubes, a globe of points, a dot sheet, a ring. All
+  points are placed in the vertex shader from a seed, and every shape can turn into every other.
+- **Meaning.** Towers are the user's games and their height is hours played. The crystals are a clock and the lit one is the hour.
+  The aurora's strength can follow the music that is playing. Nothing is shown that stands for nothing.
+- **Budget.** At most 2.5 ms of GPU time per frame on integrated graphics at 1920×1200 and 25 MB of buffers. Follows the display
+  rate. If frames are late, lower sky resolution first, then sky rate, then body count, never the page. Stops completely
+  when covered, hidden, or while a game runs.
+
+## 6. The startup
+
+Original, recognisable, 8.5 seconds, skippable, drawn live, never a video.
+
+| Time | Picture | Sound (synthesised) |
+|---|---|---|
+| 0.0 | black; fog the colour of deep water | air, a very low note |
+| 0.8 | towers of glass fade in below; the camera falls slowly towards them | a wide minor chord swelling |
+| 2.2 | four lights race between the towers and leave trails | glass notes, panned with the lights |
+| 4.4 | the camera tips up and runs past the last tower | air rushes, the chord opens |
+| 5.2 | **SKYVAINT** resolves out of blur, letters far apart, then closer | one deep hit and a long bell |
+| 6.0 | the horizon lights and auroras climb behind the word | choir-like pad, fifths |
+| 7.6 | the word lets go into points of light | soft fall |
+| 8.5 | the points are the orbs of the menu | the menu's room tone |
+
+Settings: full, short (3 s), off; built-in sound, the user's own file, or silent. Returning from a game never plays it.
+
+## 7. The menu
+
+Six words, right of centre, one under the other, line height generous enough to hit with a thumb on a controller. Idle
+words are `--mist` with a breath of blur; the chosen word is `--ice`, sharp, slightly larger. One line of live information
+under it. Top left: time and date. Top right: the running timer, if any. Bottom: the four keys that matter here, what is
+playing, and the memory in use. Nothing else. The order of the words can be changed and any word can be hidden.
+
+## 8. The six places
+
+Every place has the same frame: title top left (gold, click = back), its views as words beside it, one hairline, the
+content, the key hints along the bottom. Number keys 1–6 or the shoulder buttons go straight from place to place.
+
+### 8.1 Browser
+A real browser, not a frame in a page.
+- Every tab is its own WebView2 in one shared engine with its own profile. Desktop identity, hardware video, DRM where Windows
+  offers it, pop-ups as real tabs (so sign-in windows work), full screen, picture in picture, printing, find in page, zoom
+  remembered per site, downloads with progress, permission questions, context menu, spell checker.
+- **Layout:** a column on the left holds address, pinned sites, tabs from top to bottom, then bookmarks, history and downloads.
+  Suggestions appear in that column, so nothing ever has to be drawn over a web page. The column collapses to icons or hides.
+- **New tab** is the launcher's own page: the sky, a search line, the user's sites, what was open before.
+- **Import** from Opera GX, Opera, Chrome, Edge, Brave, Vivaldi and Firefox: bookmarks, history, search engine, home page,
+  open tabs. Passwords and cookies are not read; say so and say where to export passwords if wanted.
+- **Memory:** a tab out of sight sleeps after a minute unless it is playing or downloading, and is put away (title, picture
+  and scroll kept) when the budget needs it. One click brings it back.
+- Shortcuts people already know: Ctrl+T, W, Shift+T, L, Tab, 1–9, R, D, H, J, F, +, −, 0, Alt+arrows, F11, F12.
+
+### 8.2 Games
+- The bar of covers stays; it is the best part. Large art of the chosen game fills the dark behind it.
+- **One control:** `[account picture | START | ⋯]`. The picture is whoever will play, and choosing it changes the account
+  (Steam, Epic, one or several Roblox accounts). START starts; while the game runs it says RETURN and STOP sits beside it.
+  Everything else is under ⋯ and on right-click: picture, name, favourite, arguments, folder, details, hide.
+- Filters are words: All, Favourites, each store that has games, Roblox places, Apps. Typing searches. Drag to arrange.
+- Covers are served as thumbnails at the size they are shown. Fifty covers must cost less than 30 MB.
+- Steam, Epic, Riot, Battle.net, GOG, EA, Ubisoft, Xbox, Roblox places and any program by hand.
+
+### 8.3 Work
+One place to run a small studio alone. Views: **Today, Tasks, Commissions, Time, Games, Code, Agents.**
+- **Today** answers: what now, what is due, how long today, what it is worth. The timer is one key (Space) and survives a restart.
+- **Shortcuts** sit on Today: Roblox Studio, an MCP server, a terminal, VS Code, any program, folder or website, a preset, the
+  timer. One click each; the user adds, names and orders them.
+- **Task:** title, for whom, why, project, due, estimate, status, preset. Enter starts it: timer on, folder ready, preset opened.
+- **Presets** are who does the work: agent (Claude Code, Claude app, VS Code, Studio, any command), model, effort, folder, tools
+  (MCP servers), standing instructions. Example shipped: "Roblox Luau: Claude Opus 5.5, medium effort". Starting a task
+  with a preset composes the brief from the task and opens the agent with it. Nothing is sent without being shown first.
+- **MCP:** finds servers already set up in Claude, VS Code and Cursor, runs them on demand, lists tools, builds a form from each
+  tool's schema, shows the result, saves a filled-in call as a one-click recipe. Asks before any tool that changes
+  something. Never displays keys or environment values. Speaks revision 2026-07-28 and falls back to the `initialize` handshake.
+- **Code:** a reader like VS Code's: tree, tabs, quick open, find in files, outline, minimap, Luau and the common
+  languages, any file size. Opens the same line in VS Code with one key. Reading only, so it can never damage a file.
+- **Time:** hours per day as bars, a month calendar with hours, due dates and deliveries, entries editable, optional automatic
+  tracking of the programs the user picks, export to CSV.
+- **Commissions:** asked, accepted, in progress, review, delivered, paid. Price fixed, hourly or in Robux. Proofs (pictures,
+  clips, links, files) with dates. One page to send a client.
+- **Money** is arithmetic the user can check: hours × rate, or price, or Robux × DevEx rate (0.0038 by default, editable,
+  with 0.0035 and 0.0054 as choices). Always separated into earned, owed and expected, and always labelled an estimate.
+- **Games:** players now, visits, favourites, likes from Roblox's public data, stored daily so the line has a history.
+
+### 8.4 Console
+- **Discs:** PlayStation 2, GameCube and Wii games found on this PC, started in the emulator the user already has.
+- **Memory cards:** the cards and their saves drawn as slowly turning icons in blue-grey fog. Backup and restore; restoring
+  backs up the current card first.
+- **Terminal:** a real one, PowerShell, Command Prompt or WSL, in the same window.
+
+### 8.5 Extras
+- **Fix application.** Lists the published versions with dates and notes. Choosing one downloads it beside the current one,
+  checks it, keeps the settings, and starts it. The version left behind stays until the new one has started properly
+  three times. Also: repair, clear caches, restore a backup, safe graphics, open the log. Works even when the page does not:
+  the same list is available from the tray and with `--fix`.
+- **Clips:** newest first, from the folders and the recorder on this PC. Play, mark, find the file, save one now.
+- **Desktop:** the live wallpaper, per screen. **Lights:** keyboard and case through OpenRGB. **Discord:** what friends see.
+  **Tools:** Rainmeter skins, programs worth having, the classic launcher.
+- The sky, the bars and the widgets have one home each, in Settings. Extras links to them and repeats nothing.
+
+### 8.6 Settings
+- One page, search at the top, twelve groups on the left: Look, Sky, Startup, Sound; Games, Accounts, Browser, Work; Bars,
+  Widgets; Memory, System.
+- **Bars** are the NEXUS bars from version 3, exactly as the user set them up: as many as wanted, each with its own edge, look
+  and icons, arranged by dragging. Every change shows on the real bar at once. **Widgets** work the same way.
+- Every setting is one row: name, one plain sentence, control. A dot marks what differs from the default, and clicking it
+  puts the default back. Every place has a key that opens its own group.
+- **Sound begins with the PC:** volume, mute, output device, microphone, each running program. Then the launcher's own sounds.
+- Anything changed is applied at once and saved. Nothing has an "apply" button.
+- **Icon:** drop in any PNG (or JPG, WebP, SVG, ICO). Skyvaint makes the `.ico` itself, with every size Windows asks for
+  (16 to 256), sharpened when small, and uses it for the window, tray, taskbar and shortcuts. The same picker does game icons.
+
+## 9. Widgets and numbers
+
+One sampler in the shell reads once a second; everything on screen reads from it.
+- **Processor:** busy time over total time since the previous sample, all cores (what current Task Manager shows).
+- **Graphics:** per card; for each engine add up the processes, then take the busiest engine. Name the card. Never add two cards.
+- **Memory:** total minus available, over total. **Disk:** 100 minus idle time, per drive. Sizes in the units Explorer uses.
+- **Network:** only the adapter that carries the default route, bits per second with the right prefix.
+- Layout is in device-independent pixels, measured with the text that will be drawn, right on 100–200% and across monitors.
+
+## 10. Sound
+
+The volume control is the Windows master volume (`IAudioEndpointVolume`), it follows changes made elsewhere, and the mixer is
+the Windows mixer. Interface sounds are synthesised, quiet, and never more than one per action.
+
+## 11. Architecture
+
+```
+Skyvaint.exe               .NET 9, WinForms, per-monitor DPI. Always running. Owns files, processes, sensors, hotkeys.
+ └ one WebView2 environment (one browser process, one GPU process)
+    ├ profile "ui"       the page: wwwroot/app, https://skyvaint.example/app/
+    ├ profile "web"      one WebView2 per awake tab
+    └ profile "acct_…"   Roblox sign-ins, closed after use
+```
+
+- The page holds no secrets and no file access. It talks to the shell in JSON messages; every message has a name, and a
+  request carries a `token` that comes back with the answer. The shell checks every path and address it is given.
+- Web pages in tabs cannot talk to the shell at all.
+- Page code: `app/js/` modules; a section is loaded when opened and unloaded when left. No global state outside `store.js`.
+- The folder, with nothing anywhere else:
+
+```
+Skyvaint\
+ ├ Skyvaint.exe, wwwroot\, libraries     replaced by an update
+ ├ data\                                 never replaced, never in Git
+ │  ├ config.json  state.json            settings and playtime (same shape as 3.x)
+ │  ├ work.json    activity.json         work (the page writes it) and tracked hours (the shell writes it)
+ │  ├ browser.json history.db            bookmarks, sessions, history
+ │  ├ media\ proofs\ icons\              the user's pictures, sounds, proof files, converted icons
+ │  ├ engine\                            sign-ins and site data
+ │  ├ backups\ logs\ cache\ temp\        cache and temp may be emptied at any time
+ └ versions\                             older versions kept for "Fix application"
+```
+  A copy built from the source keeps `data\` in the project folder, not in `bin\`, so a rebuild cannot touch it.
+- The classic launcher stays in `wwwroot/` and can be opened from Extras until everything in it has a home here.
+
+## 12. Memory
+
+| Process | Menu | Working | While a game runs |
+|---|---|---|---|
+| Shell | 70 | 80 | 60 |
+| Engine, network, storage | 80 | 100 | 0 |
+| Graphics process | 130 | 150 | 0 |
+| Page | 90 | 120 | 0 |
+| Tabs | 0 | what is left | 0 |
+| **Total** | **about 370** | **500** | **under 120** |
+
+The governor reads the total every 5 seconds and, above the limit, does the first of these that applies: sleep tabs out of sight,
+put away the oldest sleeping tab, ask the engine for low memory, drop image caches, lower the sky, reload the page in
+place. It never touches a tab that is playing, downloading, or holding typed text. The figure and what it did are in Settings. If a page the
+user is looking at needs more than the limit on its own, say so plainly instead of breaking it.
+
+## 13. Speed
+
+Cold start to first picture under 700 ms. Section change under 150 ms to first paint. No long task above 50 ms after start. The page
+paints nothing while only the sky moves. Same frame rate as the display, from 60 to 240 Hz.
+
+## 14. For everyone
+
+Keyboard, mouse and controller reach everything. Focus is always visible. Text can be scaled from 85% to 150% without breaking a
+layout. Reduced motion and high contrast follow Windows. Names for screen readers on every control. English first, every
+string in one file so other languages can be added.
+
+## 15. Privacy
+
+Nothing leaves the PC except what the user asks for: pages they open, store pictures, Roblox public data, GitHub for versions. No
+analytics. Import never reads passwords. Keys in MCP settings are never shown or logged. Proof pages are files on the user's disk.
+
+## 16. Release
+
+Version in one place. One zip: unpack it anywhere, start `Skyvaint.exe`, done; no administrator rights, nothing left behind
+when the folder is deleted (starting with Windows is a switch, and off removes its entry). First start asks three things: name, sky,
+where the games are. Update in the background, apply on quit, go back in two clicks. A clean Windows 10 22H2 and Windows 11
+PC must run it with nothing else installed except the WebView2 runtime that Windows already has.
+
+## 17. Order of work and proof
+
+1. Sampler, sound, memory figures in the shell. *Proof: compared with Task Manager and the Windows volume.*
+2. Sky engine and startup. *Proof: frame times on both graphics cards.*
+3. Menu, finder, settings. *Proof: keyboard only, then controller only.*
+4. Games. *Proof: every store's accounts and start path, old settings intact.*
+5. Browser. *Proof: sign in with a pop-up, 4K video, full screen, a download, ten tabs under the limit.*
+6. Work. 7. Console. 8. Extras with Fix application. *Proof: go back one version and forward again, data unchanged.*
+9. Memory measured at the menu, in each place, with ten tabs, and during a game, written down in `docs/MEASURED.md`.
+
+Finished means: each proof was run and its result written down, the old settings file still opens in 3.1.1, and the author
+can use it for a day without opening the classic launcher.
+
+
+12. PROGRESS AFTER THIS FILE WAS WRITTEN
+========================================
+Second session, 20 December 2026, by Claude. Nothing was run inside the real application, nothing
+was committed, and the three AppData folders were not touched. Builds went to a scratch folder
+(never bin\ or obj\) with these switches, which also keep NuGet offline:
+    dotnet build SkyvaintGameLauncher.csproj -c Release "-p:OutputPath=<folder>/out/"
+      "-p:BaseIntermediateOutputPath=<folder>/obj/" "-p:MSBuildProjectExtensionsPath=<folder>/obj/"
+      "-p:RestoreSources=%USERPROFILE%\.nuget\packages"
+The last build succeeded.
+
+New files
+  FirstStart.cs        the first start's copy from version 3 into data\ (with a small window)
+  Fixer.cs             Fix application: list, keep, download, check, swap after quitting
+  FixWindow.cs         the same without the page: tray "Fix Skyvaint…" and Skyvaint.exe --fix
+  Sampler.cs           the one sampler (processor, memory, disks, cards, network, own processes)
+  PcAudio.cs           Core Audio: volume, mute, devices, microphone, peak meter
+  ConPty.cs            real terminals through ConPTY
+  Ps2Card.cs           reads PS2 memory cards (.ps2)
+  MainForm.Skyvaint.cs window, restart, flush, where, Work file, about, icon, live bars and widgets,
+                       sound, memory figure, thumbnails, cached scan, old shortcuts, feature list
+  MainForm.Fix.cs      releases, fix, classic (with a "Back to Skyvaint" button), discordState
+  MainForm.Work.cs     files (read only), openPath with code|explorer, exports, timer in the
+                       tray, autoTrack, robloxStats, agentStart
+  MainForm.Console.cs  discs, memory cards and their backups, terminals
+  wwwroot/app/js/sections/extras.js, wwwroot/app/css/extras.css
+
+Decisions taken (tell the user if one should change)
+  - Data folder: <exe folder>\data, or <project>\data when the exe runs from bin\ or obj\.
+    Kept versions in versions\ beside it. Sign-ins: data\engine\main (page), engine\roblox,
+    engine\side, engine\wall. Logs data\logs, backups data\backups, caches data\cache, temp
+    data\temp. Version 3's webview-wall folder and caches are not copied. data\imported.json
+    marks the copy; a --data test folder starts empty unless --import is added.
+  - Program name Skyvaint.exe, version 4.0.0 (csproj, the only place). The single-instance names
+    stay "SkyvaintGameLauncher.*" on purpose: 3 and 4 never run together and --quit closes either.
+  - The build also writes SkyvaintGameLauncher.exe, a copy of the program file. It starts
+    Skyvaint.dll (checked: the name is inside it), so old shortcuts and version 3's own updater
+    reach version 4. Shortcuts to version 3's program are re-aimed once at the first start.
+  - Autostart: the task and Run value are called Skyvaint now; setting the switch removes
+    version 3's entries so only one copy starts at sign-in.
+  - The shell sends init {features}. A place or view not in it is hidden in the menu, the finder
+    and Settings (rule 8). Today: games, work, extras, settings, work.code, work.games, console.
+    Add "browser" when part 6 is done and "work.agents" when mcp is done (MainForm.Skyvaint.cs).
+  - Fix application swaps files with robocopy /E into the program folder once Skyvaint has quit,
+    and starts the chosen exe. Going back before 4 starts version 3's exe on the untouched AppData
+    copy and points the shortcuts back at it. data\fix.json counts three good starts, then only
+    the three newest kept versions stay.
+  - The icon: the page draws every size (it reads SVG and WebP) and sends PNG frames (iconFrom
+    {frames}); a path or media url also works for formats Windows reads.
+  - Engine flags: the graphics process may keep 384 MB of pictures (saving 192, fast 768, from
+    skyvaint.mem.gpu) instead of version 3's 1 GB, two raster threads instead of four.
+
+Checked for real (in a throwaway console program, not in Skyvaint)
+  - Sampler on this PC: processor, memory, each card named once with its own memory (the RTX 5060
+    was listed twice by Windows; the copy without counters is dropped), drives, the Ethernet
+    adapter as default route, Task Manager style private working set of processes.
+  - PcAudio: volume, mute, three outputs, three microphones, default device, peak.
+  - ConPTY: a command typed in runs, output comes back, resize works, exit is seen.
+  - The page in the test browser with mock.js: all six Extras views, all twelve Settings groups,
+    the finder, the full and the short startup, a 1024 x 600 window. No errors.
+
+Found and fixed on the way (both were in version 3 already)
+  - Three classes each made Windows' shared audio enumerator; whichever came first won and the
+    others failed silently (volume, mixer). Now made one neutral way (AudioCom in PcAudio.cs).
+  - Shared row styles (the gold dot, notes, colours, key caps) were only in settings.css, so rows
+    elsewhere broke after a change. Moved to base.css.
+
+Open, with what is known
+  - Per-program volume: on this PC (Windows build 26300) every audio session refuses
+    ISimpleAudioVolume (E_NOINTERFACE, on STA and MTA alike), so no program can be listed. The
+    mixer now says so and points at the Windows mixer instead of showing nothing. Worth trying
+    IAudioSessionManager2 notifications or another route; check on a release build of Windows.
+  - Part 4: one WebView2 environment with profiles is not done. Roblox sign-ins live in their own
+    engine folder and their cookies are encrypted with that folder's key, so moving them into a
+    profile of the main engine loses them unless done carefully.
+  - Part 6, the browser: not started. Part 7: the mcp client is not written.
+  - Never tested: anything in the real shell (first start copy, Fix application, sound changes,
+    the governor, thumbnails, terminals inside the page), the memory card reader (no card on this
+    PC), a controller, 150 and 200 percent scaling, integrated graphics frame times.
+  - wwwroot/audio/intro.mp3 comes from version 3: check its rights before a public release.
+

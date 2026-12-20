@@ -10,6 +10,11 @@ dist/
 _realdata/
 _restore/
 build.log
+
+# Skyvaint keeps everything it owns in data\ beside the program (here, in the project folder, for a copy built
+# from source). Older versions for Fix application go in versions\. Neither is ever part of the repository.
+/data/
+/versions/
 git-push.log
 tauri/src-tauri/target/
 tauri/src-tauri/gen/

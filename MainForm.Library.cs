@@ -13,20 +13,20 @@ public sealed partial class MainForm
 
     (string name, string path)[] LauncherDirs() => new[]
     {
-        ("Settings, playtime and pictures", DataDir),
+        ("Everything Skyvaint keeps", DataSafety.Root),
         ("Pictures, GIFs, videos and sounds you picked", MediaDir),
-        ("Launcher data (WebView, backups, logs)", DataSafety.Local),
-        ("Launcher page data and cookies", CacheDir),
+        ("Sign-ins and site data", DataSafety.Engine),
         ("Roblox account sign-ins", DataSafety.RobloxLocal),
-        ("Side browser sign-ins (Social)", Path.Combine(DataSafety.Local, "browser-webview")),
-        ("Automatic backups", Path.Combine(DataSafety.Local, "backups")),
-        ("Logs", Path.Combine(DataSafety.Local, "logs")),
+        ("Automatic backups", DataSafety.BackupDir),
+        ("Logs", DataSafety.Logs),
+        ("Older versions", DataSafety.Versions),
         ("CONFIG SAVE zips", ConfigSaves),
-        ("The launcher program", AppContext.BaseDirectory.TrimEnd('\\')),
+        ("The program", AppContext.BaseDirectory.TrimEnd('\\')),
     };
 
     static readonly string[] CacheFolders = { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "CacheStorage", "Crashpad", "component_crx_cache", "extensions_crx_cache" };
-    static bool IsCache(string relative) => relative.Split('\\', '/').Any(p => CacheFolders.Contains(p, StringComparer.OrdinalIgnoreCase));
+    static bool IsCache(string relative) => relative.Split('\\', '/').Any(p => CacheFolders.Contains(p, StringComparer.OrdinalIgnoreCase))
+        || relative.StartsWith("cache\\", StringComparison.OrdinalIgnoreCase) || relative.StartsWith("temp\\", StringComparison.OrdinalIgnoreCase);
 
     static long FolderBytes(string dir)
     {
@@ -120,19 +120,15 @@ public sealed partial class MainForm
                         catch { skipped++; }
                     }
                 }
-                addFolder(DataDir, "settings");
-                addFolder(DataSafety.Local, "launcher-local");
-                addFolder(DataSafety.RobloxLocal, "roblox-signins");
+                addFolder(DataSafety.Root, "data");
                 var readme = zip.CreateEntry("READ ME.txt");
                 using (var w = new StreamWriter(readme.Open()))
                 {
-                    w.WriteLine("Skyvaint Game Launcher - CONFIG SAVE, " + DateTime.Now);
+                    w.WriteLine("Skyvaint - CONFIG SAVE, " + DateTime.Now);
                     w.WriteLine();
-                    w.WriteLine("settings/        = " + DataDir + "  (config.json, state.json, media)");
-                    w.WriteLine("launcher-local/  = " + DataSafety.Local + "  (WebView data with cookies and sign-ins, backups, logs; caches left out)");
-                    w.WriteLine("roblox-signins/  = " + DataSafety.RobloxLocal);
+                    w.WriteLine("data/  = " + DataSafety.Root + "  (settings, playtime, pictures, sign-ins and site data, backups, logs; caches left out)");
                     w.WriteLine();
-                    w.WriteLine("To bring it back: quit the launcher, copy each folder back to the path above, start the launcher.");
+                    w.WriteLine("To bring it back: quit Skyvaint, copy the data folder back to the path above, start Skyvaint.");
                     if (skipped > 0) w.WriteLine($"{skipped} files were in use and could not be copied.");
                 }
             }

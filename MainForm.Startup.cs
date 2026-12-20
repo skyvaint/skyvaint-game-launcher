@@ -22,8 +22,18 @@ public sealed partial class MainForm
 
     static bool RunKeyOn()
     {
-        try { using var key = Registry.CurrentUser.OpenSubKey(RunKey); return key?.GetValue(RunName) != null; }
+        try { using var key = Registry.CurrentUser.OpenSubKey(RunKey); return key?.GetValue(RunName) != null || key?.GetValue(LegacyRunName) != null; }
         catch { return false; }
+    }
+
+    /// <summary>Version 3 started with Windows under another name. Once this copy sets the switch, that entry and
+    /// that task go, or both versions would start at sign-in. Test runs never touch them.</summary>
+    static void ClearLegacyAutostart()
+    {
+        if (DataSafety.IsTest) return;
+        try { using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true); key?.DeleteValue(LegacyRunName, throwOnMissingValue: false); }
+        catch (Exception ex) { StartupGuard.Log("Old Run key", ex); }
+        Schtasks($"/delete /tn \"{LegacyRunName}\" /f");
     }
 
     static void SetRunKey(bool on)
@@ -32,7 +42,7 @@ public sealed partial class MainForm
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
             if (on) key?.SetValue(RunName, RunValue);
-            else key?.DeleteValue(RunName, throwOnMissingValue: false);
+            else { key?.DeleteValue(RunName, throwOnMissingValue: false); key?.DeleteValue(LegacyRunName, throwOnMissingValue: false); }
         }
         catch (Exception ex) { StartupGuard.Log("Run key", ex); }
     }
@@ -41,6 +51,7 @@ public sealed partial class MainForm
 
     private static void SetAutostart(bool on)
     {
+        ClearLegacyAutostart();
         if (on)
         {
             if (MakeStartTask())
@@ -61,6 +72,8 @@ public sealed partial class MainForm
     /// <summary>Called at start: moves an old Run entry over to the task, and re-aims the task if this copy moved.</summary>
     void RefreshAutostart() => _ = Task.Run(() =>
     {
+        // A test run (--data) never makes or moves a sign-in task, even when its data was copied from the real one.
+        if (DataSafety.IsTest) return;
         try
         {
             bool old = !DataSafety.IsTest && RunKeyOn();
@@ -72,7 +85,7 @@ public sealed partial class MainForm
 
     static bool MakeStartTask()
     {
-        string file = Path.Combine(Path.GetTempPath(), "skyvaint-start-task.xml");
+        string file = Path.Combine(DataSafety.Temp, "skyvaint-start-task.xml");
         try
         {
             string user = SecurityElement.Escape(WindowsIdentity.GetCurrent().Name);
@@ -82,7 +95,7 @@ public sealed partial class MainForm
             File.WriteAllText(file, $"""
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Starts the Skyvaint game launcher as soon as you sign in.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Starts Skyvaint as soon as you sign in.</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>

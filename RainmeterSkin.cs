@@ -34,52 +34,33 @@ static class RmShared
 
     // ---------- system numbers, read at most every 400 ms however many skins ask ----------
 
-    [StructLayout(LayoutKind.Sequential)] struct FILETIME { public uint Low, High; public ulong Value => ((ulong)High << 32) | Low; }
-    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
     [StructLayout(LayoutKind.Sequential)]
     struct MEMORYSTATUSEX { public uint Length, MemoryLoad; public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual; }
     [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
 
     static long readAt;
-    static ulong lastIdle, lastTotal;
-    static long netInPrev, netOutPrev, netAt;
     public static double Cpu { get; private set; }
     public static ulong RamTotal, RamAvail, PageTotal, PageAvail;
     public static double NetIn, NetOut;
     public static long NetInTotal, NetOutTotal;
 
+    /// <summary>From the one sampler (see <see cref="Sampler"/>): processor, memory, and the network adapter that
+    /// carries the default route (version 3 added every adapter together, which counted some traffic twice).</summary>
     public static void Sample()
     {
         long now = Environment.TickCount64;
         if (now - readAt < 400) return;
         readAt = now;
-        if (GetSystemTimes(out var idle, out var kernel, out var user))
-        {
-            ulong total = kernel.Value + user.Value, dT = total - lastTotal, dI = idle.Value - lastIdle;
-            if (lastTotal != 0 && dT > 0) Cpu = Math.Clamp(100.0 * (dT - dI) / dT, 0, 100);
-            lastTotal = total; lastIdle = idle.Value;
-        }
+        var s = Sampler.Latest;
+        if (s.Cpu is { } c) Cpu = c;
+        RamTotal = s.RamTotal;
+        RamAvail = s.RamTotal - s.RamUsed;
         var mem = new MEMORYSTATUSEX { Length = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        if (GlobalMemoryStatusEx(ref mem)) { RamTotal = mem.TotalPhys; RamAvail = mem.AvailPhys; PageTotal = mem.TotalPageFile; PageAvail = mem.AvailPageFile; }
-        try
-        {
-            long inB = 0, outB = 0;
-            foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
-            {
-                if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
-                var s = n.GetIPStatistics();
-                inB += s.BytesReceived; outB += s.BytesSent;
-            }
-            if (netAt != 0)
-            {
-                double secs = Math.Max(0.05, (now - netAt) / 1000.0);
-                NetIn = Math.Max(0, (inB - netInPrev) / secs);
-                NetOut = Math.Max(0, (outB - netOutPrev) / secs);
-            }
-            netInPrev = inB; netOutPrev = outB; netAt = now;
-            NetInTotal = inB; NetOutTotal = outB;
-        }
-        catch { }
+        if (GlobalMemoryStatusEx(ref mem)) { PageTotal = mem.TotalPageFile; PageAvail = mem.AvailPageFile; }
+        NetIn = s.NetIn ?? 0;
+        NetOut = s.NetOut ?? 0;
+        NetInTotal = Sampler.NetInTotal;
+        NetOutTotal = Sampler.NetOutTotal;
     }
 }
 
@@ -758,7 +739,7 @@ sealed class RainmeterSkin : IDisposable
         if (N(s, "DecodeCharacterReference", 0) != 0) text = WebUtility.HtmlDecode(text);
         if (N(s, "Download", 0) != 0 && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
         {
-            var file = Path.Combine(Path.GetTempPath(), "skyvaint-rm", Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(u.AbsoluteUri)))[..16] + (Path.GetExtension(u.AbsolutePath) is { Length: > 1 and < 6 } e ? e : ".png"));
+            var file = Path.Combine(DataSafety.Cache, "rainmeter-web", Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(u.AbsoluteUri)))[..16] + (Path.GetExtension(u.AbsolutePath) is { Length: > 1 and < 6 } e ? e : ".png"));
             if (!File.Exists(file)) _ = Download(u, file);
             return (0, File.Exists(file) ? file : "");
         }

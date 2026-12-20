@@ -187,7 +187,7 @@ public sealed partial class MainForm
                 if (!r.IsSuccessStatusCode || (r.Content.Headers.ContentLength ?? 0) > 60_000_000) { RmDone(false, "Couldn't download " + name + "."); return; }
                 var bytes = await r.Content.ReadAsByteArrayAsync();
                 if (bytes.Length > 60_000_000) { RmDone(false, name + " is too big."); return; }
-                path = Path.Combine(Path.GetTempPath(), "skyvaint-" + Guid.NewGuid().ToString("N")[..8] + ".rmskin");
+                path = Path.Combine(DataSafety.Temp, "skyvaint-" + Guid.NewGuid().ToString("N")[..8] + ".rmskin");
                 await File.WriteAllBytesAsync(path, bytes);
             }
             if (string.IsNullOrEmpty(path) || !File.Exists(path) || !path.EndsWith(".rmskin", StringComparison.OrdinalIgnoreCase)) { RmDone(false, "Pick a .rmskin file."); return; }

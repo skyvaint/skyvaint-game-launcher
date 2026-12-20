@@ -152,7 +152,7 @@ sealed class NowPlaying
             var found = new List<ISimpleAudioVolume>();
             if (string.IsNullOrEmpty(aumid)) return found;
             var key = Path.GetFileNameWithoutExtension(aumid.Split('!')[0]).ToLowerInvariant();
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            var enumerator = (IMMDeviceEnumerator)AudioCom.Enumerator();
             if (enumerator.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return found;
             var iid = typeof(IAudioSessionManager2).GUID;
             if (device.Activate(ref iid, 0x17, IntPtr.Zero, out var o) != 0) return found;
@@ -165,7 +165,7 @@ sealed class NowPlaying
                 if (pid == 0) continue;
                 string name;
                 try { using var p = System.Diagnostics.Process.GetProcessById((int)pid); name = p.ProcessName.ToLowerInvariant(); } catch { continue; }
-                if (key.Contains(name) || name.Contains(key) || (key.Contains("spotify") && name == "spotify")) found.Add((ISimpleAudioVolume)ctl);
+                if ((key.Contains(name) || name.Contains(key) || (key.Contains("spotify") && name == "spotify")) && ctl is ISimpleAudioVolume v) found.Add(v);
             }
             return found;
         }
@@ -188,6 +188,10 @@ sealed class NowPlaying
             var ctx = Guid.Empty;
             try { foreach (var v in For(aumid)) { v.SetMasterVolume(Math.Clamp(level, 0, 1), ref ctx); if (level > 0) v.SetMute(false, ref ctx); } } catch { }
         }
+
+        /// <summary>Sessions found in the last listing that do not let their volume be changed from outside. Some
+        /// Windows builds (seen on 26300) refuse it for every program.</summary>
+        public static int Refused { get; private set; }
 
         /// <summary>Every app making sound right now, one line per program (a browser's tabs count as one).</summary>
         public static List<(string key, string name, float level, bool muted)> All()
@@ -218,7 +222,8 @@ sealed class NowPlaying
 
         static IEnumerable<(string name, string title, ISimpleAudioVolume v)> Sessions()
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            Refused = 0;
+            var enumerator = (IMMDeviceEnumerator)AudioCom.Enumerator();
             if (enumerator.GetDefaultAudioEndpoint(0, 1, out var device) != 0) yield break;
             var iid = typeof(IAudioSessionManager2).GUID;
             if (device.Activate(ref iid, 0x17, IntPtr.Zero, out var o) != 0) yield break;
@@ -239,7 +244,9 @@ sealed class NowPlaying
                     try { var d = p.MainModule?.FileVersionInfo.FileDescription; if (!string.IsNullOrWhiteSpace(d)) title = d.Trim(); } catch { }
                 }
                 catch { continue; }
-                yield return (name, title, (ISimpleAudioVolume)ctl);
+                // A session that has no volume of its own (some system ones) is left out instead of stopping the list.
+                if (ctl is not ISimpleAudioVolume volume) { Refused++; continue; }
+                yield return (name, title, volume);
             }
         }
 

@@ -55,7 +55,7 @@ public sealed partial class MainForm
     void SyncDesktop()
     {
         if (InvokeRequired) { BeginInvoke(SyncDesktop); return; }
-        if (quitting) return;
+        if (quitting || !deskReady) return;
         var desk = config?["desktop"] as JsonObject;
         bool on = desk?["enabled"]?.GetValue<bool>() == true;
         var screens = Screen.AllScreens;
@@ -120,7 +120,7 @@ public sealed partial class MainForm
     }
 
     /// <summary>One screen's wallpaper.</summary>
-    static readonly string WallCacheDir = Path.Combine(DataSafety.Local, "webview-wall");
+    static readonly string WallCacheDir = DataSafety.WallEngine;
 
     sealed class WallForm : Form
     {

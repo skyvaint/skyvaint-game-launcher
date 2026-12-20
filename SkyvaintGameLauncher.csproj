@@ -13,9 +13,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Skyvaint</RootNamespace>
-    <AssemblyName>SkyvaintGameLauncher</AssemblyName>
-    <Product>skyvaint game launcher</Product>
-    <Version>3.1.1</Version>
+    <!-- The version lives here and nowhere else: the window, the page, the updater and the log all read it. -->
+    <AssemblyName>Skyvaint</AssemblyName>
+    <Product>Skyvaint</Product>
+    <Version>4.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- The data folder and older versions sit beside the project when it runs from bin\; they are not part of it. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;data\**;versions\**;_realdata\**;_restore\**;publish\**;dist\**</DefaultItemExcludes>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -44,6 +48,16 @@
   <ItemGroup>
     <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Version 3 was SkyvaintGameLauncher.exe. A copy of the program under that name starts Skyvaint too (the program
+       file only points at Skyvaint.dll), so old shortcuts keep working and version 3's own updater can find its way
+       to version 4. -->
+  <Target Name="OldProgramName" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe" DestinationFiles="$(TargetDir)SkyvaintGameLauncher.exe" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)$(AssemblyName).exe')" ContinueOnError="true" />
+  </Target>
+  <Target Name="OldProgramNamePublish" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFiles="$(PublishDir)SkyvaintGameLauncher.exe" SkipUnchangedFiles="true" Condition="Exists('$(PublishDir)$(AssemblyName).exe')" ContinueOnError="true" />
+  </Target>
 
 </Project>
 

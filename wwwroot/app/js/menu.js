@@ -1,0 +1,91 @@
+// The main menu: six words, the chosen one lit, with one true line about that place underneath. The points of light on
+// the left take a shape for each word.
+import { store, watch, loadWork, has } from './store.js';
+import { library } from './library.js';
+import { sky } from './sky.js';
+import { sound } from './sound.js';
+import { $, $$, el, esc, fmt, face, menu as popup, confirm } from './ui.js';
+import { send, on } from './host.js';
+
+export const NAMES = { browser: 'Browser', games: 'Games', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
+const SHAPE = { browser: 1, games: 2, work: 3, console: 4, extras: 5, settings: 6 };
+export const order = () => { const l = store.own.look; return [...l.order.filter((p) => NAMES[p]), ...Object.keys(NAMES).filter((p) => !l.order.includes(p))].filter((p) => has(p) && (p === 'settings' || !l.hidden.includes(p))); };
+
+let chosen = 'games', go = () => {}, clock = 0, web = null, update = '';
+on('web', (m) => { if (m.tabs) web = m.tabs.length; paintLine(); });
+on('updateAvailable', (m) => { update = m.version || ''; paintLine(); });
+
+const LINES = {
+  browser: () => (web ? `${fmt.plural(web, 'tab')} open` : 'Search, or type an address'),
+  games: () => {
+    const now = library.all().find((x) => x.on); if (now) return `${now.name} is running`;
+    const r = library.recent(1)[0]; return r ? `${r.name}<i>${fmt.ago(r.last)}</i>` : store.cfg.games.length ? fmt.plural(store.cfg.games.length, 'game') : 'Nothing here yet';
+  },
+  work: () => {
+    const w = store.work; if (!w) return 'Tasks, time and commissions';
+    if (w.timer) { const t = w.tasks.find((x) => x.id === w.timer.task); return `<span class="num">${fmt.clock((Date.now() - w.timer.start) / 1000)}</span><i>${esc(t ? t.title : w.timer.note || 'working')}</i>`; }
+    const open = w.tasks.filter((t) => t.status !== 'done'), due = open.filter((t) => t.due && fmt.until(t.due) <= 0).length;
+    return due ? `${fmt.plural(due, 'task')} for today` : open.length ? `${fmt.plural(open.length, 'task')} open` : 'Nothing planned';
+  },
+  console: () => 'Discs, memory cards and a terminal',
+  extras: () => (update ? `Skyvaint ${esc(update)} is ready` : 'Fix, clean up, clips and tools'),
+  settings: () => 'Look, sky, bars, sound and more',
+};
+function paintLine() { const n = $('.word.on small span'); if (n) { const t = LINES[chosen](); if (n.innerHTML !== t) n.innerHTML = t; } }
+
+export function pick(name, quiet) {
+  if (!NAMES[name]) return; const was = chosen; chosen = name;
+  for (const w of $$('.word')) { const yes = w.dataset.p === name; w.classList.toggle('on', yes); w.tabIndex = yes ? 0 : -1; w.setAttribute('aria-current', yes); }
+  paintLine(); if (store.own.sky.form !== false) sky.form(SHAPE[name]);
+  if (!quiet && was !== name) sound.play('nav');
+}
+
+export const menu = {
+  init(open) { go = open; watch('running', paintLine); watch('stats', paintLine); watch('work', () => { paintLine(); side(); }); watch('accounts', side); watch('look', () => { if (!$('#home').hidden) this.show(false); }); },
+  get chosen() { return chosen; },
+
+  show(enter = true) {
+    const home = $('#home'), list = order(); if (!list.includes(chosen)) chosen = list[0];
+    $('#words').replaceChildren(...list.map((p, i) => {
+      const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${NAMES[p]}<small><span></span></small></button>`);
+      b.onpointermove = () => { if (chosen !== p && document.body.dataset.input === 'mouse') pick(p); };
+      b.onfocus = () => { if (chosen !== p) pick(p); };
+      b.onclick = () => { pick(p, true); sound.play('confirm'); go(p); };
+      return b;
+    }));
+    home.hidden = false; home.classList.toggle('enter', enter); if (enter) setTimeout(() => home.classList.remove('enter'), 1600);
+    sky.place('menu'); pick(chosen, true); tick(); side(); clearInterval(clock); clock = setInterval(tick, 1000);
+    $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); loadWork();
+  },
+  hide() { clearInterval(clock); $('#home').hidden = true; },
+
+  action(a) {
+    const l = order(), i = l.indexOf(chosen);
+    if (a === 'up' || a === 'down') { pick(l[(i + (a === 'down' ? 1 : -1) + l.length) % l.length]); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; }
+    if (a === 'ok' || a === 'right') { $(`.word[data-p="${chosen}"]`)?.click(); return true; }
+    if (a === 'back') { leave(); return true; }
+    return a === 'left';
+  },
+  hints: () => [['ok', 'Open'], ['find', 'Find'], ['back', 'Leave']],
+  side: () => [['move', 'Navigate']],
+};
+
+function tick() {
+  const d = new Date(), c = store.cfg.behavior.clock24 !== false; $('#clock').textContent = fmt.time(d, c);
+  $('#today').textContent = d.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' }); if (chosen === 'work') paintLine();
+}
+function side() {
+  const box = $('#homeSide'); if (!box) return; const s = store.steam, a = ((s && s.accounts) || []).find((x) => x.id === (s.active || s.signedIn)), bits = [];
+  if (store.cfg.profile && store.cfg.profile.name) bits.push(el(`<button class="who" title="Your profile">${esc(store.cfg.profile.name)}${face({ name: store.cfg.profile.name, img: store.cfg.profile.avatar || (a && a.avatar) })}</button>`));
+  if (bits[0]) bits[0].onclick = () => go('settings', 'accounts');
+  box.replaceChildren(...bits);
+}
+
+export function leave(at = { x: innerWidth / 2 - 140, y: innerHeight / 2 - 90 }) {
+  popup(at, [
+    { head: 'Leave Skyvaint' },
+    { icon: 'moon', label: 'Keep it in the tray', sub: 'Opens again with ' + (store.cfg.behavior.hotkeyShow || 'the tray icon'), run: () => send('setMode', { mode: 'hidden' }) },
+    { icon: 'reload', label: 'Start again', run: () => send('restart') },
+    { icon: 'power', label: 'Quit', sub: 'Bars and widgets close too', danger: true, run: async () => { if (store.work?.timer && !(await confirm('A timer is running', 'It keeps counting while Skyvaint is closed. Stop it in Work if you are done for today.', 'Quit anyway'))) return; send('quit'); } },
+  ]);
+}

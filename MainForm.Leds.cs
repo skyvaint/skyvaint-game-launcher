@@ -14,6 +14,7 @@ public sealed partial class MainForm
     Thread? ledThread;
     DateTime ledFlashUntil = DateTime.MinValue;
     bool ledPlaying;
+    double ledLevel;
 
     bool OnLedMessage(JsonObject m)
     {
@@ -100,7 +101,10 @@ public sealed partial class MainForm
                     else if (play == "color") mode = "playcolor";
                     else if (play == "dim") mode = "dim:" + mode;
                 }
-                bool animated = flash || mode.Contains("breathe") || mode.Contains("wave") || mode.Contains("rainbow");
+                bool music = mode.EndsWith("music");
+                bool animated = flash || music || mode.Contains("breathe") || mode.Contains("wave") || mode.Contains("rainbow") || mode.Contains("spectrum") || mode.Contains("comet") || mode.Contains("fire") || mode.Contains("stars") || mode.Contains("police");
+                // How loud this PC plays, smoothed: quick up, slow down.
+                if (music) { double p = PcAudio.Peak(); ledLevel = p > ledLevel ? ledLevel + (p - ledLevel) * 0.6 : ledLevel * 0.86; }
                 double bright = Math.Clamp(cfg["brightness"]?.GetValue<double>() ?? 1, 0, 1);
                 double speed = Math.Clamp(cfg["speed"]?.GetValue<double>() ?? 1, 0.1, 5);
                 int c1 = Hex(cfg["color"]?.ToString(), Hex(a1, 0xff1f1f)), c2 = Hex(cfg["color2"]?.ToString(), Hex(a2, 0x8b3dff));
@@ -117,7 +121,7 @@ public sealed partial class MainForm
                     {
                         double f = px.Length > 1 ? i / (double)px.Length : 0;
                         int c = flash ? Mix(Hex(a1, c1), 0xffffff, 0.35 + 0.65 * Math.Max(0, (ledFlashUntil - DateTime.Now).TotalMilliseconds / 900))
-                            : Effect(mode, t * speed, f, c1, c2, play1);
+                            : Effect(mode, t * speed, f, c1, c2, play1, ledLevel * Math.Clamp(cfg["sensitivity"]?.GetValue<double>() ?? 1.4, 0.2, 4), i * 7919 + d.Index * 104729);
                         px[i] = Scale(c, bright);
                     }
                     rgb.SetLeds(d, px);
@@ -140,7 +144,7 @@ public sealed partial class MainForm
     static bool Wanted(JsonObject cfg, OpenRgb.Device d) =>
         cfg["devices"] is not JsonObject off || off[d.Name]?.GetValue<bool>() != false;
 
-    static int Effect(string mode, double t, double f, int c1, int c2, int play)
+    static int Effect(string mode, double t, double f, int c1, int c2, int play, double level = 0, int seed = 0)
     {
         bool dim = mode.StartsWith("dim:");
         if (dim) mode = mode[4..];
@@ -151,10 +155,26 @@ public sealed partial class MainForm
             "breathe" or "breathe-theme" => Scale(c1, 0.12 + 0.88 * (0.5 + 0.5 * Math.Sin(t * 2.2))),
             "rainbow" => Hsv((t * 60 + f * 360) % 360),
             "wave" or "wave-theme" => Mix(c1, c2, 0.5 + 0.5 * Math.Sin(t * 2.4 + f * Math.PI * 2)),
+            // every LED the same colour, slowly going round the colour wheel
+            "spectrum" => Hsv(t * 25 % 360),
+            // a bright head running along the strip with a fading tail, on the second colour
+            "comet" => Mix(Scale(c2, 0.15), c1, Math.Pow(Math.Max(0, 1 - ((t * 0.45 - f) % 1 + 1) % 1 * 4), 2)),
+            // warm flicker
+            "fire" => Scale(Mix(0xff2200, 0xffa020, Noise(seed, t * 6) * 0.8), 0.55 + 0.45 * Noise(seed + 1, t * 9)),
+            // the second colour, with single LEDs lighting up in the first and fading
+            "stars" => Mix(Scale(c2, 0.2), c1, Math.Pow(Math.Max(0, Math.Sin(t * 1.3 + Hash(seed) * 40)), 18)),
+            // red and blue, half each, swapping
+            "police" => ((int)(t * 3) % 2 == 0) == (f < 0.5) ? 0xff0018 : 0x0030ff,
+            // loudness: dark when quiet, the first colour, then the second at the loudest; along the strip like a meter
+            "music" => f <= Math.Min(1, level) || level > 0.98 ? Mix(c1, c2, Math.Min(1, level)) : Scale(c1, 0.05 + 0.25 * Math.Min(1, level)),
             _ => c1, // static, theme
         };
         return dim ? Scale(c, 0.25) : c;
     }
+
+    static double Hash(int n) { n = (n << 13) ^ n; return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 2147483647.0; }
+    // Smooth values between 0 and 1 that change over time, different for each LED.
+    static double Noise(int seed, double t) { int i = (int)Math.Floor(t); double k = t - i; k = k * k * (3 - 2 * k); return Hash(seed * 131 + i) * (1 - k) + Hash(seed * 131 + i + 1) * k; }
 
     static int Hex(string? s, int fallback)
     {

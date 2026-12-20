@@ -83,7 +83,7 @@ public sealed partial class MainForm
         {
             var args = "--autoplay-policy=no-user-gesture-required " + (StartupGuard.SafeGraphics ? "--disable-gpu" : "--ignore-gpu-blocklist --enable-gpu-rasterization");
             if (DebugPort > 0) args += $" --remote-debugging-port={DebugPort + 1}";
-            browserEnv = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataSafety.Local, "browser-webview"), new CoreWebView2EnvironmentOptions(args));
+            browserEnv = await CoreWebView2Environment.CreateAsync(null, DataSafety.SideEngine, new CoreWebView2EnvironmentOptions(args));
         }
         catch (Exception ex) { StartupGuard.Log("Browser engine (using the page's instead)", ex); }
         return browserEnv ?? mainEnv;

@@ -200,6 +200,157 @@ static class AppIcon
 
     [DllImport("shell32.dll")] static extern void SHChangeNotify(int eventId, int flags, IntPtr item1, IntPtr item2);
 
+    // ---------- an .ico from any picture ----------
+
+    /// <summary>Every size Windows asks an .ico for: lists, the taskbar, the tray, tiles and Explorer's large view.</summary>
+    public static readonly int[] IcoSizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+
+    /// <summary>Reads a picture Windows can read: PNG, JPG, BMP, GIF, TIFF and ICO directly, WebP, AVIF and HEIC
+    /// through Windows' own picture readers when they are installed.</summary>
+    public static Bitmap LoadAnyPicture(string file)
+    {
+        if (file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) && FromIco(file, 256) is { } ico) return ico;
+        try { return LoadPicture(file); }
+        catch
+        {
+            using var stream = new MemoryStream(File.ReadAllBytes(file));
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(stream, System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames[0];
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
+            using var png = new MemoryStream();
+            encoder.Save(png);
+            png.Position = 0;
+            using var img = Image.FromStream(png);
+            return new Bitmap(img);
+        }
+    }
+
+    /// <summary>One square frame as PNG bytes: the picture fitted in the middle, scaled down in halves so it stays
+    /// clean, and sharpened a little at 32 pixels and below, where scaling makes edges soft.</summary>
+    public static byte[] Frame(Bitmap picture, int size)
+    {
+        Bitmap current = new(picture);
+        try
+        {
+            int side = Math.Max(current.Width, current.Height);
+            // Halve while the picture is more than twice the target: one big step loses detail.
+            while (side / 2 >= size * 2)
+            {
+                var half = new Bitmap(Math.Max(1, current.Width / 2), Math.Max(1, current.Height / 2), PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(half))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(current, 0, 0, half.Width, half.Height);
+                }
+                current.Dispose();
+                current = half;
+                side = Math.Max(current.Width, current.Height);
+            }
+            using var outBmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(outBmp))
+            {
+                g.Clear(Color.Transparent);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                float k = (float)size / Math.Max(current.Width, current.Height);
+                float w = current.Width * k, h = current.Height * k;
+                g.DrawImage(current, (size - w) / 2f, (size - h) / 2f, w, h);
+            }
+            if (size <= 32) Sharpen(outBmp, size <= 20 ? 0.5f : 0.35f);
+            using var ms = new MemoryStream();
+            outBmp.Save(ms, ImageFormat.Png);
+            return ms.ToArray();
+        }
+        finally { current.Dispose(); }
+    }
+
+    /// <summary>A light unsharp mask on the colour, leaving the transparency as it is.</summary>
+    static void Sharpen(Bitmap bmp, float amount)
+    {
+        var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+        var data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            int stride = data.Stride, w = bmp.Width, h = bmp.Height;
+            var src = new byte[stride * h];
+            Marshal.Copy(data.Scan0, src, 0, src.Length);
+            var dst = (byte[])src.Clone();
+            for (int y = 1; y < h - 1; y++)
+                for (int x = 1; x < w - 1; x++)
+                {
+                    int i = y * stride + x * 4;
+                    if (src[i + 3] == 0) continue;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int blur = (src[i - 4 + c] + src[i + 4 + c] + src[i - stride + c] + src[i + stride + c]) / 4;
+                        int v = (int)Math.Round(src[i + c] + amount * (src[i + c] - blur));
+                        dst[i + c] = (byte)Math.Clamp(v, 0, 255);
+                    }
+                }
+            Marshal.Copy(dst, 0, data.Scan0, dst.Length);
+        }
+        finally { bmp.UnlockBits(data); }
+    }
+
+    /// <summary>An .ico file from PNG frames, keyed by size.</summary>
+    public static byte[] IcoBytes(SortedDictionary<int, byte[]> frames)
+    {
+        using var ms = new MemoryStream();
+        using (var file = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            file.Write((short)0); file.Write((short)1); file.Write((short)frames.Count);
+            int offset = 6 + 16 * frames.Count;
+            foreach (var (size, png) in frames)
+            {
+                file.Write((byte)(size >= 256 ? 0 : size)); file.Write((byte)(size >= 256 ? 0 : size));
+                file.Write((byte)0); file.Write((byte)0); file.Write((short)1); file.Write((short)32);
+                file.Write(png.Length); file.Write(offset);
+                offset += png.Length;
+            }
+            foreach (var png in frames.Values) file.Write(png);
+        }
+        return ms.ToArray();
+    }
+
+    static IEnumerable<string> ShortcutFolders() => new[]
+    {
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+        Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"),
+    }.Where(Directory.Exists).Distinct();
+
+    /// <summary>Shortcuts that start <paramref name="oldExe"/> start <paramref name="newExe"/> instead. Returns how many.</summary>
+    public static int ReaimShortcuts(string oldExe, string newExe)
+    {
+        if (string.IsNullOrEmpty(newExe) || !File.Exists(newExe)) return 0;
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType == null) return 0;
+        dynamic shell = Activator.CreateInstance(shellType)!;
+        int changed = 0;
+        foreach (var folder in ShortcutFolders())
+            foreach (var lnk in Directory.EnumerateFiles(folder, "*.lnk", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    dynamic s = shell.CreateShortcut(lnk);
+                    if (!string.Equals((string)s.TargetPath, oldExe, StringComparison.OrdinalIgnoreCase)) continue;
+                    s.TargetPath = newExe;
+                    string icon = (string)s.IconLocation;
+                    if (icon.StartsWith(oldExe, StringComparison.OrdinalIgnoreCase)) s.IconLocation = newExe + ",0";
+                    s.Save();
+                    changed++;
+                }
+                catch { }
+            }
+        if (changed > 0) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+        return changed;
+    }
+
     /// <summary>Points every desktop / Start menu shortcut to this launcher at the given .ico. Returns how many changed.</summary>
     public static int ApplyToShortcuts(string ico)
     {

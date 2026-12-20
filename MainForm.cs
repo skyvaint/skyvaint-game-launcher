@@ -107,7 +107,13 @@ public sealed partial class MainForm : Form
 
 	private const string RunKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
-	private const string RunName = "SkyvaintGameLauncher";
+	private const string RunName = "Skyvaint";
+
+	/// <summary>The name version 3 used for starting with Windows. Cleared when the switch is set, so only one copy starts.</summary>
+	private const string LegacyRunName = "SkyvaintGameLauncher";
+
+	/// <summary>The page. The classic page of version 3 stays at /index.html and opens from Extras.</summary>
+	private const string PageUrl = "https://skyvaint.example/app/index.html";
 
 	private const int PollSeconds = 3;
 
@@ -120,7 +126,7 @@ public sealed partial class MainForm : Form
 
 	private static readonly string StatePath = Path.Combine(DataDir, "state.json");
 
-	private static readonly string CacheDir = Path.Combine(DataSafety.Local, "webview");
+	private static readonly string CacheDir = DataSafety.PageEngine;
 
 	private WebView2 web = NewPageView();
 
@@ -173,7 +179,7 @@ public sealed partial class MainForm : Form
 
 	private static readonly HashSet<string> NotGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 	{
-		"SkyvaintGameLauncher", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper", "Bloxstrap", "explorer", "SearchHost", "ShellExperienceHost", "StartMenuExperienceHost",
+		"Skyvaint", "SkyvaintGameLauncher", "steam", "steamwebhelper", "EpicGamesLauncher", "EpicWebHelper", "Bloxstrap", "explorer", "SearchHost", "ShellExperienceHost", "StartMenuExperienceHost",
 		"msedgewebview2", "ApplicationFrameHost"
 	};
 
@@ -188,7 +194,7 @@ public sealed partial class MainForm : Form
 		"System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost",
 		"dwm", "fontdrvhost", "explorer", "sihost", "ctfmon", "taskhostw", "RuntimeBroker", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost",
 		"TextInputHost", "SecurityHealthSystray", "conhost", "dllhost", "LockApp", "ApplicationFrameHost", "SystemSettings", "MemCompression", "audiodg", "spoolsv",
-		"WUDFHost", "SkyvaintGameLauncher", "msedgewebview2"
+		"WUDFHost", "Skyvaint", "SkyvaintGameLauncher", "msedgewebview2"
 	};
 
 	private static string EpicDir => Path.Combine(DataDir, "epic");
@@ -1526,7 +1532,7 @@ public sealed partial class MainForm : Form
 		this.wake = wake;
 		this.background = background;
 		this.dev = dev;
-		Text = "skyvaint game launcher";
+		Text = "Skyvaint";
 		base.FormBorderStyle = FormBorderStyle.None;
 		base.StartPosition = FormStartPosition.Manual;
 		BackColor = Color.FromArgb(7, 5, 5);
@@ -1600,14 +1606,16 @@ public sealed partial class MainForm : Form
 	{
 		// Safe graphics (see StartupGuard) leaves out the GPU tricks, which some drivers draw as a black window.
 		bool uncapped = false, dgpu = false;
+		string gpu = "auto";
 		try
 		{
 			var saved = ReadJson(ConfigPath);
 			uncapped = saved?["perf"]?["uncapped"]?.GetValue<bool>() == true;
 			dgpu = saved?["perf"]?["dgpu"]?.GetValue<bool>() == true;
+			gpu = saved?["skyvaint"]?["mem"]?["gpu"]?.ToString() ?? "auto";
 		}
 		catch { }
-		return StartupGuard.BrowserArgs(uncapped, dgpu);
+		return StartupGuard.BrowserArgs(uncapped, dgpu, gpu);
 	}
 
 	/// <summary>Runs one part of the start and logs it if it fails, handing back <paramref name="fallback"/>.</summary>
@@ -1677,9 +1685,14 @@ public sealed partial class MainForm : Form
 		RegisterHotkeys();
 		poll.Start();
 		RefreshAutostart();
+		MoveOldShortcuts();
+		ResumeAutoTrack();
 	}
 
 	private bool shellStarted;
+
+	/// <summary>Set while the page was given the last scan instead of a new one.</summary>
+	private JsonArray? scanCached;
 
 	/// <summary>Makes the WebView2 and loads the page into it: at start, and again after a page sleep.</summary>
 	private async Task StartPage(string query)
@@ -1699,7 +1712,9 @@ public sealed partial class MainForm : Form
 		settings.IsNonClientRegionSupportEnabled = true;
 		coreWebView.SetVirtualHostNameToFolderMapping("skyvaint.example", Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Allow);
 		coreWebView.AddWebResourceRequestedFilter("https://media.skyvaint.example/*", CoreWebView2WebResourceContext.All);
+		coreWebView.AddWebResourceRequestedFilter("https://" + ThumbHost + "/*", CoreWebView2WebResourceContext.All);
 		coreWebView.WebResourceRequested += ServeMedia;
+		coreWebView.WebResourceRequested += ServeThumb;
 		coreWebView.WebMessageReceived += delegate(object? _, CoreWebView2WebMessageReceivedEventArgs e)
 		{
 			try
@@ -1725,7 +1740,10 @@ public sealed partial class MainForm : Form
 		// looked like nothing had changed. Only the file cache goes; sign-ins and saved page data stay.
 		try
 		{
-			string build = File.GetLastWriteTimeUtc(Path.Combine(AppContext.BaseDirectory, "wwwroot", "js", "app.js")).Ticks.ToString() + "/" + Application.ProductVersion;
+			// The newest of the page's files: a change to any one stylesheet or module counts, not only main.js.
+			var appDir = Path.Combine(AppContext.BaseDirectory, "wwwroot", "app");
+			long newest = Directory.Exists(appDir) ? Directory.EnumerateFiles(appDir, "*", System.IO.SearchOption.AllDirectories).Select(f => File.GetLastWriteTimeUtc(f).Ticks).DefaultIfEmpty(0).Max() : 0;
+			string build = newest.ToString() + "/" + Application.ProductVersion;
 			if (state["pageBuild"]?.ToString() != build)
 			{
 				await coreWebView.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache);
@@ -1735,7 +1753,7 @@ public sealed partial class MainForm : Form
 			}
 		}
 		catch (Exception ex) { StartupGuard.Log("Page cache", ex); }
-		coreWebView.Navigate("https://skyvaint.example/index.html" + query);
+		coreWebView.Navigate(PageUrl + query);
 	}
 
 	// Pictures and videos the page shows (art, icons, clips, your own files). Reading them happens off the window's
@@ -1932,6 +1950,7 @@ public sealed partial class MainForm : Form
 		List<WantedArt> wanted = new List<WantedArt>();
 		JsonArray found = GameScanner.Scan(MediaDir, "media.skyvaint.example", wanted);
 		RememberSteamOwners(found);
+		SaveScan(found);
 		if (wanted.Count == 0 || artBusy)
 		{
 			return found;
@@ -2024,14 +2043,19 @@ public sealed partial class MainForm : Form
 				["fresh"] = startedFresh,
 				["wake"] = woke || quiet, // no opening or profile question: this isn't a new start
 				["stats"] = Guarded("stats", () => Stats().DeepClone(), new JsonObject()),
-				["scan"] = Guarded<JsonNode?>("game scan", () => ScanGames(), new JsonArray()),
+				// The games from the last scan, at once; the new scan follows as soon as it is done.
+				["scan"] = Guarded<JsonNode?>("game scan", () => (scanCached = LastScan()) ?? ScanGames(), new JsonArray()),
 				["mode"] = mode,
 				["autostart"] = Guarded("autostart", () => IsAutostart(), false),
 				["epic"] = Guarded<JsonNode?>("Epic", () => EpicState(), null),
 				["steam"] = Guarded<JsonNode?>("Steam", () => SteamState(), null),
 				["robloxImport"] = Guarded<JsonNode?>("Roblox import", () => RobloxImport(), null),
-				["safeGraphics"] = StartupGuard.SafeGraphics
+				["safeGraphics"] = StartupGuard.SafeGraphics,
+				["version"] = VersionText(CurrentVersion),
+				["features"] = new JsonArray(Features.Select(f => (JsonNode)f).ToArray()),
+				["open"] = woke || quiet ? ResumeAt() : null
 			});
+			if (scanCached != null) { scanCached = null; ScanSoon(); }
 			if (woke)
 			{
 				PageAwake();
@@ -2039,6 +2063,11 @@ public sealed partial class MainForm : Form
 				break;
 			}
 			Guarded("show HOME", () => { SetMode(mode, notify: false); return true; }, false);
+			SendWindowKind();
+			if (mode == "hidden") DeskReady();
+			else { var late = new System.Windows.Forms.Timer { Interval = 15000 }; late.Tick += (_, _) => { late.Stop(); late.Dispose(); DeskReady(); }; late.Start(); }
+			// A version put in place by Fix application counts its good starts (see Fixer).
+			_ = Task.Run(Fixer.GoodStart);
 			base.Opacity = 1.0;
 			Guarded("first game poll", () => { PollGames(); return true; }, false);
 			Guarded("update checks", () => { OnPageReadyUpdates(); return true; }, false);
@@ -2054,6 +2083,11 @@ public sealed partial class MainForm : Form
 			var incoming = m["config"]?.DeepClone() as JsonObject;
 			bool wasWindowed = HomeWindowed;
 			if (incoming != null) DataSafety.Stamp(incoming, config);
+			// The file keeps its shape for every version: a key the page did not send back (one it does not know)
+			// stays as it was.
+			if (incoming != null && config != null)
+				foreach (var (key, value) in config)
+					if (!incoming.ContainsKey(key) && value != null) incoming[key] = value.DeepClone();
 			RememberBeforeChange(config);
 			config = incoming;
 			if (config != null)
@@ -2130,7 +2164,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}
@@ -2312,6 +2346,9 @@ public sealed partial class MainForm : Form
 		// an update restart). Nothing is copied while it runs.
 		DataSafety.Snapshot(ConfigPath, force: true);
 		DataSafety.Snapshot(StatePath, force: true);
+		SaveActivity();
+		CloseTerminals();
+		foreach (var more in MoreBackedUp()) DataSafety.Snapshot(more, force: true);
 		base.OnFormClosing(e);
 	}
 
@@ -2802,9 +2839,12 @@ public sealed partial class MainForm : Form
 			return;
 		}
 		List<string> list = running.Except(now).ToList();
+		bool started = now.Except(running).Any();
 		running = now;
 		LedPlaying(now.Count > 0);
 		DesktopPause(now.Count > 0);
+		// A game started while the window is away: the page closes now instead of after the usual wait.
+		if (started) CheckPageSleep();
 		SaveState();
 		Send(new JsonObject
 		{
@@ -2896,7 +2936,7 @@ public sealed partial class MainForm : Form
 		}
 		OpenFileDialog openFileDialog = new OpenFileDialog();
 		OpenFileDialog openFileDialog2 = openFileDialog;
-		string filter = kind == "font" ? "Fonts|*.ttf;*.otf;*.woff;*.woff2" : kind == "media" ? "Pictures, GIFs and videos|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico;*.mp4;*.webm;*.m4v;*.mov|Pictures|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico|Videos|*.mp4;*.webm;*.m4v;*.mov" : kind == "video" ? "Videos|*.mp4;*.webm;*.m4v;*.mov" : kind == "ico" ? "Icons (.ico)|*.ico" : ((kind == "image") ? "Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico" : ((!(kind == "audio")) ? "Games and shortcuts|*.exe;*.lnk;*.url;*.bat|All files|*.*" : "Audio|*.mp3;*.wav;*.ogg;*.m4a;*.flac"));
+		string filter = kind == "font" ? "Fonts|*.ttf;*.otf;*.woff;*.woff2" : kind == "media" ? "Pictures, GIFs and videos|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico;*.mp4;*.webm;*.m4v;*.mov|Pictures|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico|Videos|*.mp4;*.webm;*.m4v;*.mov" : kind == "video" ? "Videos|*.mp4;*.webm;*.m4v;*.mov" : kind == "ico" ? "Icons (.ico)|*.ico" : ((kind == "image") ? "Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.ico;*.svg" : ((!(kind == "audio")) ? "Games and shortcuts|*.exe;*.lnk;*.url;*.bat|All files|*.*" : "Audio|*.mp3;*.wav;*.ogg;*.m4a;*.flac"));
 		openFileDialog2.Filter = filter;
 		using OpenFileDialog dlg = openFileDialog;
 		if (dlg.ShowDialog(this) == DialogResult.OK)
@@ -2941,7 +2981,7 @@ public sealed partial class MainForm : Form
 		menu.Opening += delegate
 		{
 			menu.Items.Clear();
-			Add(menu, "Open HOME", delegate
+			Add(menu, "Open Skyvaint", delegate
 			{
 				SetMode("home");
 			}, bold: true);
@@ -2970,10 +3010,17 @@ public sealed partial class MainForm : Form
 					MoveToScreen(null);
 				});
 			}
+			if (timerOn)
+			{
+				// The page writes the hours down; it is woken for that if it was closed.
+				Add(menu, "Stop the timer" + (timerText != "" ? ": " + timerText : ""), delegate { Send(new JsonObject { ["type"] = "timerStop" }); });
+			}
+			// The same versions and repairs as Extras, Fix, for when the page does not start.
+			Add(menu, "Fix Skyvaint…", OpenFixWindow);
 			Add(menu, "Quit", Quit);
 		};
 		tray.Icon = MakeIcon(32);
-		tray.Text = "skyvaint game launcher";
+		tray.Text = "Skyvaint";
 		tray.ContextMenuStrip = menu;
 		HookTrayHover();
 		tray.Visible = true;
@@ -2989,7 +3036,11 @@ public sealed partial class MainForm : Form
 	private void TrayLaunch(string id)
 	{
 		JsonObject game = FindGame(id);
-		if ((!(game?["target"]?.ToString() is "sv:roblox" or "sv:budokai") && (!(game?["platform"]?.ToString() == "epic") || EpicList().Count <= 1 || !BehaviorFlag("promptAccount", fallback: true))) || !pageReady)
+		// The page asks who plays (Settings -> Games -> Ask which account) before an Epic or Steam game starts.
+		string platform = game?["platform"]?.ToString() ?? "";
+		int accounts = platform == "epic" ? EpicList().Count : platform == "steam" ? SteamAccounts.List().Count : 0;
+		bool ask = BehaviorFlag("promptAccount", fallback: true) && accounts >= (BehaviorFlag("promptOne", fallback: true) ? 1 : 2);
+		if ((!(game?["target"]?.ToString() is "sv:roblox" or "sv:budokai") && !ask) || !pageReady)
 		{
 			Launch(id, null, applyAfterLaunch: false);
 			return;
@@ -3070,18 +3121,18 @@ public sealed partial class MainForm : Form
 
 	private static void WriteJson(string path, JsonObject json)
 	{
-		// No backup here: backups are made only when the launcher turns off (see OnFormClosing).
+		// No backup here: backups are made only when the launcher turns off (see OnFormClosing). Written to a
+		// temporary name, flushed to the disk and swapped in, so a crash never leaves half a file.
 		try
 		{
-			string text = path + ".tmp";
-			File.WriteAllText(text, json.ToJsonString(new JsonSerializerOptions
+			DataSafety.WriteAllText(path, json.ToJsonString(new JsonSerializerOptions
 			{
 				WriteIndented = true
 			}));
-			File.Move(text, path, overwrite: true);
 		}
-		catch
+		catch (Exception ex)
 		{
+			StartupGuard.Log("Could not write " + path, ex);
 		}
 	}
 

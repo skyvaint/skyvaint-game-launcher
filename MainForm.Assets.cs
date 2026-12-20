@@ -16,7 +16,7 @@ public sealed partial class MainForm
     static HttpClient MakeAssetWeb()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) SkyvaintGameLauncher");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Skyvaint");
         return h;
     }
 

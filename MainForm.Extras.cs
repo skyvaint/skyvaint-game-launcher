@@ -290,12 +290,38 @@ public sealed partial class MainForm
         }
     }
     IEnumerable<JsonObject> ItemsOf(JsonObject bar) => (bar["items"] as JsonArray)?.OfType<JsonObject>() ?? [];
+
+    /// <summary>Takes an item off a bar, or moves it one place along, saves, and tells the page.</summary>
+    void EditBar(string op, string id, string barId, int d)
+    {
+        var bar = Bars().FirstOrDefault(b => b.id == barId).bar;
+        if (bar?["items"] is not JsonArray items || config == null) return;
+        int i = -1;
+        for (int k = 0; k < items.Count; k++) if (items[k]?["id"]?.ToString() == id) { i = k; break; }
+        if (i < 0) return;
+        if (op == "remove") items.RemoveAt(i);
+        else
+        {
+            int j = i + (d > 0 ? 1 : -1);
+            if (j < 0 || j >= items.Count) return;
+            var a = items[i]!.DeepClone();
+            items[i] = items[j]!.DeepClone();
+            items[j] = a;
+        }
+        WriteJson(ConfigPath, config);
+        dockSigs.Clear();
+        EnsureDock();
+        PushDock(force: true);
+        Send(new JsonObject { ["type"] = "barsChanged", ["nexus"] = config["nexus"]?.DeepClone() });
+    }
     IEnumerable<JsonObject> NexusItems() => Bars().SelectMany(b => ItemsOf(b.bar));
     static bool BarOn(JsonObject bar) { try { return bar["enabled"]?.GetValue<bool>() ?? false; } catch { return false; } }
 
     /// <summary>Opens a window for every bar that is switched on and closes the rest.</summary>
     async void EnsureDock()
     {
+        // The bars and widgets come after the menu is on screen (see DeskReady), never before.
+        if (!deskReady) return;
         if (!shellStarted) return;
         var wanted = Bars().Where(b => BarOn(b.bar)).Select(b => b.id).ToHashSet();
         foreach (var id in docks.Keys.Where(id => !wanted.Contains(id)).ToList())
@@ -330,8 +356,9 @@ public sealed partial class MainForm
                 break;
             case "remove":
             case "move":
-                // The page owns the settings; let it make the change and save, which updates the bar.
-                Send(new JsonObject { ["type"] = "nexusEdit", ["op"] = m["type"]?.ToString(), ["id"] = id, ["d"] = m["d"]?.DeepClone(), ["bar"] = m["bar"]?.ToString() ?? "main" });
+                // Done here and saved here, then the page is told (if it is open): a change on the desktop never
+                // has to wake the page.
+                EditBar(m["type"]!.ToString(), id, m["bar"]?.ToString() ?? "main", m["d"]?.GetValue<int>() ?? 0);
                 break;
             case "reveal":
                 var target = NexusItems().FirstOrDefault(i => i["id"]?.ToString() == id)?["target"]?.ToString();
