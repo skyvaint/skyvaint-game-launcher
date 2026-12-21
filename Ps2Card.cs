@@ -33,7 +33,7 @@ sealed class Ps2Card
         if (raw.Length < 0x200 || Encoding.ASCII.GetString(raw, 0, Magic.Length) != Magic) throw new InvalidDataException("This is not a PlayStation 2 memory card.");
         pageLen = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x28));
         perCluster = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x2A));
-        if (pageLen is not (512 or 1024) || perCluster is < 1 or > 16) throw new InvalidDataException("This memory card has a layout Skyvaint does not know.");
+        if (pageLen is not (512 or 1024) || perCluster is < 1 or > 16) throw new InvalidDataException("This memory card has a layout skyvaint does not know.");
         clustersPerCard = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(0x30));
         allocOffset = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(0x34));
         allocEnd = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(0x38));

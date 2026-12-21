@@ -1,4 +1,4 @@
-/* Skyvaint. Black is the material, the sky is the only thing allowed to be colourful, and structure comes from type,
+/* skyvaint. Black is the material, the sky is the only thing allowed to be colourful, and structure comes from type,
    hairlines, space and light. No boxes around things that are not boxes. */
 
 @property --ice { syntax: '<color>'; inherits: true; initial-value: #28c8ff; }

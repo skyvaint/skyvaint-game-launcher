@@ -1,4 +1,4 @@
-// Skyvaint's page. It opens the settings, the sky and the startup, then moves between the menu and the six places. Each
+// skyvaint's page. It opens the settings, the sky and the startup, then moves between the menu and the six places. Each
 // place is its own file, read the first time you go there.
 import { on, send, native } from './host.js';
 import { gateHover } from './hover.js';
@@ -47,7 +47,7 @@ export function look() {
 // ---- moving around
 const css = (name) => { if (!sheets.has(name)) sheets.set(name, new Promise((ok) => { const l = el(`<link rel="stylesheet" href="css/${name}.css">`); l.onload = () => { gateHover(); ok(); }; l.onerror = ok; document.head.append(l); })); return sheets.get(name); };
 
-// The page changes in place. View transitions are not used: inside Skyvaint the page captures the sky (drawn by
+// The page changes in place. View transitions are not used: inside skyvaint the page captures the sky (drawn by
 // its own worker on the graphics card) for them, and the page then stopped drawing frames altogether, which froze the
 // screen on the menu. Places come in with their own short fade (.body > * in base.css).
 // A warp out of where you chose while the camera dives to the planet (fx.worker.js; without it, two rings: css .warp),
@@ -117,7 +117,7 @@ on('window', (m) => { document.body.classList.toggle('full', !!m.full); document
 // ---- memory, told honestly, every few seconds while the window is in front
 let memTimer = 0, lighter = false;
 function vitals() { clearInterval(memTimer); if (!store.own.look.memory || mode !== 'home') { $('#mem')?.remove(); return; } const ask = () => { if (!document.hidden) send('memoryNow'); }; memTimer = setInterval(ask, 5000); ask(); }
-on('memory', (m) => { if (!store.own.look.memory) return; let n = $('#mem'); if (!n) { n = el('<span class="stat" id="mem"><b class="num"></b></span>'); $('#status').prepend(n); } $('b', n).textContent = `${m.mb} MB`; n.title = `Skyvaint Utility, everything included: ${m.mb} MB. Your limit is ${m.limit || store.own.mem.limit} MB.`; n.classList.toggle('warn', m.mb > (m.limit || store.own.mem.limit)); });
+on('memory', (m) => { if (!store.own.look.memory) return; let n = $('#mem'); if (!n) { n = el('<span class="stat" id="mem"><b class="num"></b></span>'); $('#status').prepend(n); } $('b', n).textContent = `${m.mb} MB`; n.title = `skyvaint utility, everything included: ${m.mb} MB. Your limit is ${m.limit || store.own.mem.limit} MB.`; n.classList.toggle('warn', m.mb > (m.limit || store.own.mem.limit)); });
 
 // ---- starting
 on('init', (m) => {
@@ -142,7 +142,7 @@ on('flush', () => { flush(); send('flushed'); });
 on('level', (m) => { sky.level(m.v); fx.level(m.v); });
 let metering = false;
 function meter() { const want = !!(store.own.sky.react > 0) && mode === 'home' && !document.hidden; if (want !== metering) { metering = want; send('audio', { op: 'meter', on: want }); } }
-on('memoryPressure', (m) => { if (m.step === 'sky' && !lighter) { lighter = true; look(); toast('Skyvaint Utility used more memory than you allowed, so the sky is drawn lighter until the next start.'); } });
+on('memoryPressure', (m) => { if (m.step === 'sky' && !lighter) { lighter = true; look(); toast('skyvaint utility used more memory than you allowed, so the sky is drawn lighter until the next start.'); } });
 on('leave', () => { document.body.classList.add('going'); }); on('mode', () => document.body.classList.remove('going'));
 on('openNexus', (m) => go('settings', 'bars', { bar: m.bar })); on('openMenu', () => home()); on('openWidgets', (m) => go('settings', 'widgets', { widget: m.id }));
 for (const k of ['sky', 'look', 'theme']) watch(k, () => { look(); vitals(); meter(); });

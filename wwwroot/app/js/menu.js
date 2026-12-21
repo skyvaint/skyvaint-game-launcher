@@ -8,6 +8,7 @@ import { $, $$, el, esc, fmt, face, menu as popup, confirm } from './ui.js';
 import { send, on } from './host.js';
 import { planet } from './planet.js';
 import { scramble } from './fx.js';
+import { turning } from './spin.js';
 
 export const NAMES = { browser: 'Browser', games: 'Games', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
 const SHAPE = { browser: 1, games: 2, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
@@ -32,7 +33,7 @@ const LINES = {
   },
   stats: () => 'Your games, your play, your work and this PC',
   console: () => 'Discs, memory cards and a terminal',
-  extras: () => (update ? `Skyvaint Utility ${esc(update)} is ready` : 'Fix, clean up, clips and tools'),
+  extras: () => (update ? `skyvaint utility ${esc(update)} is ready` : 'Fix, clean up, clips and tools'),
   settings: () => 'Look, sky, bars, sound and more',
 };
 function paintLine(fresh) { const n = $('.word.on small span'); if (n) { const t = LINES[chosen](); if (n.innerHTML === t) return; if (fresh && !/[<]/.test(t)) scramble(n, t, { speed: 1.6 }); else n.innerHTML = t; } }
@@ -47,7 +48,10 @@ export function pick(name, quiet, strong) {
 
 // The mouse wheel turns the ring, one word a notch.
 let wheelAt = 0;
-addEventListener('wheel', (e) => { if (!planet.on || $('#home').hidden || document.querySelector('#layers > *') || Math.abs(e.deltaY) < 4) return; const now = performance.now(); if (now - wheelAt < 140) return; wheelAt = now; const l = order(), i = l.indexOf(chosen); pick(l[(i + (e.deltaY > 0 ? 1 : -1) + l.length) % l.length]); }, { passive: true });
+addEventListener('wheel', (e) => { if (!planet.on || $('#home').hidden || document.querySelector('#layers > *') || Math.abs(e.deltaY) < 4) return; const now = performance.now(); if (now - wheelAt < 140) return; wheelAt = now; if (turning(e.deltaY > 0 ? 1 : -1, settle)) return; const l = order(), i = l.indexOf(chosen); pick(l[(i + (e.deltaY > 0 ? 1 : -1) + l.length) % l.length]); }, { passive: true });
+
+// The ring was let go after running by itself: the word it stopped at is the chosen one.
+function settle(i) { const p = order()[i]; if (!p) return; if (p !== chosen) pick(p, true); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); }
 
 export const menu = {
   init(open) { go = open; watch('running', paintLine); watch('stats', paintLine); watch('work', () => { paintLine(); side(); }); watch('accounts', side); watch('look', () => { if (!$('#home').hidden) this.show(false); }); },
@@ -75,6 +79,7 @@ export const menu = {
   action(a) {
     const l = order(), i = l.indexOf(chosen);
     if (orbit() && (a === 'left' || a === 'right')) a = a === 'right' ? 'down' : 'up';
+    if (orbit() && (a === 'up' || a === 'down') && turning(a === 'down' ? 1 : -1, settle)) return true;
     if (a === 'up' || a === 'down') { pick(l[(i + (a === 'down' ? 1 : -1) + l.length) % l.length]); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; }
     if (a === 'ok' || (a === 'right' && !orbit())) { $(`.word[data-p="${chosen}"]`)?.click(); return true; }
     if (a === 'back') { leave(); return true; }
@@ -97,9 +102,9 @@ function side() {
 
 export function leave(at = { x: innerWidth / 2 - 140, y: innerHeight / 2 - 90 }) {
   popup(at, [
-    { head: 'Leave Skyvaint Utility' },
+    { head: 'Leave skyvaint utility' },
     { icon: 'moon', label: 'Keep it in the tray', sub: 'Opens again with ' + (store.cfg.behavior.hotkeyShow || 'the tray icon'), run: () => send('setMode', { mode: 'hidden' }) },
     { icon: 'reload', label: 'Start again', run: () => send('restart') },
-    { icon: 'power', label: 'Quit', sub: 'Bars and widgets close too', danger: true, run: async () => { if (store.work?.timer && !(await confirm('A timer is running', 'It keeps counting while Skyvaint Utility is closed. Stop it in Work if you are done for today.', 'Quit anyway'))) return; send('quit'); } },
+    { icon: 'power', label: 'Quit', sub: 'Bars and widgets close too', danger: true, run: async () => { if (store.work?.timer && !(await confirm('A timer is running', 'It keeps counting while skyvaint utility is closed. Stop it in Work if you are done for today.', 'Quit anyway'))) return; send('quit'); } },
   ]);
 }

@@ -110,15 +110,15 @@ public sealed partial class MainForm
                 };
             }
             case "card":
-                if (!KnownCard(path)) return new JsonObject { ["type"] = "card", ["path"] = path, ["error"] = "That memory card is not one Skyvaint found.", ["saves"] = new JsonArray() };
+                if (!KnownCard(path)) return new JsonObject { ["type"] = "card", ["path"] = path, ["error"] = "That memory card is not one skyvaint found.", ["saves"] = new JsonArray() };
                 return Ps2Card.Describe(path);
             case "backup":
-                if (!KnownCard(path)) return new JsonObject { ["type"] = "cardDone", ["error"] = "That memory card is not one Skyvaint found." };
+                if (!KnownCard(path)) return new JsonObject { ["type"] = "cardDone", ["error"] = "That memory card is not one skyvaint found." };
                 try { BackupCard(path); return new JsonObject { ["type"] = "cardDone", ["copies"] = Copies(path) }; }
                 catch (Exception ex) { return new JsonObject { ["type"] = "cardDone", ["error"] = "Not backed up: " + ex.Message }; }
             case "restore":
             {
-                if (!KnownCard(path)) return new JsonObject { ["type"] = "cardDone", ["error"] = "That memory card is not one Skyvaint found." };
+                if (!KnownCard(path)) return new JsonObject { ["type"] = "cardDone", ["error"] = "That memory card is not one skyvaint found." };
                 if (Process.GetProcesses().Any(p => { try { return p.ProcessName.StartsWith("pcsx2", StringComparison.OrdinalIgnoreCase) || p.ProcessName.StartsWith("dolphin", StringComparison.OrdinalIgnoreCase); } catch { return false; } finally { p.Dispose(); } }))
                     return new JsonObject { ["type"] = "cardDone", ["error"] = "Close the emulator first: it has the card open." };
                 long at = Whole(m["at"]);

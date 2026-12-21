@@ -1,4 +1,4 @@
-// The tour: you learn Skyvaint by doing it. Each step waits for you to really turn the ring, open a place or find
+// The tour: you learn skyvaint by doing it. Each step waits for you to really turn the ring, open a place or find
 // something, and only then goes on; steps that only explain have a Next. Offered once on a fresh install, and always there
 // in Extras, Guide. It never takes the page over: everything stays usable, and Skip ends it at any step.
 import { app } from './main.js';
@@ -16,17 +16,17 @@ const viewOn = () => $('#place .view.on')?.dataset.v || '';
 
 // title, text (may hold key caps), at: what to light up, before: set the scene, start + done: what you have to do.
 const STEPS = [
-  { title: () => (orbit() ? 'Turn the ring' : 'Choose a place'), text: () => (orbit() ? `Every place in Skyvaint circles the planet. Turn it with ${cap('side')}, the mouse wheel, or a click on a word.` : `Move through the places with ${cap('move')} or the mouse.`),
+  { title: () => (orbit() ? 'Turn the ring' : 'Choose a place'), text: () => (orbit() ? `Every place in skyvaint circles the planet. Turn it with ${cap('side')}, the mouse wheel, or a click on a word.` : `Move through the places with ${cap('move')} or the mouse.`),
     todo: 'Bring another place to the front', before: () => (app.place ? app.home() : null), start: () => menu.chosen, done: (was) => !app.place && menu.chosen !== was },
   { title: () => 'Dive in', text: () => `The word in front is the chosen one. Bring <b>Games</b> to the front, then press ${cap('ok')} or click it.`, todo: 'Open Games', done: () => app.place === 'games' },
   { title: () => ($('.start') ? 'One button to play' : 'Your games'), at: () => $('.start') || $('#place .bar .right'), before: () => (app.place !== 'games' ? app.go('games') : null),
-    text: () => ($('.start') ? '<b>START</b> plays the chosen game. The picture on its left is who will play: click it to change the account. The dots hold everything else, from pictures to options.' : 'Skyvaint looks for what Steam, Epic, Roblox and others have installed. The plus adds anything it did not find.') },
+    text: () => ($('.start') ? '<b>START</b> plays the chosen game. The picture on its left is who will play: click it to change the account. The dots hold everything else, from pictures to options.' : 'skyvaint looks for what Steam, Epic, Roblox and others have installed. The plus adds anything it did not find.') },
   { title: () => 'Look around a place', at: () => $('#place .views'), text: () => `Every place has its views along the top. ${cap('next')} goes to the next one, ${cap('prev')} to the one before.`, todo: 'Go to another view', before: () => (app.place ? null : app.go('games')), start: viewOn, done: (was) => !!app.place && viewOn() !== was },
   { title: () => 'Way back', text: () => `${cap('back')} always goes one step back, and from a place back to the planet. You can't get lost.`, todo: 'Go back to the planet', done: () => !app.place && !$('#layers > *') },
   { title: () => 'Find anything', text: () => `${cap('find')} works everywhere: games, tabs, tasks, settings, even sums.`, todo: 'Open the finder', done: () => !!$('.finder') },
   { title: () => 'Try it', text: () => `Type a game, or something like <b>theme</b>. ${cap('ok')} opens the first result, ${cap('back')} closes the finder.`, todo: 'Pick something, or close it', done: () => !$('.finder') },
   { title: () => 'Make it yours', at: () => $('#place .gin .words') || $('#place .gmain'), before: async () => { await app.go('settings', 'look'); $('#place .gin .words')?.scrollIntoView({ block: 'center' }); }, text: () => 'Themes change every colour, the planet included. Everything here applies at once and is saved by itself; a dot beside a setting puts the usual value back.' },
-  { title: () => 'That is all you need', text: () => `Skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and a guide to every place are in Extras, Guide.`, before: () => app.home(), last: true },
+  { title: () => 'That is all you need', text: () => `skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and a guide to every place are in Extras, Guide.`, before: () => app.home(), last: true },
 ];
 
 let now = null;
@@ -41,7 +41,7 @@ export function stop() {
 // Asked once, on a fresh install.
 export async function invite() {
   if (store.own.tour?.done) return; store.own.tour = { done: true }; save();
-  if (await confirm('Welcome to Skyvaint Utility', 'Want a quick look around? It takes about a minute, and you learn it by using it. You can also start it later from Extras, Guide.', 'Show me around', false)) start();
+  if (await confirm('Welcome to skyvaint utility', 'Want a quick look around? It takes about a minute, and you learn it by using it. You can also start it later from Extras, Guide.', 'Show me around', false)) start();
 }
 
 const waits = () => now && now.i >= 0 && !!STEPS[now.i].done;

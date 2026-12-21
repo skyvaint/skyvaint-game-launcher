@@ -1,4 +1,4 @@
-// What Skyvaint draws on your desktop: the bars and the widgets. The shell draws them; their settings are kept here, in the
+// What skyvaint draws on your desktop: the bars and the widgets. The shell draws them; their settings are kept here, in the
 // same shape as every older version, whatever place is open. Changes made by right-clicking a bar or a widget arrive too.
 import { on, send, ask } from './host.js';
 import { store, save, changed, id, watch } from './store.js';
@@ -30,7 +30,7 @@ export const bars = {
   id: (b) => (b === main() ? 'main' : b.id),
   name: (b) => b.name || (b === main() ? 'Main bar' : 'Bar'),
   items: (b) => (b.items ||= []),
-  add(kind) { const [name, , look] = STARTS[kind], b = { ...clone(BAR), ...look, name, id: id(), items: [{ id: id(), kind: 'home', name: 'Skyvaint Utility', icon: '' }] }; (main().bars ||= []).push(b); told(); return b; },
+  add(kind) { const [name, , look] = STARTS[kind], b = { ...clone(BAR), ...look, name, id: id(), items: [{ id: id(), kind: 'home', name: 'skyvaint utility', icon: '' }] }; (main().bars ||= []).push(b); told(); return b; },
   copy(from) { const b = clone(from), l = (main().bars ||= []), i = l.indexOf(from); delete b.bars; delete b.seeded; delete b.wantApps; for (const k in BAR) b[k] ??= BAR[k]; Object.assign(b, { id: id(), name: this.name(from) + ' copy', enabled: true }); b.items = (b.items || []).map((x) => ({ ...x, id: id() })); l.splice(i < 0 ? 0 : i + 1, 0, b); told(); return b; },
   drop(b) { main().bars = (main().bars || []).filter((x) => x !== b); told(); },
   // Puts something on a bar, once.
@@ -42,7 +42,7 @@ export const bars = {
   // The launcher itself, the games you played last, and the programs you use with them.
   async fill(b) {
     const m = await ask('nexusSeed', {}, { wait: 15000 }).catch(() => ({ apps: [] })), l = this.items(b), has = (f) => l.some(f), was = l.length, push = (x) => l.push({ id: id(), ...x });
-    if (!has((x) => x.kind === 'home')) l.unshift({ id: id(), kind: 'home', name: 'Skyvaint Utility', icon: '' });
+    if (!has((x) => x.kind === 'home')) l.unshift({ id: id(), kind: 'home', name: 'skyvaint utility', icon: '' });
     for (const g of library.all().filter((x) => x.kind === 'game' && x.installed && !x.hidden).sort((a, c) => c.last - a.last).slice(0, 5)) if (!has((x) => x.gameId === g.key)) push(asItem(g));
     for (const a of m.apps || []) if (!has((x) => x.target && x.target.toLowerCase() === a.target.toLowerCase())) push({ kind: 'app', name: a.name, target: a.target, args: a.args || '', process: a.process || '', icon: a.icon || '' });
     b.enabled = true; main().seeded = true; told(); toast(l.length > was ? `${l.length - was} added to ${this.name(b)}` : 'Everything is already there');

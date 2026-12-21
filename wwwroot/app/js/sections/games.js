@@ -210,7 +210,7 @@ function home(box, quiet) {
   box.append(featPanel('wide'), rows); mark(); feature(false);
 }
 function emptyLibrary() {
-  const e = el('<div class="empty gs-empty"><b>Nothing here yet</b>Skyvaint Utility looks in Steam, Epic and Roblox by itself. Anything else can be added by hand.<div class="gs-empty-acts"></div></div>');
+  const e = el('<div class="empty gs-empty"><b>Nothing here yet</b>skyvaint utility looks in Steam, Epic and Roblox by itself. Anything else can be added by hand.<div class="gs-empty-acts"></div></div>');
   $('.gs-empty-acts', e).append(button('Look on this PC', () => { send('rescan'); setTimeout(found, 1400); }, { main: true, ic: 'search' }), button('Add a Roblox game', addPlace, { quiet: true, ic: 'roblox' }), button('Add a program', addProgram, { quiet: true, ic: 'file' }));
   return e;
 }
@@ -404,10 +404,10 @@ function stats(box) {
   const s = el('<div class="scroll gs-st" data-keep="stats"></div>'); box.append(s);
   const all = library.all().filter((x) => x.kind === 'game' || x.kind === 'place'), played = all.filter((x) => x.seconds > 0).sort((a, b) => b.seconds - a.seconds);
   const total = played.reduce((t, x) => t + x.seconds, 0), sessions = store.cfg.games.reduce((t, g) => t + (+(store.stats[g.id] || {}).count || 0), 0), last = all.filter((x) => x.last).sort((a, b) => b.last - a.last);
-  if (!played.length && !last.length) { s.append(el('<p class="empty"><b>No hours yet</b>Skyvaint Utility counts the time of every game it starts. Play something and the numbers appear here.</p>')); return; }
+  if (!played.length && !last.length) { s.append(el('<p class="empty"><b>No hours yet</b>skyvaint utility counts the time of every game it starts. Play something and the numbers appear here.</p>')); return; }
   const big = [['Hours played', fmt.hours(total)], ['Games played', String(played.length)], sessions ? ['Times started', fmt.num(sessions)] : null, ['Most played', played[0] ? played[0].name : '–'], ['Last played', last[0] ? `${last[0].name}, ${fmt.ago(last[0].last)}` : '–']].filter(Boolean);
   s.append(el(`<dl class="gs-bignums">${big.map(([k, v], i) => `<div style="--i:${i}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`));
-  const cols = el('<div class="gs-cols"><section class="gs-top"><header class="gs-h"><b>Most played</b><span>Hours counted by Skyvaint Utility</span></header><ol class="gs-rank"></ol></section><div class="gs-side"><section><header class="gs-h"><b>By store</b></header><div class="gs-by"></div></section><section><header class="gs-h"><b>Recently played</b></header><ol class="gs-recent"></ol></section></div></div>');
+  const cols = el('<div class="gs-cols"><section class="gs-top"><header class="gs-h"><b>Most played</b><span>Hours counted by skyvaint utility</span></header><ol class="gs-rank"></ol></section><div class="gs-side"><section><header class="gs-h"><b>By store</b></header><div class="gs-by"></div></section><section><header class="gs-h"><b>Recently played</b></header><ol class="gs-recent"></ol></section></div></div>');
   const top = played[0] ? played[0].seconds : 1, rank = $('.gs-rank', cols);
   played.slice(0, 12).forEach((x, i) => { const li = el(`<li style="--i:${i}"><span class="gs-no num">${i + 1}</span><span class="gs-mini"></span><span class="gs-nm"><b>${esc(x.name)}</b><span class="gs-bar"><i style="--k:${(x.seconds / top).toFixed(3)}"></i></span></span><span class="gs-hr num">${fmt.hours(x.seconds)}<small>${Math.round((x.seconds / total) * 100)}%</small></span></li>`); li.querySelector('.gs-mini').append(tile(x, i, { size: 'xs', name: false })); rank.append(li); });
   const by = new Map(); for (const x of played) { const k = x.kind === 'place' ? 'Roblox places' : PLATFORM[x.platform] || 'Other'; by.set(k, (by.get(k) || 0) + x.seconds); }

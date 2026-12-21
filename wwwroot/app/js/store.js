@@ -1,4 +1,4 @@
-// What Skyvaint knows: the settings file (shared in shape with every older version), playtimes, what the scan found, and
+// What skyvaint knows: the settings file (shared in shape with every older version), playtimes, what the scan found, and
 // the Work file. Settings this version adds live under one key, `skyvaint`; everything else in the file is kept as it is.
 import { on, send } from './host.js';
 
@@ -16,7 +16,7 @@ const DEFAULTS = {
   leds: { enabled: false, mode: 'theme', color: '', color2: '', followTheme: false, brightness: 1, speed: 1, sensitivity: 1.4, whilePlaying: 'keep', playColor: '#ffffff', launchFlash: true, devices: {}, host: '127.0.0.1', port: 6742 },
   clips: { favorites: [], categories: [], tagged: {}, folders: [] }, dev: { enabled: false, commissions: [] }, widgets: { items: [], locked: true }, language: 'en',
 };
-// New in Skyvaint.
+// New in skyvaint.
 const OWN = {
   v: 1,
   sky: { kind: 'boreal', palette: 'boreal', intensity: 1, speed: 1, stars: 1, glow: 1, vignette: 1, react: 0, form: true, quality: 'auto', fps: 0, sharp: false },

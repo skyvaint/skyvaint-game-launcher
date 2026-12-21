@@ -9,7 +9,7 @@ used again for every later piece of work, so when a decision changes, change it 
 ## 1. Role and mission
 
 You are the lead engineer and the art director of **Skyvaint**, a Windows desktop application that turns a PC into a
-console. The name is Skyvaint Utility in windows, the tray and messages; the program file stays Skyvaint.exe. Not "game launcher", no code name. It starts like a PlayStation 2 did and opens on a black Saturn that seven words circle:
+console. The name is written in small letters everywhere people read it, also at the start of a sentence: **skyvaint**, and **skyvaint utility** for the application (windows, tray, messages). Never "Skyvaint". Only the big letters of the startup and the credits are capitals. Files, folders and ids keep their names (Skyvaint.exe, the Run entry, data paths). Not "game launcher", no code name. It starts like a PlayStation 2 did and opens on a black Saturn that seven words circle:
 
 **Browser · Games · Stats · Work · Console · Extras · Settings**
 

@@ -73,9 +73,9 @@ internal static class Program
 			var notWritable = DataSafety.CheckWritable();
 			if (notWritable != null)
 			{
-				MessageBox.Show("Skyvaint Utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + notWritable +
-					"\n\nMove the Skyvaint folder to a place you can write to (not Program Files), or start it with --data <folder>.",
-					"Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				MessageBox.Show("skyvaint utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + notWritable +
+					"\n\nMove the skyvaint folder to a place you can write to (not Program Files), or start it with --data <folder>.",
+					"skyvaint utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
 			// First start of version 4: copy what version 3 kept in AppData. The originals are only read.
@@ -99,7 +99,7 @@ internal static class Program
 		Application.ThreadException += (_, e) => StartupGuard.Log("Fix window error", e.Exception);
 		if (DataSafety.CheckWritable() is { } why)
 		{
-			MessageBox.Show("Skyvaint Utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + why, "Fix Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			MessageBox.Show("skyvaint utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + why, "Fix skyvaint utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			return;
 		}
 		// A running copy is asked to close the normal way (it saves first), so its files can be replaced.
@@ -117,7 +117,7 @@ internal static class Program
 		catch (AbandonedMutexException) { mine = true; }
 		if (!mine)
 		{
-			MessageBox.Show("Skyvaint Utility is still running and did not close. Quit it from the tray, then start --fix again.", "Fix Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			MessageBox.Show("skyvaint utility is still running and did not close. Quit it from the tray, then start --fix again.", "Fix skyvaint utility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			return;
 		}
 		try { Application.Run(new FixWindow(inApp: false)); }

@@ -137,7 +137,7 @@ async function list(path) {
 const forget = (p) => { const k = p.toLowerCase(); for (const key of [...tree.keys()]) if (key === k || key.startsWith(k + SEP)) tree.delete(key); names = null; };
 async function drawTree() {
   if (!box) return; const rs = roots();
-  if (!rs.length) { ui.tree.replaceChildren(el(`<div class="ce-none"><b>No folders yet</b><p>Add the folder of a game (a Rojo project, for example). Skyvaint Utility reads and writes only inside the folders you add.</p></div>`), button('Add a folder', addFolder, { main: true, ic: 'folder' })); return; }
+  if (!rs.length) { ui.tree.replaceChildren(el(`<div class="ce-none"><b>No folders yet</b><p>Add the folder of a game (a Rojo project, for example). skyvaint utility reads and writes only inside the folders you add.</p></div>`), button('Add a folder', addFolder, { main: true, ic: 'folder' })); return; }
   const out = [], had = document.activeElement?.closest?.('.ce-node')?.dataset.p, grow = fresh; fresh = '';
   const walk = async (path, deep, anim) => {
     const r = await list(path); if (r.error) { out.push(el(`<div class="ce-err" style="--d:${deep}">${esc(r.error)}</div>`)); return; }
@@ -368,7 +368,7 @@ const draftSoon = debounce(keepDrafts, 900);
 function dropDraft(path) { const d = drafts(); for (const k of Object.keys(d)) if (same(k, path)) { delete d[k]; try { Object.keys(d).length ? localStorage.setItem(DRAFTS, JSON.stringify(d)) : localStorage.removeItem(DRAFTS); } catch {} } }
 on('flush', keepDrafts); addEventListener('pagehide', keepDrafts);
 
-// After the page slept or Skyvaint Utility started again: the tabs you had, and text you had not saved.
+// After the page slept or skyvaint utility started again: the tabs you had, and text you had not saved.
 async function restore() {
   const d = drafts(), want = [...new Set([...(st().tabs || []), ...Object.keys(d)])].filter((p) => rootOf(p)).slice(0, MAXTABS); let back = 0;
   await Promise.all(want.map(async (path) => {

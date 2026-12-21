@@ -15,7 +15,8 @@ namespace Skyvaint;
 ///  - Graphics: per card. For each engine of a card, the use of every process on it is added up; the card's figure
 ///    is its busiest engine. Two cards are never added together.
 ///  - Memory: total minus available, over total.
-///  - Disk: 100 minus idle time, per drive.
+///  - Disk: 100 minus idle time, per drive, asked of the drive itself. Each drive is read on its own in the background:
+///    an empty card reader can take ten seconds to say it is empty, and nothing else may wait for that.
 ///  - Network: only the adapter that carries the default route, in bytes and bits per second.
 /// A figure that cannot be measured is left out (null), never made up: the screen shows a dash.
 /// </summary>
@@ -67,6 +68,7 @@ static class Sampler
                 {
                     // Nobody is looking: let go of the counters and end the thread.
                     Pdh.Close();
+                    Disks.Forget();
                     thread = null;
                     return;
                 }
@@ -108,18 +110,7 @@ static class Sampler
         if (GlobalMemoryStatusEx(ref mem)) { ramTotal = mem.TotalPhys; ramUsed = mem.TotalPhys - mem.AvailPhys; }
 
         Pdh.Collect();
-        var busyByLetter = Pdh.DiskBusy();
-        var drives = new List<Drive>();
-        foreach (var d in DriveInfo.GetDrives())
-        {
-            try
-            {
-                if (!d.IsReady || d.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
-                var letter = d.Name.TrimEnd('\\');
-                drives.Add(new Drive(letter, d.VolumeLabel, d.TotalSize, d.AvailableFreeSpace, busyByLetter.TryGetValue(letter, out var b) ? b : null));
-            }
-            catch { }
-        }
+        var drives = Disks.Read();
 
         var cards = new List<Card>();
         var busy = Pdh.GpuBusy();
@@ -242,6 +233,73 @@ static class Sampler
         return list;
     }
 
+    // ---------- drives ----------
+
+    static class Disks
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DISK_PERFORMANCE
+        {
+            public long BytesRead, BytesWritten, ReadTime, WriteTime, IdleTime; public uint ReadCount, WriteCount, QueueDepth, SplitCount; public long QueryTime;
+            public uint StorageDeviceNumber; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 8)] public string StorageManagerName;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint code, IntPtr input, int inSize, out DISK_PERFORMANCE output, int outSize, out int returned, IntPtr overlapped);
+        const uint IOCTL_DISK_PERFORMANCE = 0x70020;
+
+        sealed class Slot { public Task<Drive?> Asked = null!; public Drive? Last; public DateTime At; public long Idle, Query; }
+        static readonly Dictionary<string, Slot> slots = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The drives as last read. A drive that has not answered yet is simply not in the list. Called with the
+        /// sampler's gate held, so only one caller at a time.</summary>
+        public static IReadOnlyList<Drive> Read()
+        {
+            var now = DateTime.UtcNow; bool first = slots.Count == 0; var here = new List<string>();
+            foreach (var d in DriveInfo.GetDrives())
+            {
+                // The kind is known without asking the device; whether there is anything in it is not.
+                if (d.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
+                var letter = d.Name.TrimEnd('\\'); here.Add(letter);
+                if (!slots.TryGetValue(letter, out var slot)) { slots[letter] = slot = new Slot { At = now }; slot.Asked = Task.Run(() => Ask(letter, slot)); continue; }
+                if (!slot.Asked.IsCompleted) continue;
+                slot.Last = slot.Asked.Status == TaskStatus.RanToCompletion ? slot.Asked.Result : null;
+                // An empty slot is asked again only now and then.
+                if (now - slot.At > TimeSpan.FromSeconds(slot.Last == null ? 45 : 0.8)) { slot.At = now; slot.Asked = Task.Run(() => Ask(letter, slot)); }
+            }
+            foreach (var gone in slots.Keys.Where(k => !here.Contains(k)).ToList()) slots.Remove(gone);
+            // The very first time, a moment for the drives that answer at once.
+            if (first)
+            {
+                Task.WaitAll(slots.Values.Select(x => (Task)x.Asked).ToArray(), 150);
+                foreach (var slot in slots.Values) if (slot.Asked.Status == TaskStatus.RanToCompletion) slot.Last = slot.Asked.Result;
+            }
+            return here.Select(k => slots[k].Last).OfType<Drive>().ToList();
+        }
+
+        /// <summary>Nobody is looking any more: the next reading of activity starts afresh.</summary>
+        public static void Forget() { foreach (var slot in slots.Values) slot.Query = 0; }
+
+        static Drive? Ask(string letter, Slot slot)
+        {
+            try
+            {
+                var d = new DriveInfo(letter); if (!d.IsReady) return null;
+                return new Drive(letter, d.VolumeLabel, d.TotalSize, d.AvailableFreeSpace, Busy(letter, slot));
+            }
+            catch { return null; }
+        }
+
+        // Asking needs no rights and reads nothing from the disk.
+        static double? Busy(string letter, Slot slot)
+        {
+            using var h = CreateFile(@"\\.\" + letter, 0, 3 /* share read, write */, IntPtr.Zero, 3 /* existing */, 0, IntPtr.Zero);
+            if (h.IsInvalid || !DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, out var p, Marshal.SizeOf<DISK_PERFORMANCE>(), out _, IntPtr.Zero)) return null;
+            long query = p.QueryTime - slot.Query, idle = p.IdleTime - slot.Idle; bool known = slot.Query != 0 && query > 0;
+            slot.Query = p.QueryTime; slot.Idle = p.IdleTime;
+            return known ? Math.Clamp(100 - 100.0 * idle / query, 0, 100) : null;
+        }
+    }
+
     // ---------- network ----------
 
     [DllImport("iphlpapi.dll")] static extern int GetBestInterface(uint destAddr, out uint bestIfIndex);
@@ -305,7 +363,7 @@ static class Sampler
         const uint PDH_FMT_DOUBLE = 0x200, PDH_FMT_NOCAP100 = 0x8000;
         const int PDH_MORE_DATA = unchecked((int)0x800007D2);
 
-        static IntPtr query, engine, gpuMem, diskIdle;
+        static IntPtr query, engine, gpuMem;
         static int collected;
 
         static void Open()
@@ -314,7 +372,6 @@ static class Sampler
             if (PdhOpenQuery(null, IntPtr.Zero, out query) != 0) { query = IntPtr.Zero; return; }
             PdhAddEnglishCounter(query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out engine);
             PdhAddEnglishCounter(query, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out gpuMem);
-            PdhAddEnglishCounter(query, @"\PhysicalDisk(*)\% Idle Time", IntPtr.Zero, out diskIdle);
             collected = 0;
         }
 
@@ -330,7 +387,7 @@ static class Sampler
         public static void Close()
         {
             if (query != IntPtr.Zero) PdhCloseQuery(query);
-            query = engine = gpuMem = diskIdle = IntPtr.Zero;
+            query = engine = gpuMem = IntPtr.Zero;
             collected = 0;
         }
 
@@ -392,21 +449,6 @@ static class Sampler
             if (query == IntPtr.Zero || collected < 1) return result;
             foreach (var (name, value) in Values(gpuMem))
                 if (LuidOf(name) is { } luid) result[luid] = result.GetValueOrDefault(luid) + value;
-            return result;
-        }
-
-        /// <summary>Busy per drive letter: "0 C:" is disk 0 holding C:, "1 D: E:" holds two letters.</summary>
-        public static Dictionary<string, double> DiskBusy()
-        {
-            var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            if (!Ready) return result;
-            foreach (var (name, idle) in Values(diskIdle))
-            {
-                if (name == "_Total") continue;
-                double busy = Math.Clamp(100 - idle, 0, 100);
-                foreach (var part in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                    if (part.Length == 2 && part[1] == ':') result[part] = busy;
-            }
             return result;
         }
     }

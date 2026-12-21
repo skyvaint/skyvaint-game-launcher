@@ -23,7 +23,7 @@ const trust = new Set(), drafts = {}, results = {}, busy = new Set(), waiting = 
 function query(type, data, reply = type, wait = 20000) {
   return new Promise((done, fail) => {
     const token = 'ag' + ++seq, off = on(reply, (m) => { if (m.token !== token) return; stop(); done(m); });
-    const timer = wait ? setTimeout(() => { stop(); fail(new Error('Skyvaint Utility did not answer')); }, wait) : 0, stop = () => { off(); clearTimeout(timer); };
+    const timer = wait ? setTimeout(() => { stop(); fail(new Error('skyvaint utility did not answer')); }, wait) : 0, stop = () => { off(); clearTimeout(timer); };
     send(type, { ...data, token });
   });
 }
@@ -91,7 +91,7 @@ function left() {
   L.replaceChildren(
     head('Presets'), ...w.presets.map((p) => item('preset', p.id, p.name, [label(AGENTS, p.agent), p.model && label(MODELS, p.model), p.effort && label(EFFORT, p.effort).toLowerCase()].filter(Boolean).join(', '), icon('wand'))),
     head('MCP servers', iconButton('reload', 'Look for servers again', async (b) => { b.classList.add('mc-turn'); await refresh(); if (box) { left(); right(); toast(`${fmt.plural(servers.length, 'server')} found`); } }), iconButton('plus', 'Add a server', () => editServer(null))),
-    ...(servers.length ? serverRows : [el(`<p class="dim mc-none">${listed ? 'None found. Skyvaint Utility looks in the settings of Claude, Claude Code, VS Code and Cursor, or add one with +.' : 'Looking…'}</p>`)]),
+    ...(servers.length ? serverRows : [el(`<p class="dim mc-none">${listed ? 'None found. skyvaint utility looks in the settings of Claude, Claude Code, VS Code and Cursor, or add one with +.' : 'Looking…'}</p>`)]),
     ...(w.recipes.length ? [head('One click'), ...w.recipes.map((r) => { const b = item('recipe', r.id, r.name, `${r.tool} on ${r.server}`, icon('bolt')); b.oncontextmenu = (e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ icon: 'play', label: 'Run it', run: () => runRecipe(r) }, { icon: 'edit', label: 'Rename', run: () => renameRecipe(r) }, { icon: 'trash', label: 'Delete', danger: true, run: () => deleteRecipe(r) }]); }; return b; })] : []),
     head('Calls'), item('history', 'all', 'History', history().length ? `${fmt.plural(history().length, 'call')}, the last ${fmt.ago(history()[0].at)}` : 'Every tool you run is listed here', icon('history')));
   L.scrollTop = top;
@@ -149,7 +149,7 @@ function server(R) {
   if (err && st === 'off') { const n = el(`<div class="mc-note bad">${icon('alert')}<span class="grow sel">${esc(err)}</span></div>`); n.append(button('Start again', () => connect(s.name, true), { quiet: true, ic: 'reload' }), button('Its log', () => { tab = 'about'; showLog(s.name); }, { quiet: true, ic: 'list' })); R.append(n); }
   if (st !== 'on') {
     if (tab === 'about') return about(R, s, l);
-    return R.append(el(`<div class="mc-wait">${st === 'starting' ? '<div class="mc-orbit"><i></i><i></i><i></i></div><p>Starting it and asking for its tools…</p><small class="faint">The first start of a server can take a minute while it gets ready.</small>' : `<p class="dim">${err ? 'It is not running.' : 'Switch it on to see its tools. It runs only while you use it, and stops when you leave Skyvaint Utility.'}</p>`}</div>`), ...(st === 'off' ? [button('Switch on', () => connect(s.name), { main: true, ic: 'power' }), button('About it', () => { tab = 'about'; right(); }, { quiet: true, ic: 'info' })] : []));
+    return R.append(el(`<div class="mc-wait">${st === 'starting' ? '<div class="mc-orbit"><i></i><i></i><i></i></div><p>Starting it and asking for its tools…</p><small class="faint">The first start of a server can take a minute while it gets ready.</small>' : `<p class="dim">${err ? 'It is not running.' : 'Switch it on to see its tools. It runs only while you use it, and stops when you leave skyvaint utility.'}</p>`}</div>`), ...(st === 'off' ? [button('Switch on', () => connect(s.name), { main: true, ic: 'power' }), button('About it', () => { tab = 'about'; right(); }, { quiet: true, ic: 'info' })] : []));
   }
   // Running since before this page opened: ask for its tools once.
   if (!l.tools) { if (!l.asked) { live[s.name] = { ...l, state: 'on', asked: true }; send('mcp', { op: 'open', name: s.name }); } return R.append(el('<div class="mc-wait"><div class="mc-orbit"><i></i><i></i><i></i></div><p>Asking for its tools…</p></div>')); }
@@ -246,7 +246,7 @@ async function call(name, t, args, { quiet = false } = {}) {
   if (busy.has(key)) return;
   if (!a.readOnlyHint && !trust.has(key)) {
     const sent = Object.keys(args).length ? JSON.stringify(args, null, 1).slice(0, 600) : '';
-    const yes = await question({ title: `Run ${t.name}?`, text: `It is a tool of ${name} and ${a.destructiveHint ? 'may delete or overwrite things' : 'may change things'}. ${sent ? 'It is sent: ' + sent : 'Nothing is sent with it.'}`, ok: 'Run it', danger: !!a.destructiveHint, note: 'Asked once for each tool, until you close Skyvaint Utility' });
+    const yes = await question({ title: `Run ${t.name}?`, text: `It is a tool of ${name} and ${a.destructiveHint ? 'may delete or overwrite things' : 'may change things'}. ${sent ? 'It is sent: ' + sent : 'Nothing is sent with it.'}`, ok: 'Run it', danger: !!a.destructiveHint, note: 'Asked once for each tool, until you close skyvaint utility' });
     if (!yes) return; trust.add(key);
   }
   busy.add(key); results[key] = { wait: true, at: Date.now() }; if (box) right(); sound.play('open');
@@ -316,7 +316,7 @@ function promptList(R, name, prm) {
 
 // ---- about: what it said about itself, where it comes from, and its log
 function about(R, s, l) {
-  const rows = [['Name', s.name], ['Where it is set up', s.mine ? 'Added by you, in Skyvaint Utility' : s.from], ['Runs as', s.kind === 'stdio' ? 'A program on this PC' : s.kind === 'sse' ? 'A web address (older event-stream way)' : 'A web address'], [s.kind === 'stdio' ? 'Command' : 'Address', s.kind === 'stdio' ? s.command : s.url], ['Its own name', l.info ? `${l.info.name || ''} ${l.info.version || ''}`.trim() : ''], ['Protocol', l.protocol || ''], ['Settings it gets', [...(s.env || []).map((x) => x + ' (environment)'), ...(s.headers || []).map((x) => x + ' (header)')].join(', ') || 'None']].filter((r) => r[1]);
+  const rows = [['Name', s.name], ['Where it is set up', s.mine ? 'Added by you, in skyvaint utility' : s.from], ['Runs as', s.kind === 'stdio' ? 'A program on this PC' : s.kind === 'sse' ? 'A web address (older event-stream way)' : 'A web address'], [s.kind === 'stdio' ? 'Command' : 'Address', s.kind === 'stdio' ? s.command : s.url], ['Its own name', l.info ? `${l.info.name || ''} ${l.info.version || ''}`.trim() : ''], ['Protocol', l.protocol || ''], ['Settings it gets', [...(s.env || []).map((x) => x + ' (environment)'), ...(s.headers || []).map((x) => x + ' (header)')].join(', ') || 'None']].filter((r) => r[1]);
   R.append(el(`<dl class="mc-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="sel ${k === 'Command' || k === 'Address' ? 'mono' : ''}">${esc(v)}</dd>`).join('')}</dl>`), el('<p class="faint mc-desc">Values of environment settings and headers stay in the shell: only their names are shown here.</p>'));
   if (l.instructions) { R.append(el('<h3 class="sec"><span>What it says about itself</span></h3>')); const p = el('<pre class="sel mc-pre mc-say"></pre>'); p.textContent = l.instructions; R.append(p); }
   const h = el('<h3 class="sec"><span>Log</span></h3>'); h.append(button(logText === null ? 'Show' : 'Again', () => showLog(s.name), { quiet: true, ic: 'reload' })); R.append(h);
@@ -330,7 +330,7 @@ async function showLog(name) { tab = 'about'; const m = await query('mcp', { op:
 async function editServer(name) {
   const old = name && mine().find((x) => x.name === name), mask = '••••';
   const pairs = (o, sep) => Object.keys(o || {}).map((k) => `${k}${sep}${mask}`).join('\n');
-  const v = await question({ title: old ? `Edit ${old.name}` : 'Add an MCP server', text: 'A program on this PC (like npx, uvx, node or python with its arguments), or a web address. Secrets you put in its settings stay in Skyvaint Utility and are never shown again.', two: true, wide: true, ok: old ? 'Save' : 'Add it', fields: [
+  const v = await question({ title: old ? `Edit ${old.name}` : 'Add an MCP server', text: 'A program on this PC (like npx, uvx, node or python with its arguments), or a web address. Secrets you put in its settings stay in skyvaint utility and are never shown again.', two: true, wide: true, ok: old ? 'Save' : 'Add it', fields: [
     { key: 'name', label: 'Name', value: old?.name, need: true, hint: 'roblox-docs' },
     { key: 'kind', label: 'How it runs', type: 'select', value: old?.type || 'stdio', options: [['stdio', 'A program on this PC'], ['http', 'A web address'], ['sse', 'A web address, older event-stream way']] },
     { key: 'command', label: 'Program', value: old?.command, hint: 'npx', pick: async () => (await M.pick('file')).path },
@@ -352,7 +352,7 @@ async function editServer(name) {
   sel = { kind: 'mcp', id: n }; tool = ''; tab = 'tools'; delete live[n]; if (box) { left(); right(); } toast(old ? 'Saved' : `${n} added. Switch it on to see its tools.`, 'good');
 }
 async function removeServer(name) {
-  if (!(await confirm(`Remove ${name}?`, 'Only from Skyvaint Utility. One-click calls that use it stay, but cannot run until it is back.', 'Remove'))) return;
+  if (!(await confirm(`Remove ${name}?`, 'Only from skyvaint utility. One-click calls that use it stay, but cannot run until it is back.', 'Remove'))) return;
   const w = M.W(); w.mcpServers = mine().filter((x) => x.name !== name); M.saveWork(); delete live[name];
   const m = await query('mcp', { op: 'remove', name }, 'mcp', 15000).catch(() => null); if (m?.servers) servers = m.servers; else servers = servers.filter((s) => s.name !== name);
   sel = { kind: 'mcp', id: (servers[0] || {}).name || '' }; if (box) { left(); right(); }

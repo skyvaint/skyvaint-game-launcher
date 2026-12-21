@@ -1,4 +1,4 @@
-// Extras: what keeps Skyvaint working (going back to another version, repairs, backups), and the things around the
+// Extras: what keeps skyvaint working (going back to another version, repairs, backups), and the things around the
 // games: clips, the desktop wallpaper, the lights, what friends see on Discord, and tools. The sky, the bars and the
 // widgets have their one home in Settings; this place links there and repeats nothing.
 // Layout: the views as a calm list on the left (icon, name, one line), the chosen one on the right with a short header,
@@ -12,11 +12,11 @@ import { library } from '../library.js';
 import { $, $$, el, esc, fmt, icon, menu, question, confirm, sheet, toast, row, button, iconButton, debounce, choice } from '../ui.js';
 import { cap } from '../input.js';
 import { order, NAMES } from '../menu.js';
-import { LINKS } from '../links.js';
+import { LINKS, PEOPLE } from '../links.js';
 import { of, flip, pick, range, colour, words, go, own, file, sections } from '../settings-parts.js';
 
 let f = null, root = null, offs = [];
-// What the shell last said, kept while Skyvaint runs so going back and forth does not ask again.
+// What the shell last said, kept while skyvaint runs so going back and forth does not ask again.
 let rel = null, fix = null, clipList = null, medal = false, leds = null, discordState = '', rm = null, setup = null, screens = [], filter = 'all', busy = '';
 // How the next drawing behaves: still (a redraw after news from the shell), and where the focus goes.
 let still = false, navFocus = false, first = true, lastView = '', more = null;
@@ -116,20 +116,20 @@ function fixView(box, again) {
   sections([
     ['Versions', items.length ? items : [el('<p class="note">No published versions were found on GitHub.</p>')], 'The version you leave stays on this PC until the new one has started properly three times. Your settings stay as they are.'],
     ['Repair', [
-      go('Repair Skyvaint', 'Checks the program files and puts back any that are missing or damaged. Your data is not touched.', 'Repair', () => fixOp('repair', 'Repairing')),
+      go('Repair skyvaint', 'Checks the program files and puts back any that are missing or damaged. Your data is not touched.', 'Repair', () => fixOp('repair', 'Repairing')),
       go('Clear the caches', 'Pictures, thumbnails and the page engine\'s cache. They come back by themselves. Sign-ins stay.', 'Clear', () => fixOp('cache', 'Clearing the caches')),
       flip({ get: () => !!rel.safe, set: (on) => { rel.safe = on; send('fix', { op: 'safe', on }); toast(on ? 'Safe graphics from the next start' : 'Normal graphics from the next start'); }, std: false }, 'Safe graphics', 'Draws without the graphics card\'s help. For a black or flickering window. From the next start.'),
-      go('Open the log', 'What Skyvaint wrote down while it ran, for when something went wrong.', 'Open', () => send('fix', { op: 'log' }), { ic: 'file' }),
-    ], 'If Skyvaint does not start at all: the same versions and repairs are in the tray menu, and start Skyvaint.exe with --fix.'],
-    ['Backups', [go('Put a backup back', rel.backups?.length ? `${fmt.plural(rel.backups.length, 'backup')}, the newest ${fmt.ago(rel.backups[0].at)}. You see what is in one before anything changes.` : 'No backups yet. One is made each time Skyvaint closes.', 'Choose', backups)]],
+      go('Open the log', 'What skyvaint wrote down while it ran, for when something went wrong.', 'Open', () => send('fix', { op: 'log' }), { ic: 'file' }),
+    ], 'If skyvaint does not start at all: the same versions and repairs are in the tray menu, and start Skyvaint.exe with --fix.'],
+    ['Backups', [go('Put a backup back', rel.backups?.length ? `${fmt.plural(rel.backups.length, 'backup')}, the newest ${fmt.ago(rel.backups[0].at)}. You see what is in one before anything changes.` : 'No backups yet. One is made each time skyvaint closes.', 'Choose', backups)]],
   ], box, again);
   paintFix();
 }
 const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
 function notes(r, v) { const b = el(`<div class="xs-notes">${esc(r.notes || '').replace(/\n/g, '<br>')}</div>`); sheet(`What changed in ${v}`, b, { wide: false, acts: [{ label: 'Close', main: true }] }); }
 async function change(r, v, newer, kept) {
-  const text = newer ? `Skyvaint ${v} is ${kept ? 'already on this PC' : `downloaded from GitHub${r.size ? ` (${fmt.size(r.size)})` : ''}`}, checked, and started with your settings. The version you use now stays on this PC.`
-    : `Skyvaint ${v} is ${kept ? 'already on this PC' : `downloaded from GitHub${r.size ? ` (${fmt.size(r.size)})` : ''}`}, checked, and started with your settings. ${cmp(v, '4.0.0') < 0 ? 'Versions before 4 keep their settings in AppData: they start on the copy that was left there, as it was before Skyvaint 4. ' : ''}The version you use now stays on this PC, so you can come back.`;
+  const text = newer ? `skyvaint ${v} is ${kept ? 'already on this PC' : `downloaded from GitHub${r.size ? ` (${fmt.size(r.size)})` : ''}`}, checked, and started with your settings. The version you use now stays on this PC.`
+    : `skyvaint ${v} is ${kept ? 'already on this PC' : `downloaded from GitHub${r.size ? ` (${fmt.size(r.size)})` : ''}`}, checked, and started with your settings. ${cmp(v, '4.0.0') < 0 ? 'Versions before 4 keep their settings in AppData: they start on the copy that was left there, as it was before skyvaint 4. ' : ''}The version you use now stays on this PC, so you can come back.`;
   if (!(await confirm(newer ? `Update to ${v}?` : `Go back to ${v}?`, text, newer ? `Update to ${v}` : `Go back to ${v}`, false))) return;
   busy = r.tag; fix = { stage: 'start', text: 'Starting' }; send('releases', { op: 'install', tag: r.tag }); paintFix();
 }
@@ -140,7 +140,7 @@ function paintFix() {
 }
 function fixOp(op, say) { toast(say); send('fix', { op }); }
 async function backups() {
-  const l = rel?.backups || []; if (!l.length) return toast('No backups yet. One is made each time Skyvaint closes.');
+  const l = rel?.backups || []; if (!l.length) return toast('No backups yet. One is made each time skyvaint closes.');
   const box = el('<div class="list"></div>');
   for (const b of l) box.append(row({ title: `${fmt.day(b.at)}, ${fmt.time(b.at, store.cfg.behavior.clock24 !== false)}`, text: [fmt.plural(b.games || 0, 'game'), b.accounts ? fmt.plural(b.accounts, 'Roblox account') : '', b.bars ? fmt.plural(b.bars, 'bar') : '', b.why || ''].filter(Boolean).join(', '),
     control: button('Put this one back', async () => { s.close(); if (await confirm('Put this backup back?', `Your settings go back to ${fmt.ago(b.at)}: ${fmt.plural(b.games || 0, 'game')}${b.accounts ? `, ${fmt.plural(b.accounts, 'Roblox account')}` : ''}. What you have now is kept as a backup first, so this can be undone.`, 'Put it back', false)) send('fix', { op: 'restore', file: b.file }); }, { quiet: true }) }));
@@ -163,7 +163,7 @@ function clipsView(box, again) {
   if (!clipList) { box.append(el('<p class="empty">Looking for clips…</p>')); send('clipsScan', {}); return; }
   const bar = el('<div class="xs-tools"></div>'); bar.append(choice(filter, [['all', 'All'], ['fav', 'Marked']], (v) => { filter = v; again(); }, 'Which clips'), button('Recorder and folders', () => recorderSheet(again), { quiet: true, ic: 'gear' })); box.append(bar);
   const l = [...clipList].sort((a, b) => b.time - a.time).filter((x) => filter !== 'fav' || fav.has(x.id));
-  if (!l.length) { const e = el(`<p class="empty"><b>${filter === 'fav' ? 'Nothing marked yet' : 'No clips found'}</b>${filter === 'fav' ? 'Mark a clip with its star to keep it here.' : 'Skyvaint looks in the folders you choose, and in Medal when it is installed.'}</p>`); if (filter !== 'fav') e.append(button('Choose folders', () => recorderSheet(again), { quiet: true, ic: 'folder' })); box.append(e); return; }
+  if (!l.length) { const e = el(`<p class="empty"><b>${filter === 'fav' ? 'Nothing marked yet' : 'No clips found'}</b>${filter === 'fav' ? 'Mark a clip with its star to keep it here.' : 'skyvaint looks in the folders you choose, and in Medal when it is installed.'}</p>`); if (filter !== 'fav') e.append(button('Choose folders', () => recorderSheet(again), { quiet: true, ic: 'folder' })); box.append(e); return; }
   const list = el('<div class="list xs-clips"></div>');
   for (const x of l) {
     const lead = x.thumb ? `<img class="xs-thumb" src="${esc(x.thumb)}" alt="" loading="lazy">` : `<span class="xs-thumb none">${icon('film')}</span>`;
@@ -184,7 +184,7 @@ function recorderSheet(again) {
     sections([['Recorder', [
       pick(of(c, 'recorder', rec, () => save()), 'What records your clips', 'Save a clip now presses its keys.', RECORDERS, { re: true }),
       ...(rec === 'custom' ? [words(of(c, 'recordKeys', '', () => save()), 'The keys', 'For example Ctrl+Alt+R.', 'Ctrl+Alt+R')] : []),
-      flip(of(c, 'videos', c.videos !== false, () => save()), 'Play them in Skyvaint', 'Off opens them in the program Windows uses for videos.'),
+      flip(of(c, 'videos', c.videos !== false, () => save()), 'Play them in skyvaint', 'Off opens them in the program Windows uses for videos.'),
     ]], ['Folders', [
       ...(c.folders || []).map((p) => own(p, '', () => iconButton('x', 'Stop looking here', () => { c.folders = c.folders.filter((x) => x !== p); save(); clipList = null; fill(); }))),
       go('Add a folder', 'Videos in it and in its folders appear in Clips.', 'Add', async () => { const p = await ask('pickFile', { kind: 'folder' }, { reply: 'filePicked', wait: 0 }); if (!p.path) return; if (!(c.folders ||= []).includes(p.path)) c.folders.push(p.path); save(); clipList = null; fill(); }, { ic: 'plus' }),
@@ -211,9 +211,9 @@ function desktopView(box, again) {
   header(box, 'desktop', {
     state: d.enabled ? `On${screens.length > 1 ? (d.sameOnAll ? `, the same on all ${screens.length} screens` : `, one look for each of ${screens.length} screens`) : ''}. Each screen with a wallpaper runs a small page engine, which counts in Settings, Memory.` : 'Off. Windows shows its own wallpaper.',
     main: onOff(d.enabled, (v) => { d.enabled = v; keep(); again(); }, 'the live wallpaper'),
-    items: [{ icon: 'image', label: 'Set the Windows wallpaper', sub: 'A picture Windows keeps when Skyvaint is closed', run: windowsWall }],
+    items: [{ icon: 'image', label: 'Set the Windows wallpaper', sub: 'A picture Windows keeps when skyvaint is closed', run: windowsWall }],
   });
-  if (!d.enabled) { box.append(el('<p class="empty"><b>Your desktop, alive</b>Skyvaint can draw moving light, a picture, a video or a colour behind your desktop icons, and stand still while you play.</p>')); return; }
+  if (!d.enabled) { box.append(el('<p class="empty"><b>Your desktop, alive</b>skyvaint can draw moving light, a picture, a video or a colour behind your desktop icons, and stand still while you play.</p>')); return; }
   const per = !d.sameOnAll && screens.length > 1;
   sections([
     ['Screens', [flip(of(d, 'sameOnAll', true, keep), 'The same on every screen', screens.length > 1 ? `${screens.length} screens.` : 'One screen found.', { re: true }), flip(of(d, 'gameAuroras', true, keep), 'Stand still while a game runs', 'Leaves the graphics card to the game.')]],
@@ -232,7 +232,7 @@ function lightsView(box, again) {
     main: onOff(o.enabled, (v) => { o.enabled = v; keep(); again(); }, 'the lights'),
     items: [{ icon: 'bulb', label: 'Flash them', sub: 'To see which lights answer', off: !leds?.connected, run: () => send('ledFlash') }, { icon: 'reload', label: 'Look again', run: () => { leds = null; again(); } }],
   });
-  if (leds && !leds.connected) box.append(el('<p class="note xs-warn">Lights go through OpenRGB, which has to be running with its SDK server on (port 6742). Skyvaint does not include it: Tools lists where to get it.</p>'));
+  if (leds && !leds.connected) box.append(el('<p class="note xs-warn">Lights go through OpenRGB, which has to be running with its SDK server on (port 6742). skyvaint does not include it: Tools lists where to get it.</p>'));
   if (!o.enabled) { box.append(el('<p class="empty"><b>Colours that follow you</b>Turn the lights on and your keyboard, mouse, case and strips take the theme\'s colours, and change while you play if you want.</p>')); return; }
   const devs = (leds?.devices || []).map((d) => flip(of(o.devices ||= {}, d.name, true, keep), d.name, `${fmt.plural(d.leds || 0, 'light')}${d.direct ? '' : ', only whole-device colours'}`));
   sections([
@@ -267,7 +267,7 @@ function discordView(box, again) {
   const pv = el('<div class="xs-preview" aria-label="What friends see"></div>'), preview = () => {
     const g = library.all?.().find((x) => x.kind === 'game') || { name: 'Rocket League', platform: 'Epic' }, fill = (s) => String(s || '').split('|')[0].replace(/\{game\}/g, g.name).replace(/\{platform\}/g, g.platformName || g.platform || '').replace(/\{account\}/g, store.cfg.profile?.name || '').replace(/\{count\}/g, '1').replace(/\{profile\}/g, '').replace(/\{song\}/g, 'a song').replace(/\{artist\}/g, 'someone').replace(/\{time\}/g, fmt.time(Date.now()));
     const verb = { 0: 'Playing', 2: 'Listening to', 3: 'Watching', 5: 'Competing in' }[o.activityType] || 'Playing';
-    pv.innerHTML = o.enabled ? `<small>${esc(verb)}</small><b>${esc(fill(o.details) || g.name)}</b><span>${esc(fill(o.state))}</span>${o.elapsed ? '<span class="faint">00:12 elapsed</span>' : ''}` : '<span class="faint">Friends see nothing from Skyvaint.</span>';
+    pv.innerHTML = o.enabled ? `<small>${esc(verb)}</small><b>${esc(fill(o.details) || g.name)}</b><span>${esc(fill(o.state))}</span>${o.elapsed ? '<span class="faint">00:12 elapsed</span>' : ''}` : '<span class="faint">Friends see nothing from skyvaint.</span>';
   };
   preview(); box.append(pv);
   if (!o.enabled) return;
@@ -310,10 +310,10 @@ function toolsView(box, again) {
     main: button('Add a skin package', addSkin, { main: true, ic: 'plus', tip: 'A .rmskin file' }),
     items: rm?.found ? [{ icon: 'out', label: 'Open Rainmeter', sub: 'Installed on this PC', run: () => send('rmOpen') }] : [],
   });
-  const skins = (rm?.skins || []).map((s) => own(s.config, s.own ? 'Added to Skyvaint' : 'From Rainmeter', () => [...((s.files || []).length > 1 ? [button(s.active || 'Choose', (b) => menu(b, s.files.map((x) => ({ label: x, on: x === s.active, run: () => toggleSkin(s, x, true) }))), { quiet: true })] : []), el(`<span class="dim">${s.active ? 'On' : 'Off'}</span>`), iconButton(s.active ? 'eye' : 'plus', s.active ? 'Take it off the desktop' : 'Put it on the desktop', () => toggleSkin(s, s.active || s.files?.[0] || '', !s.active))]));
+  const skins = (rm?.skins || []).map((s) => own(s.config, s.own ? 'Added to skyvaint' : 'From Rainmeter', () => [...((s.files || []).length > 1 ? [button(s.active || 'Choose', (b) => menu(b, s.files.map((x) => ({ label: x, on: x === s.active, run: () => toggleSkin(s, x, true) }))), { quiet: true })] : []), el(`<span class="dim">${s.active ? 'On' : 'Off'}</span>`), iconButton(s.active ? 'eye' : 'plus', s.active ? 'Take it off the desktop' : 'Put it on the desktop', () => toggleSkin(s, s.active || s.files?.[0] || '', !s.active))]));
   sections([
-    ['Rainmeter skins', rm ? (skins.length ? skins : [el('<p class="note">No skins yet. Add a .rmskin package with the button at the top: Skyvaint runs the skin itself, Rainmeter is not needed, and plug-ins inside packages are never run.</p>')]) : [el('<p class="note">Looking for skins…</p>')]],
-    ['Programs worth having', setup ? setup.map((x) => own(x.name, x.why || '', () => (x.installed ? el('<span class="good xs-ok">Installed</span>') : button('Get it', () => { send('setupGet', { id: x.id }); toast(`Opening the official page for ${x.name}`); }, { quiet: !x.recommended, main: !!x.recommended })))) : [el('<p class="note">Looking at what is installed…</p>')], 'Each one opens its official download page. Skyvaint downloads and installs nothing by itself.'],
+    ['Rainmeter skins', rm ? (skins.length ? skins : [el('<p class="note">No skins yet. Add a .rmskin package with the button at the top: skyvaint runs the skin itself, Rainmeter is not needed, and plug-ins inside packages are never run.</p>')]) : [el('<p class="note">Looking for skins…</p>')]],
+    ['Programs worth having', setup ? setup.map((x) => own(x.name, x.why || '', () => (x.installed ? el('<span class="good xs-ok">Installed</span>') : button('Get it', () => { send('setupGet', { id: x.id }); toast(`Opening the official page for ${x.name}`); }, { quiet: !x.recommended, main: !!x.recommended })))) : [el('<p class="note">Looking at what is installed…</p>')], 'Each one opens its official download page. skyvaint downloads and installs nothing by itself.'],
     ['Elsewhere', [
       own('Desktop widgets', 'Clocks, meters and apps on your desktop.', () => button('Settings, Widgets', () => app.go('settings', 'widgets'), { quiet: true, ic: 'next' })),
       own('Desktop bars', 'Your NEXUS bars, exactly as you set them up.', () => button('Settings, Bars', () => app.go('settings', 'bars'), { quiet: true, ic: 'next' })),
@@ -337,13 +337,13 @@ function guideView(box, again) {
   header(box, 'guide', { state: 'New here? The tour shows you around while you use it. It takes about a minute.', main: button('Take the tour', () => import('../tour.js').then((t) => t.start()), { main: true, ic: 'play' }) });
   const key = (a, what) => el(`<div class="xs-key"><span>${a.map((x) => (x.length > 2 && /[A-Z+]/.test(x[0]) ? `<kbd>${esc(x)}</kbd>` : cap(x))).join('')}</span><p>${esc(what)}</p></div>`), b = store.cfg.behavior;
   const keys = el('<div class="xs-keys"></div>'); keys.append(key(['move'], 'Move'), key(['ok'], 'Open, start, do it'), key(['back'], 'One step back; on the menu, leave'), key(['find'], 'Find anything, from anywhere'), key(['prev', 'next'], 'The view before, the next view'), key(['menu'], 'Options for what is chosen'), key(['alt'], 'Change the account of a game'), key(['F11'], 'Full screen or window'));
-  if (b.hotkeyShow) keys.append(key([b.hotkeyShow.toUpperCase()], 'Bring Skyvaint back from anywhere in Windows'));
+  if (b.hotkeyShow) keys.append(key([b.hotkeyShow.toUpperCase()], 'Bring skyvaint back from anywhere in Windows'));
   sections([
     ['The places', order().map((p) => own(NAMES[p], ABOUT[p], () => button('Take me there', () => (p === 'extras' ? f.show('fix') : app.go(p)), { quiet: true, ic: 'next' })))],
     ['Keys and buttons', [keys], 'They change to your controller\u2019s buttons as soon as you use one.'],
     ['When something is wrong', [
-      own('Skyvaint does not look right', 'Turn on safe graphics, or go back to the version before. Your settings stay.', () => button('Fix application', () => f.show('fix'), { quiet: true, ic: 'next' })),
-      own('It does not start at all', 'Right-click the tray icon and choose Fix Skyvaint Utility, or start Skyvaint.exe with --fix.', () => el('<span></span>')),
+      own('skyvaint does not look right', 'Turn on safe graphics, or go back to the version before. Your settings stay.', () => button('Fix application', () => f.show('fix'), { quiet: true, ic: 'next' })),
+      own('It does not start at all', 'Right-click the tray icon and choose Fix skyvaint utility, or start Skyvaint.exe with --fix.', () => el('<span></span>')),
       own('It is too much, or too heavy', 'Settings, Look has softer effects, less movement and the menu as a list.', () => button('Settings, Look', () => app.go('settings', 'look'), { quiet: true, ic: 'next' })),
     ]],
   ], box, again);
@@ -352,15 +352,15 @@ function guideView(box, again) {
 // ---------------------------------------------------------------- Credits
 function creditsView(box, again) {
   const open = (url) => { sound.play('confirm'); send('openUrl', { url }); };
-  const hero = el(`<section class="xs-cred"><p class="xs-by">Designed and built by</p><h2 aria-label="Skyvaint">${[...'SKYVAINT'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</h2><p class="xs-ver">Skyvaint Utility ${esc(store.version || '')}</p><div class="xs-links"></div></section>`), links = $('.xs-links', hero);
+  const hero = el(`<section class="xs-cred"><p class="xs-by">Designed and built by</p>${PEOPLE.map((p, k) => `${k ? '<p class="xs-by and">and</p>' : ''}<h2 aria-label="${esc(p.name)}">${[...p.name.toUpperCase()].map((c, i) => `<span style="--i:${i + k * 6}">${esc(c)}</span>`).join('')}</h2>`).join('')}<p class="xs-ver">skyvaint utility ${esc(store.version || '')}</p><div class="xs-links"></div></section>`), links = $('.xs-links', hero);
   if (LINKS.discord) links.append(button('Join the Discord', () => open(LINKS.discord), { main: true, ic: 'chat' }));
-  if (LINKS.portfolio) links.append(button('See the portfolio', () => open(LINKS.portfolio), { main: !LINKS.discord, ic: 'globe' }));
+  for (const p of PEOPLE) if (p.portfolio) links.append(button(`${p.name}\u2019s portfolio`, () => open(p.portfolio), { ic: 'globe' }));
   box.append(hero);
   sections([
     ['Made with', [
       own('Everything you see', 'The planet, the skies, the startup and the launch are drawn live, never a video. The startup sounds are played note by note.', () => el('<span></span>')),
       own('Underneath', '.NET 9 and SQLite, with Microsoft Edge WebView2 for the page and the browser.', () => el('<span></span>')),
-      own('With thanks to', 'The PlayStation 2, for making a menu worth staying in. Skyvaint is not connected to Sony, Valve, Epic Games or Roblox; their names belong to them.', () => el('<span></span>')),
+      own('With thanks to', 'The PlayStation 2, for making a menu worth staying in. skyvaint is not connected to Sony, Valve, Epic Games or Roblox; their names belong to them.', () => el('<span></span>')),
     ]],
   ], box, again);
 }

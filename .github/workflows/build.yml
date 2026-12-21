@@ -50,7 +50,7 @@ jobs:
             exit 0
           }
           $notes = ".github/release-notes/$tag.md"
-          $title = "SKYVAINT Game Launcher $($tag.TrimStart('v'))"
+          $title = "skyvaint utility $($tag.TrimStart('v'))"
           if (Test-Path $notes) {
             gh release create $tag SkyvaintGameLauncher-win-x64.zip --title $title --notes-file $notes
           } else {

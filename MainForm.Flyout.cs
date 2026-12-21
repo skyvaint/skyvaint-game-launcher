@@ -1,7 +1,7 @@
 namespace Skyvaint;
 
-// Right-clicking the launcher (the Skyvaint logo on a NEXUS bar, or Stats in the tray menu) brings up StatsFlyout:
-// OPEN, QUIT and live stats. It stays until you click somewhere else, or right-click the logo again.
+// A click on the tray icon (or Stats in its menu, or a right-click on the logo of a NEXUS bar) brings up StatsFlyout:
+// how busy the PC is, Open and Quit. Never by hovering. It stays until you click somewhere else, or on the icon again.
 public sealed partial class MainForm
 {
     StatsFlyout? flyout;
@@ -12,7 +12,7 @@ public sealed partial class MainForm
     {
         if (quitting) return;
         if (flyout is { Visible: true }) { HideFlyout(); return; }
-        flyout ??= new StatsFlyout(() => SetMode("home"), Quit);
+        flyout ??= new StatsFlyout(() => SetMode("home"), Quit, () => Curtain.Colours(config));
         flyout.ShowAt(near, cursor, edge);
     }
 

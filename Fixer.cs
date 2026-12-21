@@ -183,7 +183,7 @@ static class Fixer
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, part), stop);
             // The zip may hold the files at its root or inside one folder.
             var root = ExeNames.SelectMany(n => Directory.GetFiles(part, n, SearchOption.AllDirectories)).Select(Path.GetDirectoryName).FirstOrDefault()
-                ?? throw new Exception("The download does not contain Skyvaint.");
+                ?? throw new Exception("The download does not contain skyvaint.");
             if (!root!.Equals(part, StringComparison.OrdinalIgnoreCase))
             {
                 var inner = part + ".in";
@@ -211,7 +211,7 @@ static class Fixer
         var dst2 = ProgramDir;
         File.WriteAllText(script, string.Join("\r\n",
             "@echo off",
-            "rem Skyvaint, Fix application: puts the chosen version in place once Skyvaint has closed. The data folder is not touched.",
+            "rem skyvaint, Fix application: puts the chosen version in place once skyvaint has closed. The data folder is not touched.",
             ":wait",
             $"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul && (timeout /t 1 /nobreak >nul & goto wait)",
             $"robocopy \"{dir}\" \"{dst2}\" /E /R:5 /W:1 /NFL /NDL /NJH /NJS /NP /XD \"{Path.Combine(dst2, "data")}\" \"{Path.Combine(dst2, "versions")}\" >nul",

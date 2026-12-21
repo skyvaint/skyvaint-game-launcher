@@ -1,6 +1,6 @@
 // Starting something: Saturn builds itself out of the black, lights sweep in on their orbits and fall into it, and out of
 // that point come the game's picture and name while everything rushes past. One quiet line says what is happening. The shell
-// does the real work and answers with steps; when the game's window is there it puts Skyvaint away and frees its memory.
+// does the real work and answers with steps; when the game's window is there it puts skyvaint away and frees its memory.
 import { on, send } from './host.js';
 import { store, save, changed } from './store.js';
 import { accounts, art, installed, thumb, library } from './library.js';
@@ -99,5 +99,5 @@ on('mode', (m) => { if (m.mode !== 'home') end(); });
 on('robloxPlayStatus', (m) => { const a = accounts.roblox().find((x) => x.id === m.id); line(`${(a && (a.displayName || a.username)) || 'Account'}: ${m.status === 'launched' ? 'started' : m.status === 'failed' ? m.error || "didn't start" : 'starting'}`); });
 on('robloxPlayDone', (m) => { if (m.ok === false) { end(); toast(m.error || "Roblox didn't start.", 'bad'); } else { line('Here it is', 'good'); setTimeout(end, left(1500)); } });
 
-// The desktop bars, the tray and shortcuts can ask for a game while Skyvaint is asleep.
+// The desktop bars, the tray and shortcuts can ask for a game while skyvaint is asleep.
 on('requestLaunch', (m) => { const it = library.all().find((x) => x.key === m.id); if (it) setTimeout(() => start(it), 300); });

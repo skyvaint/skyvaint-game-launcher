@@ -31,7 +31,7 @@ export function ask(type, data = {}, { reply = type, wait = 20000 } = {}) {
   return new Promise((done, fail) => {
     const token = 't' + (++tokens);
     const off = on(reply, (m) => { if (m.token !== undefined && m.token !== token) return; stop(); done(m); });
-    const timer = wait ? setTimeout(() => { stop(); fail(new Error('No answer from Skyvaint (' + type + ')')); }, wait) : 0;
+    const timer = wait ? setTimeout(() => { stop(); fail(new Error('No answer from skyvaint (' + type + ')')); }, wait) : 0;
     const stop = () => { off(); clearTimeout(timer); };
     send(type, { ...data, token });
   });

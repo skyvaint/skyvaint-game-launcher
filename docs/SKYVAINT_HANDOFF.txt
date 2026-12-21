@@ -1095,6 +1095,9 @@ New or rewritten
   js/feel.js           corner marks and the light under the pointer
   js/tour.js, links.js the tour; the maker's addresses (an empty one is not shown)
   js/launch.js         Saturn, lights, collapse at 3.4 s (MERGE, also in fx.worker.js), then the game
+  js/spin.js           holding a direction keeps the ring spinning, faster and faster, until it is let go
+  StatsFlyout.cs       the panel at the tray: one click opens it, two open skyvaint, never hovering
+  Sampler.cs           drives are read each on its own (Disks); an empty card reader held everything up for 15 s
   Curtain.cs           the screen going black with STARTING, on its own thread, before there is a page. init carries
                        "curtain": true and the page's startup waits for the message "curtain" (6 s at most). The curtain
                        leaves by itself after 18 s whatever happens. Its colours come from skyvaint.look.light, which

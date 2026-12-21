@@ -160,7 +160,7 @@ public sealed partial class MainForm
             Bounds = screen.Bounds;
             BackColor = Color.Black;
             TopMost = true;
-            Text = "Skyvaint launch";
+            Text = "skyvaint launch";
             Controls.Add(view);
         }
         protected override bool ShowWithoutActivation => true;

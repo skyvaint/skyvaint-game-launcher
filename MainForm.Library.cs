@@ -13,7 +13,7 @@ public sealed partial class MainForm
 
     (string name, string path)[] LauncherDirs() => new[]
     {
-        ("Everything Skyvaint keeps", DataSafety.Root),
+        ("Everything skyvaint keeps", DataSafety.Root),
         ("Pictures, GIFs, videos and sounds you picked", MediaDir),
         ("Sign-ins and site data", DataSafety.Engine),
         ("Roblox account sign-ins", DataSafety.RobloxLocal),
@@ -124,11 +124,11 @@ public sealed partial class MainForm
                 var readme = zip.CreateEntry("READ ME.txt");
                 using (var w = new StreamWriter(readme.Open()))
                 {
-                    w.WriteLine("Skyvaint - CONFIG SAVE, " + DateTime.Now);
+                    w.WriteLine("skyvaint - CONFIG SAVE, " + DateTime.Now);
                     w.WriteLine();
                     w.WriteLine("data/  = " + DataSafety.Root + "  (settings, playtime, pictures, sign-ins and site data, backups, logs; caches left out)");
                     w.WriteLine();
-                    w.WriteLine("To bring it back: quit Skyvaint, copy the data folder back to the path above, start Skyvaint.");
+                    w.WriteLine("To bring it back: quit skyvaint, copy the data folder back to the path above, start skyvaint.");
                     if (skipped > 0) w.WriteLine($"{skipped} files were in use and could not be copied.");
                 }
             }

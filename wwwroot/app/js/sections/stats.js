@@ -1,4 +1,4 @@
-// Stats: what Skyvaint Utility can measure, in one place. Your Roblox games as Roblox reports them, what you played, the
+// Stats: what skyvaint utility can measure, in one place. Your Roblox games as Roblox reports them, what you played, the
 // hours you worked and what they are worth, and the PC right now. Every figure is measured, or worked out from data you
 // can check; what cannot be known shows a dash and says why. Nothing here is smoothed or made up.
 import { app } from '../main.js';
@@ -158,7 +158,7 @@ const head = (text, extra = '') => { const n = el(`<h3 class="st-h"><span></span
 const logo = (x, size = 96) => { const u = x.icon || x.cover; return u ? `<span class="st-lg"><img src="${esc(thumb(u, size))}" alt="" loading="lazy" decoding="async" draggable="false"></span>` : `<span class="st-lg none" style="--hue:${hue(x.name)}">${esc((x.name || '?').trim()[0] || '?')}</span>`; };
 
 // ================================================================== the data behind each view
-// ---- play. Skyvaint Utility keeps a total and the last start per game, not each session. For "this week", it keeps
+// ---- play. skyvaint utility keeps a total and the last start per game, not each session. For "this week", it keeps
 // the totals it saw on the first look of each day (in the settings, 120 days at most), so the week is measured from
 // the first look this week and says so. If the shell ever keeps seconds per day (stats[id].days), those are used.
 const played = () => library.all().filter((x) => (x.kind === 'game' || x.kind === 'place') && !x.hidden);
@@ -174,7 +174,7 @@ function weekPlay() {
   const s = log[day], by = new Map(l.map((x) => [x.key, Math.max(0, x.seconds - (s.s[x.key] || 0))]));
   return { total: sum([...by.values()]), by, since: s.at, exact: false };
 }
-const sinceText = (w) => (w.exact ? 'since the week began' : `since ${fmt.iso(w.since) === fmt.iso() ? 'today' : new Date(w.since).toLocaleDateString('en', { weekday: 'long' })} ${fmt.time(w.since)}, when Skyvaint Utility first looked this week`);
+const sinceText = (w) => (w.exact ? 'since the week began' : `since ${fmt.iso(w.since) === fmt.iso() ? 'today' : new Date(w.since).toLocaleDateString('en', { weekday: 'long' })} ${fmt.time(w.since)}, when skyvaint utility first looked this week`);
 
 // ---- work: plain arithmetic from the Work file, the same that Work shows.
 const hoursIn = (a, b) => M.seconds(M.entries(a, b), a, b) / 3600;
@@ -215,7 +215,7 @@ function startPc(paintPc, every = 1000) {
   const tick = async () => {
     if (document.hidden || !f || pcBusy) return; pcBusy = true;
     try { const m = await ask('pcNow', {}, { reply: 'pc', wait: 3000 }); pcErr = ''; samples.push({ ...m, at: Date.now() }); while (samples.length && samples[0].at < Date.now() - WIN - 2000) samples.shift(); }
-    catch { pcErr = 'Skyvaint Utility did not send a reading. This version may not measure the PC for this page yet.'; }
+    catch { pcErr = 'skyvaint utility did not send a reading. This version may not measure the PC for this page yet.'; }
     finally { pcBusy = false; } if (f && !document.hidden) paintPc();
   };
   const memTick = () => { if (!document.hidden) send('memoryNow', { detail: true }); };
@@ -245,7 +245,7 @@ function overview(s) {
   const hero = el('<section class="st-hero"></section>'); s.append(hero);
   // Roblox: everyone in your games right now
   const rb = () => {
-    if (!has('work.games')) return fig({ label: 'Playing your games now', value: null, why: 'Roblox numbers are not read by this version of Skyvaint Utility.', key: 'o-rb' });
+    if (!has('work.games')) return fig({ label: 'Playing your games now', value: null, why: 'Roblox numbers are not read by this version of skyvaint utility.', key: 'o-rb' });
     if (!myGames().length) return fig({ label: 'Playing your games now', value: null, why: 'Add your Roblox games in Work, Games to see them here.', go: () => app.go('work', 'games'), key: 'o-rb' });
     if (!rbx || rbxWait) return fig({ label: 'Playing your games now', value: undefined, sub: 'Asking Roblox…', key: 'o-rb' });
     const g = myGames(), its = g.map(itemOf).filter(Boolean); if (!its.length) return fig({ label: 'Playing your games now', value: null, why: rbx.error || 'Roblox sent nothing for your games.', go: 'roblox', key: 'o-rb' });
@@ -263,18 +263,18 @@ function overview(s) {
   wf.append(cols(Array.from({ length: 7 }, (_, i) => { const t = M.shiftDay(ws, i); return { label: new Date(t).toLocaleDateString('en', { weekday: 'narrow' }), value: t > now ? 0 : M.dayHours(t), tip: dayName(t), on: fmt.iso(t) === fmt.iso() }; }), { h: 3.4, name: 'Hours worked each day this week' }));
   hero.append(wf);
   // Play this week
-  const pf = fig({ label: 'Played this week', value: wk ? wk.total / 3600 : null, say: (v) => v.toFixed(1), unit: 'h', go: 'play', key: 'o-pl', delay: 180, why: 'Skyvaint Utility has not looked at your playtime this week yet.', sub: wk ? esc(sinceText(wk)) : '' });
+  const pf = fig({ label: 'Played this week', value: wk ? wk.total / 3600 : null, say: (v) => v.toFixed(1), unit: 'h', go: 'play', key: 'o-pl', delay: 180, why: 'skyvaint utility has not looked at your playtime this week yet.', sub: wk ? esc(sinceText(wk)) : '' });
   const top = played().filter((x) => x.seconds).sort((a, b) => (wk?.by.get(b.key) || 0) - (wk?.by.get(a.key) || 0) || b.seconds - a.seconds).slice(0, 4);
   if (top.length) pf.append(el(`<span class="st-logos">${top.map((x) => logo(x, 64)).join('')}</span>`));
   hero.append(pf);
   // The PC now
-  const pcf = fig({ label: 'This PC now', value: has('stats.pc') ? undefined : null, unit: '% processor', go: has('stats.pc') ? 'pc' : undefined, key: 'o-pc', delay: 270, why: 'Live PC figures are not sent to this page by this version of Skyvaint Utility.', sub: has('stats.pc') ? 'Reading…' : '' });
-  const trio = el(`<span class="st-trio"><span><small>Graphics</small><b class="num" data-x="gpu">${DASH}</b></span><span><small>Memory</small><b class="num" data-x="ram">${DASH}</b></span><span><small>Skyvaint Utility</small><b class="num" data-x="mb">${DASH}</b></span></span>`); pcf.append(trio); hero.append(pcf);
+  const pcf = fig({ label: 'This PC now', value: has('stats.pc') ? undefined : null, unit: '% processor', go: has('stats.pc') ? 'pc' : undefined, key: 'o-pc', delay: 270, why: 'Live PC figures are not sent to this page by this version of skyvaint utility.', sub: has('stats.pc') ? 'Reading…' : '' });
+  const trio = el(`<span class="st-trio"><span><small>Graphics</small><b class="num" data-x="gpu">${DASH}</b></span><span><small>Memory</small><b class="num" data-x="ram">${DASH}</b></span><span><small>skyvaint utility</small><b class="num" data-x="mb">${DASH}</b></span></span>`); pcf.append(trio); hero.append(pcf);
   const paintPc = () => {
     const x = samples.at(-1), big = $('.st-big', pcf), line = $('.st-s', pcf);
     if (has('stats.pc')) { pcf.classList.toggle('none', !!pcErr && !x); pcf.classList.remove('wait'); big.textContent = x?.cpu != null ? Math.round(x.cpu) : DASH; line.textContent = pcErr && !x ? pcErr : x?.gpuName ? `Busiest card: ${x.gpuName}` : x ? '' : 'Reading…'; }
     $('[data-x=gpu]', trio).textContent = x?.gpu != null ? Math.round(x.gpu) + '%' : DASH; $('[data-x=ram]', trio).textContent = ramPct(x) != null ? Math.round(ramPct(x)) + '%' : DASH;
-    $('[data-x=mb]', trio).textContent = mem?.mb != null ? `${mem.mb} MB` : DASH; $('[data-x=mb]', trio).title = mem?.mb != null ? `Everything Skyvaint Utility runs, added up. Your limit is ${mem.limit || store.own.mem?.limit || 500} MB.` : mem?.why || 'Waiting for the figure';
+    $('[data-x=mb]', trio).textContent = mem?.mb != null ? `${mem.mb} MB` : DASH; $('[data-x=mb]', trio).title = mem?.mb != null ? `Everything skyvaint utility runs, added up. Your limit is ${mem.limit || store.own.mem?.limit || 500} MB.` : mem?.why || 'Waiting for the figure';
   };
   paintPc(); startPc(paintPc, 2000);
 
@@ -293,7 +293,7 @@ function overview(s) {
 
   const mp = el('<div class="st-col"></div>'); mp.append(head('Most played')); band.append(mp);
   const most = played().filter((x) => x.seconds).sort((a, b) => b.seconds - a.seconds).slice(0, 5), mx = most[0]?.seconds || 1;
-  if (!most.length) mp.append(el('<p class="st-none">No playtime yet. It is counted while a game started from Skyvaint Utility runs.</p>'));
+  if (!most.length) mp.append(el('<p class="st-none">No playtime yet. It is counted while a game started from skyvaint utility runs.</p>'));
   most.forEach((x, i) => { const r = el(`<button class="st-r st-glow" data-k="mp-${esc(x.key)}">${fx()}${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b>${meter(x.seconds / mx, '', i)}</span><b class="num">${h1(x.seconds)}<em> h</em></b></button>`); r.onclick = () => launch(x, { go: app.go }); mp.append(r); });
 }
 
@@ -301,7 +301,7 @@ function overview(s) {
 function roblox(s) {
   f.right.append(button('Ask Roblox now', () => refresh(), { quiet: true, ic: 'reload' }));
   const g = myGames(), all = M.W().games || [];
-  if (!all.length) { const e = el('<p class="empty"><b>Which games are yours?</b>Add your Roblox games in Work, Games. Skyvaint Utility then reads who is playing, visits, favourites and likes from Roblox\'s public numbers, once a day for the history.</p>'); e.append(el('<br>'), button('Add a game in Work', () => app.go('work', 'games'), { main: true, ic: 'plus' })); s.append(e); return; }
+  if (!all.length) { const e = el('<p class="empty"><b>Which games are yours?</b>Add your Roblox games in Work, Games. skyvaint utility then reads who is playing, visits, favourites and likes from Roblox\'s public numbers, once a day for the history.</p>'); e.append(el('<br>'), button('Add a game in Work', () => app.go('work', 'games'), { main: true, ic: 'plus' })); s.append(e); return; }
   if (!rbx || rbxWait) { s.append(el('<p class="empty">Asking Roblox…</p>')); loadRbx().then(() => { if (f?.view === 'roblox' && s.isConnected) repaint(); }); return; }
   fresh(); const its = g.map(itemOf).filter(Boolean);
   const hero = el('<section class="st-hero three"></section>'); s.append(hero);
@@ -329,7 +329,7 @@ function roblox(s) {
     r.onclick = () => { sound.play('pick'); const links = M.gameLinks(x); const b = r.getBoundingClientRect(); menu({ x: b.left + 120, y: b.bottom - 8 }, [{ head: it?.name || x.name }, ...links.map(([label, url]) => ({ icon: label === 'Game page' ? 'globe' : 'roblox', label: `Open the ${label.toLowerCase()}`, run: () => openUrl(url) })), ...(x.placeId ? [{ icon: 'code', label: 'Open in Roblox Studio', run: () => send('openStudio', { placeId: x.placeId, universeId: x.universeId }) }] : []), { icon: 'board', label: 'Show it in Work', run: () => app.go('work', 'games') }]); };
     list.append(r);
   });
-  s.append(el(`<p class="st-note">From Roblox's public numbers. Skyvaint Utility keeps one point a day, the last reading of that day, so the lines start on the first day you looked.</p>`));
+  s.append(el(`<p class="st-note">From Roblox's public numbers. skyvaint utility keeps one point a day, the last reading of that day, so the lines start on the first day you looked.</p>`));
 }
 const openUrl = (url) => (has('browser') ? app.go('browser', 'web', { url }) : send('openUrl', { url }));
 
@@ -339,11 +339,11 @@ function play(s) {
   const l = played(), withTime = l.filter((x) => x.seconds), total = sum(withTime, (x) => x.seconds), wk = weekPlay();
   const hero = el('<section class="st-hero"></section>'); s.append(hero);
   hero.append(fig({ label: 'Played in all', value: total / 3600, say: (v) => Math.round(v) + '', unit: 'h', sub: `Across ${fmt.plural(withTime.length, 'game')}` }),
-    fig({ label: 'This week', value: wk ? wk.total / 3600 : null, say: (v) => v.toFixed(1), unit: 'h', delay: 90, why: 'Skyvaint Utility has not looked at your playtime this week yet.', sub: wk ? esc(sinceText(wk)) : '' }));
+    fig({ label: 'This week', value: wk ? wk.total / 3600 : null, say: (v) => v.toFixed(1), unit: 'h', delay: 90, why: 'skyvaint utility has not looked at your playtime this week yet.', sub: wk ? esc(sinceText(wk)) : '' }));
   const fav = withTime.slice().sort((a, b) => b.seconds - a.seconds)[0], last = library.recent(1)[0];
   hero.append(fig({ label: 'Most played', value: fav ? fav.seconds / 3600 : null, say: (v) => Math.round(v) + '', unit: 'h', delay: 180, why: 'No playtime yet.', sub: fav ? esc(fav.name) : '' }),
-    fig({ label: 'Last played', value: last ? Math.max(0, (Date.now() - last.last) / 864e5) : null, say: (v) => (v < 1 ? (v * 24).toFixed(0) : v.toFixed(0)), unit: last && Date.now() - last.last < DAY ? 'hours ago' : 'days ago', delay: 270, why: 'Nothing started from Skyvaint Utility yet.', sub: last ? esc(last.name) : '' }));
-  if (!withTime.length) { s.append(el('<p class="empty"><b>No playtime yet</b>Skyvaint Utility counts the time while a game it started is running, and keeps a total per game.</p>')); return; }
+    fig({ label: 'Last played', value: last ? Math.max(0, (Date.now() - last.last) / 864e5) : null, say: (v) => (v < 1 ? (v * 24).toFixed(0) : v.toFixed(0)), unit: last && Date.now() - last.last < DAY ? 'hours ago' : 'days ago', delay: 270, why: 'Nothing started from skyvaint utility yet.', sub: last ? esc(last.name) : '' }));
+  if (!withTime.length) { s.append(el('<p class="empty"><b>No playtime yet</b>skyvaint utility counts the time while a game it started is running, and keeps a total per game.</p>')); return; }
 
   const band = el('<section class="st-band two"></section>'); s.append(band);
   const left = el('<div class="st-col wide"></div>'); left.append(head('Most played', wk ? `<em>${wk.exact ? 'this week' : 'since the first look this week'} on the right</em>` : '')); band.append(left);
@@ -358,7 +358,7 @@ function play(s) {
   for (const [k, v] of plats) { const i = plats.findIndex((p) => p[0] === k); right.append(el(`<div class="st-leg"><i class="${tones[i % tones.length]}"></i><span class="grow">${esc(PLATFORM[k] || k)}</span><b class="num">${h1(v)}<em> h</em></b><small class="num">${Math.round((v / total) * 100)}%</small></div>`)); }
   right.append(head('Last played'));
   for (const x of library.recent(8)) { const r = el(`<button class="st-r st-glow" data-k="lp-${esc(x.key)}">${fx()}${logo(x, 64)}<span class="grow"><b class="cut">${esc(x.name)}</b><small>${esc(fmt.ago(x.last))}${x.seconds ? `, ${esc(fmt.hours(x.seconds))} in all` : ''}</small></span></button>`); r.onclick = () => launch(x, { go: app.go }); right.append(r); }
-  right.append(el('<p class="st-note">Skyvaint Utility keeps a total and the last start for each game, not each session.</p>'));
+  right.append(el('<p class="st-note">skyvaint utility keeps a total and the last start for each game, not each session.</p>'));
 }
 
 // ================================================================== Work
@@ -400,7 +400,7 @@ function pc(s) {
   s.append(hero);
   const band = el('<section class="st-band two"></section>'), left = el('<div class="st-col wide"></div>'), right = el('<div class="st-col"></div>'); band.append(left, right); s.append(band);
   const cards = el('<div class="st-still"></div>'), drives = el('<div class="st-still"></div>'), own2 = el('<div class="st-still"></div>'), net = el('<div class="st-still"></div>');
-  left.append(head('Graphics cards'), cards, head('Drives'), drives); right.append(head('Skyvaint Utility'), own2, head('Network'), net);
+  left.append(head('Graphics cards'), cards, head('Drives'), drives); right.append(head('skyvaint utility'), own2, head('Network'), net);
   const set = (k, v, line, unit) => { const { n } = F[k]; n.classList.remove('wait'); n.classList.toggle('none', v == null); $('.st-big', n).textContent = v == null ? DASH : v; if (unit !== undefined) $('.st-u', n).textContent = unit; $('.st-s', n).textContent = line; };
   const paintPc = () => {
     const x = samples.at(-1);
@@ -422,7 +422,7 @@ function pc(s) {
       const parts = (mem.parts || []).slice().sort((a, b) => b.mb - a.mb);
       own2.replaceChildren(el(`<div class="st-memo"><b class="num ${mem.mb > lim ? 'warn' : ''}">${mem.mb}</b><span>MB of your ${lim} MB limit</span></div>`), el(`<span class="st-m wide ${mem.mb > lim ? 'ember' : ''}"><i style="--v:${Math.min(1, mem.mb / lim)}"></i></span>`),
         ...parts.map((p) => el(`<div class="st-leg"><span class="grow">${esc(p.name)}</span><b class="num">${p.mb}<em> MB</em></b></div>`)),
-        el(`<p class="st-note">Private working set of every process Skyvaint Utility runs, the figure Task Manager shows.${parts.length ? '' : ' The split by part comes with the next reading.'}</p>`));
+        el(`<p class="st-note">Private working set of every process skyvaint utility runs, the figure Task Manager shows.${parts.length ? '' : ' The split by part comes with the next reading.'}</p>`));
     }
   };
   paintPc(); startPc(paintPc, 1000);

@@ -17,7 +17,7 @@ if not errorlevel 1 (
     call :running || goto closed
     timeout /t 1 /nobreak >NUL
   )
-  echo Skyvaint didn't close. Quit it from the tray, then run this again.
+  echo skyvaint didn't close. Quit it from the tray, then run this again.
   echo Did not close >> build.log
   pause
   exit /b 1
@@ -34,7 +34,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo BUILD OK >> build.log
-echo Build OK, starting Skyvaint.
+echo Build OK, starting skyvaint.
 start "" "%EXE%"
 timeout /t 3 >NUL
 exit /b 0

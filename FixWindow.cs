@@ -25,7 +25,7 @@ sealed class FixWindow : Form
     public FixWindow(bool inApp)
     {
         this.inApp = inApp;
-        Text = "Fix Skyvaint";
+        Text = "Fix skyvaint";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(760, 520);
         MinimumSize = new Size(560, 380);
@@ -45,7 +45,7 @@ sealed class FixWindow : Form
         var top = new Label
         {
             Dock = DockStyle.Top, Height = 58, Padding = new Padding(12, 10, 12, 0),
-            Text = $"This is Skyvaint {Fixer.Text(Fixer.Current)}. Choose a version to go to: the one you use now is kept on this PC, and your settings stay as they are.",
+            Text = $"This is skyvaint {Fixer.Text(Fixer.Current)}. Choose a version to go to: the one you use now is kept on this PC, and your settings stay as they are.",
         };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8), FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
         Button B(string text, Action run) { var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.System }; b.Click += (_, _) => run(); return b; }
@@ -123,7 +123,7 @@ sealed class FixWindow : Form
     void PickBackup()
     {
         var backups = DataSafety.Describe(Path.Combine(DataSafety.Root, "config.json")).OfType<JsonObject>().ToList();
-        if (backups.Count == 0) { Say("No backups yet. One is made each time Skyvaint closes."); return; }
+        if (backups.Count == 0) { Say("No backups yet. One is made each time skyvaint closes."); return; }
         var menu = new ContextMenuStrip();
         foreach (var b in backups.Take(20))
         {
@@ -134,7 +134,7 @@ sealed class FixWindow : Form
                 if (MessageBox.Show(this, $"Put the backup of {at:d MMM HH:mm} back?\n\nWhat you have now is kept as a backup first.", Text, MessageBoxButtons.OKCancel) != DialogResult.OK) return;
                 if (inApp && Restore != null) { Close(); Restore(file); return; }
                 bool ok = DataSafety.Restore(file, Path.Combine(DataSafety.Root, "config.json"), Path.Combine(DataSafety.Root, "state.json"));
-                Say(ok ? "The backup is back. Start Skyvaint." : "That backup could not be read.");
+                Say(ok ? "The backup is back. Start skyvaint." : "That backup could not be read.");
             });
         }
         menu.Show(Cursor.Position);

@@ -139,9 +139,9 @@ static class FirstStart
             }
             StartupGuard.Log("First start: copying from version 3 failed: " + problem);
             var answer = MessageBox.Show(
-                "Skyvaint Utility could not copy your settings from version 3.\n\n" + problem +
+                "skyvaint utility could not copy your settings from version 3.\n\n" + problem +
                 "\n\nThe originals in AppData are unchanged.\n\nRetry: try again (close version 3 first if it is running).\nIgnore: start without them, with empty settings.\nAbort: quit.",
-                "Skyvaint Utility", MessageBoxButtons.AbortRetryIgnore, MessageBoxIcon.Warning);
+                "skyvaint utility", MessageBoxButtons.AbortRetryIgnore, MessageBoxIcon.Warning);
             if (answer == DialogResult.Retry) continue;
             if (answer == DialogResult.Ignore)
             {
@@ -288,7 +288,7 @@ static class FirstStart
 
         public ImportWindow()
         {
-            Text = "Skyvaint Utility";
+            Text = "skyvaint utility";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.FromArgb(2, 3, 7);

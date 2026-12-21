@@ -142,7 +142,7 @@ public sealed partial class MainForm
             StartPosition = FormStartPosition.Manual;
             Bounds = screen.Bounds;
             BackColor = Color.Black;
-            Text = "Skyvaint wallpaper";
+            Text = "skyvaint wallpaper";
             Controls.Add(view);
         }
 

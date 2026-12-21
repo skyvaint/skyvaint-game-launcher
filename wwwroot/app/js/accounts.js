@@ -18,7 +18,7 @@ export const about = {
   roblox: (a) => `@${a.username}${a.lastPlayed ? `, played ${fmt.ago(a.lastPlayed)}` : ''}`,
 };
 
-// ---- Epic. Skyvaint never sees a password: you sign in on Epic's own window, and the sign-in it leaves is kept.
+// ---- Epic. skyvaint never sees a password: you sign in on Epic's own window, and the sign-in it leaves is kept.
 async function saveEpic(known = '') {
   if (store.epic.installed === false) return toast('The Epic Games Launcher is not on this PC', 'bad');
   const v = await question({ title: 'Name this Epic account', text: 'Whoever the Epic Games Launcher is signed in as right now is saved under this name.', fields: [{ key: 'name', label: 'Name', value: known, hint: 'Main', need: true }], ok: 'Save it' });

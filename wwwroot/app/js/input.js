@@ -45,7 +45,7 @@ addEventListener('pointermove', (e) => {
   const now = performance.now(); if (now - mt > 250) mx = 0; mt = now; mx += Math.abs(e.movementX) + Math.abs(e.movementY); if (mx > 14) device('mouse');
 }, { passive: true });
 
-// Controllers: looked at every frame only while one is connected and Skyvaint is in front.
+// Controllers: looked at every frame only while one is connected and skyvaint is in front.
 const held = {}; let pads = 0, loop = 0, last = 0;
 function poll(now) {
   loop = 0; if (!pads || document.hidden || !document.hasFocus()) return;

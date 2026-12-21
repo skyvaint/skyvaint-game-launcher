@@ -40,6 +40,8 @@ export const fx = {
   // A game starts: Saturn at x, y with radius r, then the lights. launchEnd when that screen goes away.
   launch(x, y, r) { worker?.postMessage({ t: 'launch', x, y, r }); },
   launchEnd() { worker?.postMessage({ t: 'launchEnd' }); },
+  // The ring is running by itself (spin.js): 0 to 1.
+  charge(v) { worker?.postMessage({ t: 'charge', v }); },
   // How loud the PC is, while the sky follows the music.
   level(v) { worker?.postMessage({ t: 'level', v }); },
   get gpu() { return document.body.classList.contains('gpu'); },

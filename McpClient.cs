@@ -54,7 +54,7 @@ public sealed class McpRpcException(int code, string message, JsonNode? data) : 
 public sealed class McpClient : IDisposable
 {
     public const string Classic = "2025-11-25", Stateless = "2026-07-28";
-    public static string ClientName = "Skyvaint Utility";
+    public static string ClientName = "skyvaint utility";
     public static string ClientVersion = typeof(McpClient).Assembly.GetName().Version?.ToString(3) ?? "4.0.0";
 
     public McpServerDef Def { get; private set; }
@@ -359,7 +359,7 @@ public sealed class McpClient : IDisposable
         return ex switch
         {
             McpRpcException r => $"{r.Message} (error {r.Code})",
-            HttpRequestException h when h.StatusCode == HttpStatusCode.Unauthorized => "The server wants a sign-in (401). Sign in from the app it belongs to; Skyvaint Utility cannot do that yet.",
+            HttpRequestException h when h.StatusCode == HttpStatusCode.Unauthorized => "The server wants a sign-in (401). Sign in from the app it belongs to; skyvaint utility cannot do that yet.",
             HttpRequestException h when h.StatusCode == HttpStatusCode.Forbidden => "The server said no (403).",
             HttpRequestException h when h.StatusCode != null => $"The server answered {(int)h.StatusCode.Value} {h.StatusCode.Value}.",
             HttpRequestException h => "The server could not be reached: " + h.Message,
@@ -833,7 +833,7 @@ public static class McpDiscovery
         d.Cwd = X(s["cwd"]?.ToString() ?? folder ?? "");
         foreach (var kv in (s["env"] as JsonObject) ?? []) d.Env[kv.Key] = X(kv.Value?.ToString());
         foreach (var kv in (s["headers"] as JsonObject) ?? []) d.Headers[kv.Key] = X(kv.Value?.ToString());
-        if (s["envFile"]?.ToString() is { Length: > 0 } envFile) problems.Add("it reads an envFile, which Skyvaint Utility does not read");
+        if (s["envFile"]?.ToString() is { Length: > 0 } envFile) problems.Add("it reads an envFile, which skyvaint utility does not read");
         if (d.Kind == "stdio" && d.Command == "") problems.Add("it has no command");
         if (d.Kind != "stdio" && !Uri.TryCreate(d.Url, UriKind.Absolute, out _)) problems.Add("its address is not a full URL");
         if (problems.Count > 0) d.Problem = "Cannot start as set up: " + string.Join("; ", problems.Distinct()) + ".";

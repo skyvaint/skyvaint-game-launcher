@@ -15,7 +15,8 @@
     <RootNamespace>Skyvaint</RootNamespace>
     <!-- The version lives here and nowhere else: the window, the page, the updater and the log all read it. -->
     <AssemblyName>Skyvaint</AssemblyName>
-    <Product>Skyvaint</Product>
+    <Product>skyvaint utility</Product>
+    <AssemblyTitle>skyvaint utility</AssemblyTitle>
     <Version>4.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The data folder and older versions sit beside the project when it runs from bin\; they are not part of it. -->

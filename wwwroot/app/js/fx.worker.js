@@ -11,7 +11,7 @@ const waves = [], comets = [null, null]; let nextComet = 2;
 const pl = { on: false, cx: 0, cy: 0, r: 0, tilt: -0.157, turn: 0, turnS: 0, form: 0 };
 const ctr = { x: 0, y: 0, r: 1, k: 0, s: 0 };
 const warp = { x: 0, y: 0, a: 0, want: 0, t: 0 }, pulse = { r: 0, a: 0 };
-let level = 0, levelS = 0;
+let level = 0, levelS = 0, charge = 0; // charge: the ring running away (spin.js), 0 to 1
 
 // ---------------------------------------------------------------------------------------------------- shaders
 const V = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n';
@@ -224,6 +224,7 @@ function advance(dt, real = dt) {
   for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.r = 14 + (1 - exp(-w.t * 1.9)) * H * (w.big ? 0.95 : 0.5); w.a = max(0, 1 - w.t / (w.big ? 1.25 : 0.85)) ** 1.5 * (w.big ? 1 : 0.7); if (w.a <= 0.004) waves.splice(i, 1); }
   if (pulse.a > 0) { pulse.r += dt * (3 + pulse.r * 1.9); pulse.a = max(0, pulse.a - dt * 0.85); }
   warp.want = cfg.place === 'send' && !(seq && seq.t < MERGE + 0.1) ? 0.75 : max(0, warp.want - dt * 1.7); warp.a += (warp.want - warp.a) * e(warp.want > warp.a ? 9 : 5); warp.t += dt * (0.35 + warp.a * 1.3);
+  if (charge > 0 && !seq) { warp.x = ctr.x; warp.y = ctr.y; warp.want = max(warp.want, charge * charge * 0.5); levelS = max(levelS, charge); if (pulse.a < 0.15) { pulse.r = 1; pulse.a = 0.3 + charge * 0.7; } }
   nextComet -= dt; if (nextComet <= 0 && cfg.level === 'full' && wt[3] > 0.3) {
     const i = comets[0] ? 1 : 0, s = random() < 0.5 ? -1 : 1; nextComet = 2.5 + random() * 5; // near an edge, flying out of the picture
     if (!comets[i]) comets[i] = { x: W * (0.5 + s * (0.22 + random() * 0.2)), y: H * random() * 0.55, vx: s * H * (0.75 + random() * 0.5), vy: H * (0.28 + random() * 0.3), t: 0, life: 0.9 + random() * 0.5, len: 0.16 + random() * 0.14 };
@@ -309,6 +310,7 @@ onmessage = ({ data: m }) => {
     case 'launchEnd': if (seq) { pl.turn = pl.turnS = seq.turn; if (seq.t < MERGE + 0.2) { ctr.k = 0; wt[2] = 0; } seq = null; pl.form = 1; } break;
     case 'pulse': pulse.r = 1; pulse.a = m.a; break;
     case 'warp': warp.x = m.x; warp.y = m.y; warp.want = m.a || 1; break;
+    case 'charge': charge = m.v; break;
     case 'level': level = min(1, m.v || 0); break;
     case 'run': on = !!m.on; if (on) go(); else { cancelAnimationFrame(raf); raf = 0; } break;
     case 'pointer': if (ptr.x < -999) { ptr.sx = m.x; ptr.sy = m.y; } ptr.x = m.x; ptr.y = m.y; break;

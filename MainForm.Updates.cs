@@ -209,7 +209,7 @@ public sealed partial class MainForm
                 if (newer && !manual && UpdFlag("notify", true) && tag != UpdText("skipped") && tag != notifiedTag)
                 {
                     notifiedTag = tag;
-                    tray.ShowBalloonTip(8000, "Skyvaint Utility " + VersionText(best.v!) + " is out", "Open Settings → UPDATES to see what's new and update.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(8000, "skyvaint utility " + VersionText(best.v!) + " is out", "Open Settings → UPDATES to see what's new and update.", ToolTipIcon.Info);
                     Send(new JsonObject { ["type"] = "updateAvailable", ["version"] = VersionText(best.v!), ["tag"] = tag });
                 }
             }
@@ -288,7 +288,7 @@ public sealed partial class MainForm
                 root = Directory.GetFiles(unpacked, name, SearchOption.AllDirectories).Select(f => Path.GetDirectoryName(f)).FirstOrDefault();
                 if (root != null) { exeName = name; break; }
             }
-            if (root == null || exeName == null) throw new Exception("the download doesn't contain Skyvaint");
+            if (root == null || exeName == null) throw new Exception("the download doesn't contain skyvaint");
             var target = AppContext.BaseDirectory.TrimEnd('\\');
             var script = Path.Combine(work, "apply.cmd");
             int pid = Environment.ProcessId;

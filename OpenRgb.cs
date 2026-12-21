@@ -29,7 +29,7 @@ public sealed class OpenRgb : IDisposable
         var task = tcp.ConnectAsync(host, port);
         if (!task.Wait(1500) || !tcp.Connected) throw new IOException("OpenRGB isn't answering. Open OpenRGB and start its SDK server (SDK Server tab → Start Server).");
         net = tcp.GetStream();
-        Send(0, SetClientName, Encoding.ASCII.GetBytes("Skyvaint Game Launcher\0"));
+        Send(0, SetClientName, Encoding.ASCII.GetBytes("skyvaint utility\0"));
         Send(0, RequestProtocolVersion, BitConverter.GetBytes(ClientProtocol));
         var (_, _, ver) = Receive(RequestProtocolVersion);
         protocol = Math.Min(ClientProtocol, ver.Length >= 4 ? BitConverter.ToUInt32(ver, 0) : 0);

@@ -343,7 +343,7 @@ sealed class SidePanel : Panel
         var screen = Screen.FromControl(this).WorkingArea;
         ownWindow = new Form
         {
-            Text = "Skyvaint browser", StartPosition = FormStartPosition.Manual, BackColor = bg, Icon = owner.Icon,
+            Text = "skyvaint browser", StartPosition = FormStartPosition.Manual, BackColor = bg, Icon = owner.Icon,
             Bounds = new Rectangle(screen.Left + screen.Width / 6, screen.Top + screen.Height / 8, screen.Width * 2 / 3, screen.Height * 3 / 4),
         };
         // Closing the window puts the browser back beside HOME (hidden until you open it again).

@@ -1532,7 +1532,7 @@ public sealed partial class MainForm : Form
 		this.wake = wake;
 		this.background = background;
 		this.dev = dev;
-		Text = "Skyvaint Utility";
+		Text = "skyvaint utility";
 		base.FormBorderStyle = FormBorderStyle.None;
 		base.StartPosition = FormStartPosition.Manual;
 		BackColor = Color.FromArgb(7, 5, 5);
@@ -2989,7 +2989,7 @@ public sealed partial class MainForm : Form
 		menu.Opening += delegate
 		{
 			menu.Items.Clear();
-			Add(menu, "Open Skyvaint", delegate
+			Add(menu, "Open skyvaint", delegate
 			{
 				SetMode("home");
 			}, bold: true);
@@ -3025,19 +3025,23 @@ public sealed partial class MainForm : Form
 				Add(menu, "Stop the timer" + (timerText != "" ? ": " + timerText : ""), delegate { Send(new JsonObject { ["type"] = "timerStop" }); });
 			}
 			// The same versions and repairs as Extras, Fix, for when the page does not start.
-			Add(menu, "Fix Skyvaint Utility…", OpenFixWindow);
+			Add(menu, "Fix skyvaint utility…", OpenFixWindow);
 			Add(menu, "Quit", Quit);
 		};
 		tray.Icon = MakeIcon(32);
-		tray.Text = "Skyvaint Utility";
+		tray.Text = "skyvaint utility";
 		tray.ContextMenuStrip = menu;
 		tray.Visible = true;
 		tray.MouseClick += delegate(object? _, MouseEventArgs e)
 		{
-			if (e.Button == MouseButtons.Left)
-			{
-				SetMode("home");
-			}
+			// One click: the panel. Two: straight in.
+			if (e.Button == MouseButtons.Left) TrayStats();
+		};
+		tray.MouseDoubleClick += delegate(object? _, MouseEventArgs e)
+		{
+			if (e.Button != MouseButtons.Left) return;
+			HideFlyout();
+			SetMode("home");
 		};
 	}
 

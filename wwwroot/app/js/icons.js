@@ -1,4 +1,4 @@
-// Line icons, 24 units, drawn by hand for Skyvaint. `f` marks a filled part.
+// Line icons, 24 units, drawn by hand for skyvaint. `f` marks a filled part.
 const P = {
   back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.500',
   dots: '<circle class="f" cx="5" cy="12" r="1.6"/><circle class="f" cx="12" cy="12" r="1.6"/><circle class="f" cx="19" cy="12" r="1.6"/>', play: '<path class="f" d="M7 4.800v14.400L19.500 12z"/>', stop: '<rect class="f" x="6" y="6" width="12" height="12" rx="1.500"/>', pause: '<rect class="f" x="6" y="5" width="4" height="14" rx="1"/><rect class="f" x="14" y="5" width="4" height="14" rx="1"/>',

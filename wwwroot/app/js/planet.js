@@ -8,7 +8,7 @@ import { sky } from './sky.js';
 
 const { sin, cos, PI, min, max, abs } = Math;
 const TILT = -9 * PI / 180;
-let box = null, list = [], chosen = 0, turn = 0, want = 0, raf = 0, last = 0, t = 0, geo = null, points = new WeakMap(), on = false;
+let box = null, list = [], chosen = 0, turn = 0, want = 0, raf = 0, last = 0, t = 0, geo = null, points = new WeakMap(), on = false, free = false;
 
 function build(home) {
   if (box) return box;
@@ -54,6 +54,7 @@ function place() {
 function frame(now) {
   raf = 0; if (!on) return; const dt = min(0.05, (now - last) / 1000); last = now; t += dt;
   // Critically damped toward the chosen word, so a quick change of mind never jumps.
+  if (free) { place(); raf = requestAnimationFrame(frame); return; } // spin.js turns it
   const n = list.length; let d = want - turn; d = ((d % n) + n * 1.5) % n - n / 2; turn += d * min(1, dt * 7.5); if (abs(d) < 0.0005) turn = want;
   place(); raf = requestAnimationFrame(frame);
 }
@@ -69,7 +70,10 @@ export const planet = {
     measure(); place(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     if (enter) fx.planet({ enter: true }); this.formAll(enter ? 1250 : 700);
   },
-  hide() { on = false; cancelAnimationFrame(raf); raf = 0; if (box) box.hidden = true; fx.planet({ on: false }); },
+  // Turned by hand, as far as you like; rest() lets it settle on the nearest word and says which.
+  spin(by) { free = true; turn += by; want = turn; },
+  rest() { if (free) { free = false; const n = max(1, list.length); want = Math.round(turn); chosen = ((want % n) + n) % n; } return chosen; },
+  hide() { on = false; free = false; cancelAnimationFrame(raf); raf = 0; if (box) box.hidden = true; fx.planet({ on: false }); },
   off(home) { this.hide(); home.classList.remove('orbit'); document.body.classList.remove('planet'); sky.bare(false); for (const w of list) { w.style.transform = w.style.opacity = w.style.zIndex = w.style.filter = ''; } list = []; },
   // Turning past words is quick and light: the ring carries them round and a faint wave follows. A click makes more of
   // it (strong): the old word flies apart and the new one is made of its light.

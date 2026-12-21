@@ -129,7 +129,7 @@ public sealed partial class MainForm
             if (j["zoom"] is JsonObject z) foreach (var (k, v) in z) if (v is JsonValue n && n.TryGetValue<double>(out var d)) brZoom[k] = d;
             if (j["icons"] is JsonObject ic) foreach (var (k, v) in ic) if (v?.ToString() is { Length: > 0 } s) brIcons[k] = s;
             foreach (var d in (j["downloads"] as JsonArray)?.OfType<JsonObject>() ?? [])
-                brDownloads.Add(new BrDownload { Id = d["id"]?.ToString() ?? "d" + (++brSeq), Name = d["name"]?.ToString() ?? "", Path = d["path"]?.ToString() ?? "", Url = d["url"]?.ToString() ?? "", State = d["state"]?.ToString() is "done" ? "done" : "failed", Why = d["why"]?.ToString() is { Length: > 0 } w ? w : "Stopped when Skyvaint closed", Done = d["done"]?.GetValue<long>() ?? 0, Total = d["total"]?.GetValue<long>() ?? 0 });
+                brDownloads.Add(new BrDownload { Id = d["id"]?.ToString() ?? "d" + (++brSeq), Name = d["name"]?.ToString() ?? "", Path = d["path"]?.ToString() ?? "", Url = d["url"]?.ToString() ?? "", State = d["state"]?.ToString() is "done" ? "done" : "failed", Why = d["why"]?.ToString() is { Length: > 0 } w ? w : "Stopped when skyvaint closed", Done = d["done"]?.GetValue<long>() ?? 0, Total = d["total"]?.GetValue<long>() ?? 0 });
             if (BrBool("restore", true))
             {
                 foreach (var t in (j["tabs"] as JsonArray)?.OfType<JsonObject>() ?? [])
@@ -1092,7 +1092,7 @@ public sealed partial class MainForm
             brDownloads.Add(new BrDownload { Id = "d" + (++brSeq), Name = Path.GetFileName(path), Path = path, Url = t.Url, State = "done", Done = png.Length, Total = png.Length });
             BrDlSoon();
             BrSaveSoon();
-            Send(new JsonObject { ["type"] = "notice", ["ok"] = true, ["text"] = "Saved in Pictures, Skyvaint" });
+            Send(new JsonObject { ["type"] = "notice", ["ok"] = true, ["text"] = "Saved in Pictures, skyvaint" });
         }
         catch (Exception ex)
         {

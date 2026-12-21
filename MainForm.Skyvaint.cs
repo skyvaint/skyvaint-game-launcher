@@ -612,7 +612,7 @@ public sealed partial class MainForm
             try
             {
                 int n = AppIcon.ReaimShortcuts(Path.Combine(AppContext.BaseDirectory, "SkyvaintGameLauncher.exe"), Environment.ProcessPath ?? "");
-                if (n > 0) StartupGuard.Log($"{n} shortcut{(n == 1 ? "" : "s")} to version 3 now start Skyvaint.");
+                if (n > 0) StartupGuard.Log($"{n} shortcut{(n == 1 ? "" : "s")} to version 3 now start skyvaint.");
             }
             catch (Exception ex) { StartupGuard.Log("Old shortcuts", ex); }
         });

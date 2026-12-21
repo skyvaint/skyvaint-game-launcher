@@ -71,7 +71,7 @@ export function adding(at, done) {
   menu(at, [
     { icon: 'search', label: 'From the Start menu', run: async () => { const x = await startMenu(); if (x) done(x); } }, { icon: 'file', label: 'A program', sub: 'Any .exe or shortcut', run: async () => { const f = await ask('pickFile', { kind: 'exe' }, { reply: 'filePicked', wait: 0 }); if (f.path) done({ kind: 'app', name: f.title || f.name, target: f.path, process: f.process || '', icon: f.icon || '' }); } },
     { icon: 'pad', label: 'One of my games', run: async () => { const x = await shelf(); if (x) done(asItem(x)); } }, { icon: 'roblox', label: 'A Roblox game', sub: 'By name or link', run: async () => { const x = await askRoblox(); if (x) done(x); } }, { icon: 'globe', label: 'A website', run: async () => { const x = await askSite(); if (x) done(x); } },
-    { icon: 'folder', label: 'A folder', run: async () => { const f = await ask('pickFile', { kind: 'folder' }, { reply: 'filePicked', wait: 0 }); if (f.path) done({ kind: 'app', name: f.name || f.path.split('\\').pop(), target: f.path, icon: '' }); } }, { icon: 'home', label: 'Skyvaint Utility', run: () => done({ kind: 'home', name: 'Skyvaint Utility', icon: '' }) },
+    { icon: 'folder', label: 'A folder', run: async () => { const f = await ask('pickFile', { kind: 'folder' }, { reply: 'filePicked', wait: 0 }); if (f.path) done({ kind: 'app', name: f.name || f.path.split('\\').pop(), target: f.path, icon: '' }); } }, { icon: 'home', label: 'skyvaint utility', run: () => done({ kind: 'home', name: 'skyvaint utility', icon: '' }) },
   ]);
 }
 const from = (title, list) => new Promise((done) => {
@@ -111,7 +111,7 @@ async function create(k) {
 }
 async function addSkin(only) {
   if (!skins) skins = await ask('rmList', {}, { wait: 15000 }).catch(() => ({ skins: [] }));
-  const l = []; for (const s of skins.skins || []) for (const f of s.files) if (!only || s.config.split('\\')[0].toLowerCase() === String(only).toLowerCase()) l.push({ name: s.config + (s.files.length > 1 ? `, ${f.replace(/\.ini$/i, '')}` : ''), sub: s.own ? 'In Skyvaint Utility' : 'From Rainmeter', value: { path: `${s.dir}\\${f}`, name: s.config } });
+  const l = []; for (const s of skins.skins || []) for (const f of s.files) if (!only || s.config.split('\\')[0].toLowerCase() === String(only).toLowerCase()) l.push({ name: s.config + (s.files.length > 1 ? `, ${f.replace(/\.ini$/i, '')}` : ''), sub: s.own ? 'In skyvaint utility' : 'From Rainmeter', value: { path: `${s.dir}\\${f}`, name: s.config } });
   const extra = [{ name: 'Bring in a .rmskin file', sub: 'No Rainmeter needed', value: 'import' }, { name: 'A skin file (.ini)', sub: 'Anywhere on this PC', value: 'ini' }], s = await from('Rainmeter skin', only ? l : [...extra, ...l]); if (!s) return;
   if (s === 'import') { const f = await ask('pickFile', { kind: 'rmskin' }, { reply: 'filePicked', wait: 0 }); if (f.path) { skins = null; send('rmImport', { path: f.path }); } return; }
   let use = s; if (s === 'ini') { const f = await ask('pickFile', { kind: 'rmini' }, { reply: 'filePicked', wait: 0 }); if (!f.path) return; use = { path: f.path, name: f.name.replace(/\.ini$/i, '') }; }
@@ -147,7 +147,7 @@ function editor(w, again) {
 }
 // What a widget shows, by its kind.
 function shows(w, K, again) {
-  const when = { time: ['Time', 'Empty writes it like the rest of Skyvaint Utility. HH:mm, h:mm tt, HH:mm:ss'], date: ['Date', 'dddd is Monday, d is 7, MMMM is December, yyyy is 2026'] }, layout = (l) => pick(K('layout', ''), 'Layout', '', l, { many: 3 });
+  const when = { time: ['Time', 'Empty writes it like the rest of skyvaint utility. HH:mm, h:mm tt, HH:mm:ss'], date: ['Date', 'dddd is Monday, d is 7, MMMM is December, yyyy is 2026'] }, layout = (l) => pick(K('layout', ''), 'Layout', '', l, { many: 3 });
   switch (w.kind) {
     case 'clock': return [['What it shows', [layout([['', 'Digits'], ['stacked', 'Hours over minutes'], ['minimal', 'Only the time'], ['analog', 'With hands']]), flip(K('clock24', true), '24 hours'), flip(K('seconds', false), 'Seconds'), flip(K('showDate', true), 'The date'), words(K('dateFormat', ''), 'How the date is written', when.date[1], 'dddd, d MMMM'), words(K('timeFormat', ''), 'How the time is written', when.time[1], 'Automatic')]]];
     case 'music': return [['What it shows', [layout([['', 'Cover, song and buttons'], ['compact', 'One line'], ['cover', 'A big cover']])]]];
@@ -178,7 +178,7 @@ function skin(w, again) {
   const hex = (v) => { v = String(v).trim(); return v.includes(',') ? '#' + v.split(',').slice(0, 3).map((n) => Math.max(0, Math.min(255, +n || 0)).toString(16).padStart(2, '0')).join('') : '#' + v.slice(0, 6).toLowerCase(); }, unhex = (h, was) => { was = String(was).trim(); const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); if (was.includes(',')) { const p = was.split(','); return c.join(',') + (p.length > 3 ? ',' + p[3].trim() : ''); } return h.slice(1).toUpperCase() + (was.length === 8 ? was.slice(6) : ''); };
   return ['The skin', [
     own(w.skinName || 'Skin', [meta.Author && `By ${meta.Author}`, meta.Version && `version ${meta.Version}`].filter(Boolean).join(', ') || w.skin, () => [button('Edit its file', () => send('rmEdit', { path: w.skin }), { quiet: true }), button('Its folder', () => send('rmFolder', { path: w.skin }), { quiet: true }), button('Read it again', () => { delete skinVars[w.skin]; w.rev = (w.rev || 0) + 1; widgets.keep(); again(); })]),
-    ...(m?.unsupported?.length ? [el(`<p class="note">Parts Skyvaint Utility does not run, so they stay empty: ${esc(m.unsupported.join(', '))}.</p>`)] : []), ...(m?.error ? [el(`<p class="note bad">${esc(m.error)}</p>`)] : []),
+    ...(m?.unsupported?.length ? [el(`<p class="note">Parts skyvaint utility does not run, so they stay empty: ${esc(m.unsupported.join(', '))}.</p>`)] : []), ...(m?.error ? [el(`<p class="note bad">${esc(m.error)}</p>`)] : []),
     ...(m?.vars || []).map((v) => { const now = () => mine[v.name] ?? v.value, put = (x) => { if (x === v.value) delete mine[v.name]; else mine[v.name] = x; widgets.keep(); }; return isColour(v.value) ? colour({ get: () => hex(now()), set: (h) => put(unhex(h, now())), std: hex(v.value) }, v.name) : words({ get: () => String(now()), set: put, std: v.value }, v.name, '', v.value); }),
   ]];
 }

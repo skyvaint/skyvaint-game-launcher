@@ -35,7 +35,8 @@ sealed class Curtain
             var own = config?["skyvaint"];
             if (own?["boot"]?["kind"]?.ToString() == "off" || own?["look"]?["motion"]?.ToString() == "off") return;
             if (own?["look"]?["motion"]?.ToString() == "auto" && !SystemInformation.UIEffectsEnabled) return;
-            Current = new Curtain(Where(config, state), Colour(own?["look"]?["light"]?[0] ?? config?["theme"]?["accent"], "#28c8ff"), Colour(own?["look"]?["light"]?[1] ?? config?["theme"]?["accent2"], "#9b7bff"));
+            var (accent, extra) = Colours(config);
+            Current = new Curtain(Where(config, state), accent, extra);
         }
         catch (Exception ex) { StartupGuard.Log("Curtain", ex); Current = null; }
     }
@@ -52,6 +53,13 @@ sealed class Curtain
         Screen? named(string? n) => n == null ? null : all.FirstOrDefault(s => s.DeviceName.Equals(n, StringComparison.OrdinalIgnoreCase));
         var choice = config?["behavior"]?["screen"]?.ToString() ?? "cursor";
         return choice switch { "cursor" => here, "last" => named(state?["screen"]?.ToString()) ?? here, "primary" => Screen.PrimaryScreen ?? here, _ => named(choice) ?? Screen.PrimaryScreen ?? here };
+    }
+
+    /// <summary>The two colours of the theme in use, as the page saved them.</summary>
+    internal static (Color accent, Color extra) Colours(JsonObject? config)
+    {
+        var light = config?["skyvaint"]?["look"]?["light"] as JsonArray;
+        return (Colour(light is { Count: > 0 } ? light[0] : config?["theme"]?["accent"], "#28c8ff"), Colour(light is { Count: > 1 } ? light[1] : config?["theme"]?["accent2"], "#9b7bff"));
     }
 
     static Color Colour(JsonNode? from, string otherwise)
@@ -182,6 +190,8 @@ sealed class Curtain
         readonly float cosT = MathF.Cos(Tilt * MathF.PI / 180), sinT = MathF.Sin(Tilt * MathF.PI / 180);
         readonly Font font;
         readonly Color accent, extra;
+        /// <summary>Off for the planet alone (the panel at the tray).</summary>
+        public bool Word = true;
 
         public Saturn(int w, int h, Color accent, Color extra)
         {
@@ -275,7 +285,7 @@ sealed class Curtain
             if (k > 0 && k < 1) { float q = r * 1.4f + (float)go * (w * 0.49f - r * 1.4f); using var wave = new Pen(Color.FromArgb((int)(190 * Math.Pow(1 - go, 0.8)), Mix(accent, Color.White, 0.4)), h * 0.004f * (float)(1.6 - k)); g.DrawEllipse(wave, -q, -q * Flat, q * 2, q * 2 * Flat); }
             g.Restore(keep); g.Flush(FlushIntention.Sync);
             Ring(px, t, k, back: false);
-            Word(g, t, k);
+            if (Word) Letters(g, t, k);
         }
 
         static void Stamp(Graphics g, Bitmap b, float size, float alpha)
@@ -303,7 +313,7 @@ sealed class Curtain
             }
         }
 
-        void Word(Graphics g, double t, double k)
+        void Letters(Graphics g, double t, double k)
         {
             const string text = "STARTING"; float gap = h * (0.026f + 0.05f * (float)Ease(k)), y = h * 0.80f;
             using var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap };
