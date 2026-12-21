@@ -10,9 +10,10 @@ import { sky } from '../sky.js';
 import { library, PLATFORM, thumb, hue } from '../library.js';
 import { start as launch } from '../launch.js';
 import * as M from '../work-model.js';
+import * as T from '../trophies.js';
 import { $, el, esc, fmt, button, menu, still } from '../ui.js';
 
-const VIEWS = [['overview', 'Overview'], ['roblox', 'Roblox games'], ['play', 'Play'], ['work', 'Work'], ['pc', 'PC']];
+const VIEWS = [['overview', 'Overview'], ['roblox', 'Roblox games'], ['play', 'Play'], ['trophies', 'Trophies'], ['work', 'Work'], ['pc', 'PC']];
 // Roblox numbers need the shell's robloxStats (work.games); live PC figures need its pcNow (stats.pc).
 const shown = () => VIEWS.filter(([v]) => (v !== 'roblox' || has('work.games')) && (v !== 'pc' || has('stats.pc')));
 const DAY = 864e5, WIN = 60e3, DASH = '—';
@@ -64,7 +65,13 @@ function paint(view, body) {
   const s = el(`<div class="scroll st ${quiet ? 'st-still' : ''}"></div>`); body.append(s);
   if (!store.work) { s.append(el('<p class="empty">Reading your work file…</p>')); loadWork().then(() => { if (f?.view === view && s.isConnected) f.show(view); }); return; }
   snap(); if (!activity) wantActivity();
-  ({ overview, roblox, play, work, pc })[view](s);
+  ({ overview, roblox, play, trophies, work, pc })[view](s);
+}
+// What you earned, and how far the rest is (trophies.js).
+function trophies(s) {
+  T.check(!store.own.trophiesWork); const t = T.state(), left = t.list.filter((x) => !x.got).sort((a, b) => b.part - a.part), say = (x) => (x.unit === 'less' ? (x.value ? `${Math.round(x.value)} ms so far` : 'Not tried yet') : `${x.unit === 'h' ? Math.floor(x.value * 10) / 10 : Math.floor(x.value)} of ${x.goal.toLocaleString('en')}${x.unit === 'h' ? ' hours' : ''}`);
+  s.append(el(`<header class="tro-h">${T.medal('saturn', 'star', t.all)}<div><h2><b class="num">${t.got}</b> of ${t.list.length}</h2><p>${t.all ? 'Every trophy there is. The ring is yours.' : left[0] ? `Next up: <b>${esc(left[0].name)}</b>. ${esc(left[0].what)}, ${esc(say(left[0]))}.` : ''}</p><div class="tro-bar"><i style="--v:${t.got / t.list.length}"></i></div></div><div class="tro-k">${['comet', 'moon', 'sun'].map((r) => `<span style="--m:${T.RANK[r][1]}"><b class="num">${t.list.filter((x) => x.rank === r && x.got).length}</b>${T.RANK[r][0]}</span>`).join('')}</div></header>`));
+  for (const g of [...new Set(t.list.map((x) => x.group))]) { s.append(el(`<h3 class="sec"><span>${g}</span></h3>`)); const l = el('<div class="tro-l"></div>'); t.list.filter((x) => x.group === g).forEach((x, i) => l.append(el(`<div class="tro ${x.got ? 'got' : ''}" style="--i:${i};--m:${T.RANK[x.rank][1]}">${T.medal(x.rank, x.ic, x.got)}<span class="grow"><b>${esc(x.name)}</b><small>${esc(x.what)}</small>${x.got ? `<small class="when">${x.when ? new Date(x.when).toLocaleDateString('en', { dateStyle: 'medium' }) : 'Earned'}</small>` : `<span class="tro-bar"><i style="--v:${x.part}"></i></span><small class="when num">${esc(say(x))}</small>`}</span></div>`))); s.append(l); }
 }
 function repaint() {
   if (!f || !root) return; const s = $('.st', root), top = s ? s.scrollTop : 0, k = document.activeElement?.closest?.('[data-k]')?.dataset.k;

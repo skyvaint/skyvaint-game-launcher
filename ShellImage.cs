@@ -100,6 +100,20 @@ internal static class ShellImage
 		}
 	}
 
+	/// <summary>The small picture Explorer shows for a file (a video's frame, a photo made small), as a PNG; null when it has none.</summary>
+	public static byte[]? Small(string file, int size)
+	{
+		try
+		{
+			using Bitmap? bmp = Get(file, size, ThumbnailOnly | BiggerSizeOk, alpha: file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase));
+			if (bmp == null) return null;
+			using var to = new MemoryStream();
+			bmp.Save(to, ImageFormat.Png);
+			return to.ToArray();
+		}
+		catch { return null; }
+	}
+
 	public static bool SaveThumbnail(string file, string dest, int size = 480)
 	{
 		try

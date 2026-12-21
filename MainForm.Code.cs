@@ -23,7 +23,7 @@ public sealed partial class MainForm
                 // On the UI thread: the dialog belongs to the window.
                 try
                 {
-                    using var dlg = new FolderBrowserDialog { Description = "Choose a folder with your code. Skyvaint Utility reads and writes only inside the folders you add.", UseDescriptionForTitle = true, ShowNewFolderButton = true };
+                    using var dlg = new FolderBrowserDialog { Description = "Choose a folder with your code. skyvaint utility reads and writes only inside the folders you add.", UseDescriptionForTitle = true, ShowNewFolderButton = true };
                     var start = m["start"]?.ToString();
                     if (!string.IsNullOrWhiteSpace(start) && Directory.Exists(start)) dlg.InitialDirectory = start;
                     if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath)) { Reply(new JsonObject { ["path"] = "", ["ok"] = false }); return true; }

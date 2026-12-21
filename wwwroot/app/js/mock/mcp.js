@@ -29,6 +29,12 @@ const all = () => [...mine.map((d) => ({ name: d.name, from: 'You', kind: d.type
 const list = () => all().map((s) => ({ ...s, state: state[s.name]?.state || 'off', tools: state[s.name]?.state === 'on' ? (TOOLS[s.name] || TOOLS.blender).length : 0, ...(state[s.name]?.error ? { error: state[s.name].error } : {}) }));
 const full = (name) => ({ type: 'mcp', server: name, state: 'on', info: { name: name.toLowerCase(), version: '1.4.2' }, protocol: name === 'github' ? '2026-07-28' : '2025-11-25', tools: TOOLS[name] || TOOLS.blender, resources: RES[name] || [], prompts: PROMPTS[name] || [], instructions: name === 'Roblox_Studio' ? 'Tools for the open Roblox Studio place. Call get_console_output after running code to see what it printed.' : '' });
 
+let signed = false;
+const wave = (n, a, b) => Array.from({ length: n }, (_, i) => Math.round(a + b * Math.sin(i / 3) + b * 0.4 * Math.sin(i * 1.7)));
+const roterm = (t, a) => t === 'access' ? { signed_in: signed, calls_today: 12, calls_a_day: 500, calls_remaining: 488, plan: 'Free' }
+  : t === 'game' ? { name: String(a.game), players_now: 48210, rank: 14, change_1h_pct: -1.2, change_24h_pct: 8.4, high_24h: 61200, high_all_time: 402000, genre: 'Simulation', updated_at: '2026-12-20T17:00:00Z', about: 'A long line of words that says what this sample game is, longer than thirty-four characters.', spark_7d: wave(48, 46000, 9000), developer: { name: 'Sample Studio', members: 41200, verified: true }, updates: [{ title: 'Winter event', at: '2026-12-20T17:00:00Z', change_pct: 12.4 }, { title: 'Bug fixes', at: '2026-12-13T17:00:00Z', change_pct: -2.1 }], rivals: [{ id: 1, name: 'Another game', players: 31200, spark_7d: wave(30, 30000, 4000) }, { id: 2, name: 'A third one <b>x</b>', players: 12800, spark_7d: wave(30, 12000, 3000) }] }
+  : { items: Array.from({ length: 8 }, (_, i) => ({ universe_id: i, name: `Sample game ${i + 1}`, genre: 'Tycoon', players: 9000 - i * 700, change_24h: 1200 - i * 260, change_pct: 14 - i * 3, spark: wave(24, 9000 - i * 700, 900) })) };
+
 export default function answer(m, r, say) {
   if (m.type !== 'mcp') return false;
   const n = m.name, log = (t) => (logs[n] ||= []).push(new Date().toTimeString().slice(0, 8) + '  ' + t);
@@ -46,6 +52,8 @@ export default function answer(m, r, say) {
       }, n === 'broken-server' ? 1400 : 1100);
       return true;
     }
+    case 'signIn': setTimeout(() => { signed = true; r('mcpAuth', { name: n, ok: true, signedIn: true, text: 'Signed in' }); }, 700); return true;
+    case 'signOut': signed = false; r('mcpAuth', { name: n, ok: true, signedIn: false, text: 'Signed out' }); return true;
     case 'close': state[n] = { state: 'off' }; say({ type: 'mcp', server: n, state: 'off' }); return true;
     case 'cancel': return true;
     case 'log': r('mcpLog', { name: n, lines: logs[n] || [] }); return true;
@@ -53,6 +61,7 @@ export default function answer(m, r, say) {
     case 'prompt': r('mcpResult', { ok: true, text: `Ask for a careful review of one script.\n\n— user —\nReview ${m.args.path} line by line${m.args.focus ? ', mostly for ' + m.args.focus : ''}. Say what could break on the server, what trusts the client, and what is slow.`, ms: 21 }, 200); return true;
     case 'call': {
       const t = m.tool, a = m.args || {};
+      if (n === 'RoTerminal') { if (t !== 'access' && !signed) { r('mcpResult', { ok: false, signIn: true, text: 'The server wants you to sign in first.', ms: 90 }, 300); return true; } const j = { status: 'ok', tool: t, as_of: 'Sample data', data: roterm(t, a), link: 'https://roterminal.co/ai' }; r('mcpResult', { ok: true, text: JSON.stringify(j), json: j, ms: 300 }, 500); return true; }
       const ans = t === 'screen_capture' ? { ok: true, text: 'The viewport, 1280 × 720.', images: [png(200), png(280)] }
         : t === 'list_place' ? { ok: true, text: '{"scripts":[{"path":"ServerScriptService.Shop","kind":"Script"},{"path":"ReplicatedStorage.Prices","kind":"ModuleScript","lines":31}],"count":2,"ok":true,"root":null}', json: { scripts: [{ path: 'ServerScriptService.Shop', kind: 'Script' }, { path: 'ReplicatedStorage.Prices', kind: 'ModuleScript', lines: 31 }], count: 2 } }
         : t === 'execute_luau' && /error\(/.test(a.code || '') ? { ok: false, isError: true, text: 'Workspace.Script:1: ' + ((a.code || '').match(/error\(["'](.*?)["']/)?.[1] || 'error') }

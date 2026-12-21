@@ -8,17 +8,18 @@ import { start } from '../launch.js';
 import { hoverLevel } from '../hover.js';
 import { add as addAccount } from '../accounts.js';
 import { remembers, forget, rememberedName, upgradeAsk } from '../who.js';
+import { galaxy as spiral } from '../galaxy.js';
 import { frame, foot } from '../frame.js';
 import { sound } from '../sound.js';
 import { $, $$, el, esc, fmt, face, icon, menu, question, confirm, sheet, toast, iconButton, button, debounce, rem, still } from '../ui.js';
 
-const VIEWS = [['home', 'Home'], ['library', 'Library'], ['roblox', 'Roblox'], ['dev', 'Dev & AI'], ['stats', 'Stats']];
+const VIEWS = [['home', 'Home'], ['library', 'Library'], ['galaxy', 'Galaxy'], ['roblox', 'Roblox'], ['dev', 'Dev & AI'], ['stats', 'Stats']];
 // 4.0 opened Games on a store or "fav"; those are filters inside Library now.
 const OLD = new Set(['all', 'fav', 'apps', 'hidden', ...Object.keys(PLATFORM)].filter((v) => v !== 'roblox'));
 const FRAMES = [['clean', 'Clean', 'A soft shadow and nothing else'], ['glow', 'Glow ring', 'A ring of light around the chosen one'], ['holo', 'Holo edge', 'A slowly turning rainbow rim'], ['chrome', 'Chrome bevel', 'A polished metal rim']];
 const SORTS = { mine: 'My order', recent: 'Last played', time: 'Most played', name: 'A to Z' };
 
-let f = null, root = null, sel = '', text = '', offs = [], moving = false, was = '', dir = 1, fill = null, rs = null, rsWait = null;
+let f = null, root = null, sel = '', text = '', offs = [], moving = false, was = '', dir = 1, fill = null, rs = null, rsWait = null, sky3 = null;
 const items = new Map();
 const own = () => store.own.games;
 const cur = () => items.get(sel) || null;
@@ -37,12 +38,13 @@ const games = {
     offs = [watch('games', later), watch('accounts', later), watch('running', later), watch('work', () => { if (f && (f.view === 'roblox' || f.view === 'dev')) later(); })];
     addEventListener('keydown', typed);
   },
-  close() { offs.forEach((o) => o()); offs = []; removeEventListener('keydown', typed); f = null; fill = null; items.clear(); },
+  close() { offs.forEach((o) => o()); offs = []; removeEventListener('keydown', typed); f = null; fill = null; sky3?.stop(); sky3 = null; items.clear(); },
   goto(view, { key } = {}) { if (key) sel = key; if (view && OLD.has(view)) { own().filter = view; view = 'library'; } if (view) f.show(view); else repaint(); },
   wake() { repaint(); },
 
   action(a) {
     if (!f) return false; const focus = document.activeElement, inBar = focus && f.bar.contains(focus), t = focus && focus.closest && focus.closest('.gs-t');
+    if (f.view === 'galaxy' && !inBar && sky3?.action(a)) { foot(); return true; }
     if (moving) { if (a === 'left' || a === 'right') { shift(a === 'left' ? -1 : 1); return true; } if (a === 'ok' || a === 'back') { moving = false; $('.gs-grid', root)?.classList.remove('moving'); sound.play('confirm'); foot(); return true; } return true; }
     if (a === 'search') { if (f.view !== 'library') f.show('library'); $('.g-find input', root)?.focus(); return true; }
     if (a === 'menu') { const x = t ? items.get(t.dataset.key) : cur(); if (!x) return false; (x.dev ? devMenu : options)(x, t || $('.start .more', root) || { x: innerWidth / 2, y: innerHeight / 2 }); return true; }
@@ -56,6 +58,7 @@ const games = {
     const x = cur(), v = f && f.view;
     if (moving) return [['side', 'Move it'], ['ok', 'Leave it here']];
     if (v === 'dev') return [['ok', 'Open'], ['menu', 'Options'], ['back', 'Menu']];
+    if (v === 'galaxy') return [['move', 'Fly'], ['ok', x && x.on ? 'Return' : 'Start'], ['menu', 'Options'], ['back', 'Back']];
     if (v === 'stats') return [['move', 'Choose'], ['back', 'Menu']];
     return [['ok', x && x.on ? 'Return' : x && (x.kind === 'app' || x.kind === 'site') ? 'Open' : 'Start'], ['alt', 'Account'], ['menu', 'Options'], v === 'library' || v === 'home' ? ['search', 'Search'] : null, ['back', 'Menu']];
   },
@@ -66,10 +69,15 @@ export default games;
 // ---- one view at a time; each comes in from the side it lies on
 function paint(view, body, _f, quiet = false) {
   if (!quiet) { const a = VIEWS.findIndex((v) => v[0] === was), b = VIEWS.findIndex((v) => v[0] === view); dir = a < 0 || b >= a ? 1 : -1; was = view; if (own().tab !== view) { own().tab = view; save(); } }
-  items.clear(); fill = null; root.dataset.view = view; root.dataset.frame = own().frame || 'glow';
+  sky3?.stop(); sky3 = null; items.clear(); fill = null; root.dataset.view = view; root.dataset.frame = own().frame || 'glow';
   root.classList.toggle('still', own().motion === 'off'); root.classList.toggle('no-info', own().info === false); root.style.setProperty('--size', own().size || 1);
   const box = el(`<div class="gs-view gs-${view} ${quiet ? 'quiet' : ''}" style="--dir:${dir}"></div>`); body.append(box);
-  ({ home, library: lib, roblox, dev, stats })[view](box, quiet);
+  ({ home, library: lib, galaxy, roblox, dev, stats })[view](box, quiet);
+}
+// The same shelf as a galaxy (galaxy.js).
+function galaxy(box) {
+  const l = library.all().filter((x) => !x.hidden && (x.kind === 'game' || x.kind === 'place')); if (!l.length) { box.append(el('<p class="empty"><b>No stars yet</b>Add a game in Library, or let skyvaint look for them. Each one becomes a body in your galaxy.</p>')); return; }
+  l.forEach((x) => items.set(x.key, x)); sky3 = spiral(box, l, { start: run, more: options, chosen: (x) => { sel = x.key; foot(); } }); if (!f.bar.contains(document.activeElement)) sky3.focus();
 }
 // Again, in place: no entrance, same scroll, same focus.
 function repaint() {

@@ -11,7 +11,7 @@ import { fx } from './fx.js';
 import { LINKS } from './links.js';
 import { $, el, icon, confirm } from './ui.js';
 
-const orbit = () => store.own.look.menu !== 'list';
+const orbit = () => !['list', 'row'].includes(store.own.look.menu);
 const viewOn = () => $('#place .view.on')?.dataset.v || '';
 
 // title, text (may hold key caps), at: what to light up, before: set the scene, start + done: what you have to do.
@@ -26,7 +26,8 @@ const STEPS = [
   { title: () => 'Find anything', text: () => `${cap('find')} works everywhere: games, tabs, tasks, settings, even sums.`, todo: 'Open the finder', done: () => !!$('.finder') },
   { title: () => 'Try it', text: () => `Type a game, or something like <b>theme</b>. ${cap('ok')} opens the first result, ${cap('back')} closes the finder.`, todo: 'Pick something, or close it', done: () => !$('.finder') },
   { title: () => 'Make it yours', at: () => $('#place .gin .words') || $('#place .gmain'), before: async () => { await app.go('settings', 'look'); $('#place .gin .words')?.scrollIntoView({ block: 'center' }); }, text: () => 'Themes change every colour, the planet included. Everything here applies at once and is saved by itself; a dot beside a setting puts the usual value back.' },
-  { title: () => 'That is all you need', text: () => `skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and a guide to every place are in Extras, Guide.`, before: () => app.home(), last: true },
+  { title: () => 'And for making games', text: () => '<b>Roblox</b> has charts, servers and the API, <b>Media</b> plays your sounds and videos before you use them, and the <b>Lab</b> holds twenty-two small tools. Work has a page for <b>Roblox AI</b>.', before: () => (app.place ? app.home() : null) },
+  { title: () => 'That is all you need', text: () => `skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and a guide to every place are in Extras, Guide.`, before: () => (app.place ? app.home() : null), last: true },
 ];
 
 let now = null;

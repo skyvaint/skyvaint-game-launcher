@@ -11,7 +11,7 @@ used again for every later piece of work, so when a decision changes, change it 
 You are the lead engineer and the art director of **Skyvaint**, a Windows desktop application that turns a PC into a
 console. The name is written in small letters everywhere people read it, also at the start of a sentence: **skyvaint**, and **skyvaint utility** for the application (windows, tray, messages). Never "Skyvaint". Only the big letters of the startup and the credits are capitals. Files, folders and ids keep their names (Skyvaint.exe, the Run entry, data paths). Not "game launcher", no code name. It starts like a PlayStation 2 did and opens on a black Saturn that seven words circle:
 
-**Browser · Games · Stats · Work · Console · Extras · Settings**
+**Browser · Games · Roblox · Media · Lab · Stats · Work · Console · Extras · Settings**
 
 It replaces a launcher that works but is heavy (about 2 GB of memory), shows wrong numbers on its widgets, has a sound
 page that does not change the PC's sound, has a browser that stutters and refuses video, and has settings people get
@@ -151,7 +151,9 @@ words are `--mist` with a breath of blur; the chosen word is `--ice`, sharp, sli
 under it. Top left: time and date. Top right: the running timer, if any. Bottom: the four keys that matter here, what is
 playing, and the memory in use. Nothing else. The order of the words can be changed and any word can be hidden.
 
-## 8. The six places
+## 8. The places
+
+The six described here came first. Stats came with 4.1; Roblox, Media and the Lab with 4.2 (`docs/SKYVAINT_HANDOFF.txt`, 13 and 14).
 
 Every place has the same frame: title top left (gold, click = back), its views as words beside it, one hairline, the
 content, the key hints along the bottom. Number keys 1–6 or the shoulder buttons go straight from place to place.

@@ -16,6 +16,7 @@ namespace Skyvaint;
 //   mcp {op read, name, uri}             => mcpResult (the resource's text and pictures)
 //   mcp {op prompt, name, prompt, args}  => mcpResult (the prompt's messages as text)
 //   mcp {op cancel, name}                stops every call still running on it (mcpResult {ok false} follows)
+//   mcp {op signIn|signOut, name}        => mcpAuth {name, ok, text}   opens the server's own sign-in page in your browser (McpAuth.cs)
 //   mcp {op log, name}                   => mcpLog {name, lines []}   recent stderr, with this server's secrets hidden
 public sealed partial class MainForm
 {
@@ -70,6 +71,11 @@ public sealed partial class MainForm
                 lock (mcpCalls) foreach (var kv in mcpCalls.Where(kv => kv.Key.StartsWith(name + "\n", StringComparison.OrdinalIgnoreCase)).ToList()) kv.Value.Cancel();
                 return true;
 
+            case "signIn":
+            case "signOut":
+                _ = McpSign(Str("op") == "signIn", name, token);
+                return true;
+
             case "log":
                 McpPost(new JsonObject { ["type"] = "mcpLog", ["token"] = token, ["name"] = name, ["lines"] = new JsonArray((mcpLive.TryGetValue(name, out var l) ? l.RecentLog() : []).Select(x => (JsonNode)x).ToArray()) });
                 return true;
@@ -99,6 +105,7 @@ public sealed partial class MainForm
         {
             var o = d.Public();
             if (mcpMine.Contains(d)) o["mine"] = true;
+            if (d.Kind != "stdio" && McpAuth.Has(d.Url)) o["signedIn"] = true;
             if (mcpLive.TryGetValue(d.Name, out var c))
             {
                 c.Redefine(d);
@@ -170,11 +177,39 @@ public sealed partial class MainForm
         });
     }
 
+    CancellationTokenSource? mcpSigning;
+
+    /// <summary>Signs in to (or out of) one server. The person does it in their own browser; this only waits for the answer.</summary>
+    async Task McpSign(bool signIn, string name, JsonNode? token)
+    {
+        var reply = new JsonObject { ["type"] = "mcpAuth", ["token"] = token, ["name"] = name, ["ok"] = false };
+        var def = McpDef(name) ?? (mcpLive.TryGetValue(name, out var c) ? c.Def : null);
+        mcpSigning?.Cancel(); // a second try replaces the first
+        if (def == null || def.Kind == "stdio" || def.Url == "") { reply["text"] = "This server has no address to sign in to."; McpPost(reply); return; }
+        try
+        {
+            if (signIn)
+            {
+                var cts = mcpSigning = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                await Task.Run(() => McpAuth.SignIn(def.Url, url => { if (url.StartsWith("https://") || url.StartsWith("http://127.0.0.1")) Detached.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }, cts.Token));
+                reply["text"] = "Signed in";
+            }
+            else { await Task.Run(() => McpAuth.SignOut(def.Url)); reply["text"] = "Signed out"; }
+            reply["ok"] = true;
+        }
+        catch (OperationCanceledException) { reply["text"] = "The sign-in was not finished in the browser."; reply["cancelled"] = true; }
+        catch (Exception ex) { reply["text"] = McpClient.Explain(ex); }
+        reply["signedIn"] = McpAuth.Has(def.Url);
+        McpPost(reply);
+    }
+
     static JsonObject McpState(string name, McpClient? c)
     {
         var o = new JsonObject { ["type"] = "mcp", ["server"] = name, ["state"] = c?.State ?? "off" };
         if (c == null) return o;
         if (c.Error != "") o["error"] = c.Error;
+        if (c.SignInFirst) o["signIn"] = true;
+        if (c.Def.Kind != "stdio" && McpAuth.Has(c.Def.Url)) o["signedIn"] = true;
         if (c.State != "on") return o;
         o["info"] = c.ServerInfo?.DeepClone() ?? new JsonObject { ["name"] = name };
         o["protocol"] = c.Protocol;
@@ -213,7 +248,7 @@ public sealed partial class MainForm
                 McpShape(r, reply);
             }
             catch (OperationCanceledException) { reply["ok"] = false; reply["text"] = "Cancelled."; }
-            catch (Exception ex) { reply["ok"] = false; reply["text"] = McpClient.Explain(ex); }
+            catch (Exception ex) { reply["ok"] = false; reply["text"] = McpClient.Explain(ex); if (McpClient.WantsSignIn(ex)) reply["signIn"] = true; }
             finally { lock (mcpCalls) mcpCalls.Remove(key); cts.Dispose(); }
             reply["ms"] = Environment.TickCount64 - started;
             McpPost(reply);
@@ -277,6 +312,7 @@ public sealed partial class MainForm
     void HookMcpExit()
     {
         if (mcpHooked) return;
+        McpAuth.Folder = DataDir;
         mcpHooked = true;
         Application.ApplicationExit += (_, _) => McpStopAll();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => McpStopAll();

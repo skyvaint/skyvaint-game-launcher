@@ -39,7 +39,7 @@ public sealed partial class MainForm
     /// <summary>What the shell can do for the page. A place or view whose shell side is not built yet stays out of
     /// the menu, the finder and Settings: no dead buttons (docs/MASTER_PROMPT.md, rule 8). Add a name here when its
     /// messages are answered: "browser" (part 6), "console" (part 8), "work.code", "work.agents", "work.games" (part 7).</summary>
-    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc"];
+    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc", "roblox", "media", "lab", "work.ai"];
 
     bool OnSkyvaintMessage(JsonObject m)
     {

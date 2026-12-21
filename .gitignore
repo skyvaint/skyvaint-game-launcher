@@ -21,3 +21,4 @@ tauri/src-tauri/gen/
 
 # Your own intro sound: kept on this PC only, not in the repository or releases.
 wwwroot/audio/intro.mp3
+tools/api-sample.json

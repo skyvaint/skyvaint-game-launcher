@@ -468,11 +468,13 @@ public sealed partial class MainForm
                     if (Str("model") != "") { args.Add("--model"); args.Add(Str("model")); }
                     if (Str("effort") != "") { args.Add("--effort"); args.Add(Str("effort")); }
                     // The brief goes in as the first message; a very long one is put on the clipboard instead.
-                    bool onClipboard = brief.Length > 6000 || brief.Contains('"');
+                    // Straight to claude.exe, lines and quotes arrive whole. Through cmd (claude.cmd) a line break would end the command and % & | mean something.
+                    bool exe = claude.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                    bool onClipboard = brief.Length > 6000 || !exe && brief.IndexOfAny(['"', '\n', '\r', '%', '&', '|', '<', '>', '^', '!']) >= 0;
                     if (onClipboard && brief != "") Clipboard.SetText(brief);
                     else if (brief != "") args.Add(brief);
                     var line = string.Join(" ", args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a));
-                    var psi = new ProcessStartInfo("cmd.exe", $"/k \"\"{claude}\" {line}\"") { UseShellExecute = true, WorkingDirectory = folder != "" ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+                    var psi = new ProcessStartInfo(exe ? claude : "cmd.exe", exe ? string.Join(" ", args.Select(McpLaunch.Quote)) : $"/k \"\"{claude}\" {line}\"") { UseShellExecute = true, WorkingDirectory = folder != "" ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
                     Detached.Start(psi);
                     reply["ok"] = true;
                     reply["text"] = onClipboard ? "Claude Code is open. The brief is on the clipboard: paste it in." : "Claude Code is open with the brief.";

@@ -10,7 +10,7 @@ import { sound } from '../sound.js';
 if (!document.querySelector('link[data-agents-css]')) document.head.append(el(`<link rel="stylesheet" data-agents-css href="${new URL('../../css/agents.css', import.meta.url).href}">`));
 
 export const AGENTS = [['claude-code', 'Claude Code', 'In a terminal, in your folder'], ['claude-app', 'Claude app', 'Your brief is copied, ready to paste'], ['vscode', 'VS Code', 'Opens the folder, with the brief copied'], ['studio', 'Roblox Studio', 'Opens Studio, with the brief copied'], ['command', 'Another program', 'Any command you type']];
-export const MODELS = [['', 'Its own choice'], ['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2']];
+export const MODELS = [['', 'Its own choice'], ['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2']];
 export const EFFORT = [['', 'Its own choice'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Very high'], ['max', 'Max']];
 const label = (l, v) => (l.find((x) => x[0] === v) || [v, v])[1];
 const STATE = { on: 'Running', starting: 'Starting…', off: 'Off' };
@@ -134,6 +134,11 @@ function connect(name, restart = false) {
   send('mcp', { op: restart ? 'restart' : 'open', name }); if (box) { left(); right(); }
 }
 function disconnect(name) { send('mcp', { op: 'close', name }); live[name] = { ...(live[name] || {}), state: 'off', tools: null, error: '' }; const s = srv(name); if (s) { s.state = 'off'; s.error = ''; } if (box) { left(); right(); } }
+async function sign(name, yes) {
+  if (yes) toast('Say yes in your browser, then come back.'); const m = await query('mcp', { op: yes ? 'signIn' : 'signOut', name }, 'mcpAuth', 320000).catch((e) => ({ ok: false, text: e.message })); if (m.cancelled) return;
+  const s = srv(name); if (s) s.signedIn = !!m.signedIn; if (m.ok) { if (live[name]) live[name].signIn = false; for (const [k, r] of Object.entries(results)) if (k.startsWith(name + '/') && r.signIn) delete results[k]; } toast(m.text, m.ok ? 'good' : 'bad'); sound.play(m.ok ? 'confirm' : 'error');
+  if (yes && m.ok && stateOf(name) === 'off') connect(name); else if (box) { left(); right(); }
+}
 function serverMenu(s, at) {
   const st = stateOf(s.name);
   menu(at, [st === 'off' ? { icon: 'power', label: 'Switch on', run: () => connect(s.name) } : { icon: 'stop', label: 'Switch off', run: () => disconnect(s.name) }, { icon: 'reload', label: 'Start again', run: () => connect(s.name, true) }, { icon: 'list', label: 'Its log', run: () => { sel = { kind: 'mcp', id: s.name }; tab = 'about'; tool = ''; showLog(s.name); } }, ...(s.mine ? ['-', { icon: 'edit', label: 'Edit', run: () => editServer(s.name) }, { icon: 'trash', label: 'Remove', danger: true, run: () => removeServer(s.name) }] : [])]);
@@ -146,6 +151,8 @@ function server(R) {
   h.append(st === 'starting' ? el('<div class="spin"></div>') : '', toggle(st !== 'off', (v) => (v ? connect(s.name) : disconnect(s.name)), 'Running'), iconButton('dots', 'More', (b) => serverMenu(s, b)));
   R.append(h);
   if (s.problem) R.append(el(`<p class="mc-note warn">${icon('alert')}<span>${esc(s.problem)} Change it where it was set up (${esc(s.from)}).</span></p>`));
+  const web = s.kind !== 'stdio' && !(s.headers || []).some((x) => /^authorization$/i.test(x)), want = l.signIn || Object.entries(results).some(([k, r]) => k.startsWith(s.name + '/') && r.signIn);
+  if (web && (want || s.signedIn)) { const n = el(`<div class="mc-note ${want ? 'warn' : ''}">${icon(want ? 'lock' : 'user')}<span class="grow">${want ? 'This server wants to know who you are. Your browser opens its own sign-in page.' : 'You are signed in to this server.'}</span></div>`); n.append(want ? button('Sign in', () => sign(s.name, true), { ic: 'user' }) : button('Sign out', () => sign(s.name, false), { quiet: true })); R.append(n); }
   if (err && st === 'off') { const n = el(`<div class="mc-note bad">${icon('alert')}<span class="grow sel">${esc(err)}</span></div>`); n.append(button('Start again', () => connect(s.name, true), { quiet: true, ic: 'reload' }), button('Its log', () => { tab = 'about'; showLog(s.name); }, { quiet: true, ic: 'list' })); R.append(n); }
   if (st !== 'on') {
     if (tab === 'about') return about(R, s, l);

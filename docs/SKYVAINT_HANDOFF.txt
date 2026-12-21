@@ -1118,3 +1118,36 @@ To check in the real application
     a Roblox place with two accounts.
   - Stats, This PC; adding an extension; the tour on an empty --data folder.
   - Frame times on integrated graphics, and memory at the menu against the limit.
+
+
+14. VERSION 4.2 (feature/4.2-roblox-media-lab)
+=============================================
+21 December 2026. The page was checked in the test browser with mock.js; the shell was compiled, and its MCP sign-in was run
+against a sign-in server written for the test. Nothing here has been run inside the real application yet.
+
+The shell
+  MainForm.Net.cs, RobloxDump.cs   Roblox's public web addresses and API dump, asked by the shell and kept for a while
+  MainForm.Lib.cs                  folders of sounds, videos and pictures, served as lib.skyvaint.example
+  McpAuth.cs                       OAuth 2.1 for MCP servers (discovery, registration, PKCE, renewal, sign-out). Tokens are
+                                   encrypted for this Windows user in data\mcpauth.bin; treat it like the rest of data\.
+  McpClient.cs, MainForm.Mcp.cs    use it: signIn and signOut, answered with mcpAuth
+  MainForm.Work.cs                 claude.exe is started directly, so a brief with several lines arrives whole
+The page
+  sections/roblox.js, media.js, lab.js, ai.js (each with its css), rbx.js, preview.js, mcp.js, mock/live.js
+  galaxy.js      Games, Galaxy: one canvas
+  trophies.js    the list with its rules. Dates are kept in skyvaint.trophies; 0 means earned before 4.2 or before the Work
+                 file was first read, and is shown without a date
+  rest.js        the clock. Only on the menu, after skyvaint.look.rest minutes (0: never)
+  menu.js        look.menu: planet, row (class "tiles") or list
+  tools/dev_server.py serves wwwroot for the test browser
+
+Left out on purpose
+  - Open Cloud with a pasted API key. Roblox's rules for third-party apps want OAuth for this and say not to share keys with
+    other apps, and skyvaint is a public download. It needs an app registered with Roblox. The Roblox Studio MCP server has a
+    tool for Open Cloud, usable from Work, Agents.
+
+To check in the real application
+  - Signing in to RoTerminal and the shape of its answers: only "access" and "plans" work without an account, so the others
+    were never seen. The viewer draws whatever comes.
+  - Roblox and Media with the real shell: charts, sounds, thumbnails, big folders.
+  - Memory with the galaxy open, and the rest clock after a night.

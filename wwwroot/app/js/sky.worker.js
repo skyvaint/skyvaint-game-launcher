@@ -239,6 +239,9 @@ let level = 0, levelTo = 0;
 const PLACES = {
   menu:     { fa: 1,   ox: -0.42, oy: 0.03, dist: 5.3, dim: 1,    pitch: 0.16, yaw: 0,     orbs: 1,   field: 0 },
   games:    { fa: 0,   ox: -0.62, oy: 0.10, dist: 5.4, dim: 0.62, pitch: 0.30, yaw: 0.22,  orbs: 0,   field: 0 },
+  roblox:   { fa: 0,   ox: 0.4,   oy: 0.1,  dist: 5.6, dim: 0.5,  pitch: 0.26, yaw: 0.3,   orbs: 0,   field: 0 },
+  media:    { fa: 0,   ox: 0.2,   oy: 0.1,  dist: 5.4, dim: 0.6,  pitch: 0.22, yaw: -0.2,  orbs: 0,   field: 0 },
+  lab:      { fa: 0,   ox: 0.4,   oy: 0.0,  dist: 5.6, dim: 0.6,  pitch: 0.2,  yaw: 0.5,   orbs: 0,   field: 0 },
   browser:  { fa: 0.0, ox: 0.45,  oy: 0.05, dist: 6.2, dim: 0.85, pitch: 0.24, yaw: -0.25, orbs: 0,   field: 0 },
   work:     { fa: 0.34, ox: 0.10, oy: -0.42, dist: 3.4, dim: 0.34, pitch: 0.36, yaw: 0.4,  orbs: 0,   field: 0, form: 3 },
   console:  { fa: 0,   ox: 0.0,   oy: 0.0,  dist: 5.6, dim: 1.5,  pitch: 0.05, yaw: -0.4,  orbs: 0,   field: 1, sky: 'console' },

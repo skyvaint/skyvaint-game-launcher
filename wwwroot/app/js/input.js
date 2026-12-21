@@ -5,10 +5,11 @@ import { layers, moveFocus, $ } from './ui.js';
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', Backspace: 'back', ContextMenu: 'menu', KeyM: 'menu', KeyX: 'alt', KeyQ: 'prev', KeyE: 'next', PageUp: 'prev', PageDown: 'next', Space: 'space' };
 const PAD = { 0: 'ok', 1: 'back', 2: 'alt', 3: 'find', 4: 'prev', 5: 'next', 6: 'prevPlace', 7: 'nextPlace', 8: 'find', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 16: 'home' };
 const REPEAT = new Set(['up', 'down', 'left', 'right']);
-export const input = { screen: null, family: 'xbox', device: 'keys', raw: null, first: null, global: () => false }; // first: the tour, before anything else
+export const input = { screen: null, family: 'xbox', device: 'keys', raw: null, first: null, last: 0, global: () => false }; // first: the tour, before anything else
 
 export const typing = (n) => !!n && (n.matches?.('input:not([type=range]):not([type=checkbox]), textarea, select') || n.isContentEditable);
 export function act(a, e) {
+  input.last = performance.now();
   if (input.first && input.first(a, e)) return true;
   const top = layers.at(-1), here = top || input.screen;
   if (here && here.action && here.action(a, e)) return true;

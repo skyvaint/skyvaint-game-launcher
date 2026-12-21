@@ -1,19 +1,27 @@
 // The main menu: six words, the chosen one lit, with one true line about that place underneath. The points of light on
 // the left take a shape for each word.
 import { store, watch, loadWork, has } from './store.js';
-import { library } from './library.js';
+import { library, thumb, isVideo, hue } from './library.js';
+import { start } from './launch.js';
 import { sky } from './sky.js';
 import { sound } from './sound.js';
-import { $, $$, el, esc, fmt, face, menu as popup, confirm } from './ui.js';
+import { $, $$, el, esc, fmt, face, icon, menu as popup, confirm } from './ui.js';
 import { send, on } from './host.js';
 import { planet } from './planet.js';
 import { scramble } from './fx.js';
 import { turning } from './spin.js';
 
-export const NAMES = { browser: 'Browser', games: 'Games', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
-const SHAPE = { browser: 1, games: 2, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
-const orbit = () => store.own.look.menu !== 'list';
-export const order = () => { const l = store.own.look, mine = l.order.includes('stats') ? l.order : l.order.flatMap((p) => (p === 'games' ? ['games', 'stats'] : [p])); return [...mine.filter((p) => NAMES[p]), ...Object.keys(NAMES).filter((p) => !mine.includes(p))].filter((p) => has(p) && (p === 'settings' || !l.hidden.includes(p))); };
+export const NAMES = { browser: 'Browser', games: 'Games', roblox: 'Roblox', media: 'Media', lab: 'Lab', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
+const SHAPE = { browser: 1, games: 2, roblox: 4, media: 3, lab: 1, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
+const orbit = () => !['list', 'row'].includes(store.own.look.menu), row = () => store.own.look.menu === 'row';
+const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', media: 'film', lab: 'wand', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
+// Your own order; a place that is new since you arranged it stands behind the one it follows by default.
+const DEFAULT = Object.keys(NAMES);
+export const order = () => {
+  const l = store.own.look, mine = l.order.filter((p) => NAMES[p]);
+  for (const p of DEFAULT) if (!mine.includes(p)) { const before = DEFAULT.slice(0, DEFAULT.indexOf(p)).reverse().find((x) => mine.includes(x)); mine.splice(before ? mine.indexOf(before) + 1 : 0, 0, p); }
+  return mine.filter((p) => has(p) && (p === 'settings' || !l.hidden.includes(p)));
+};
 
 let chosen = 'games', go = () => {}, clock = 0, web = null, update = '';
 on('web', (m) => { if (m.tabs) web = m.tabs.length; paintLine(); });
@@ -31,6 +39,9 @@ const LINES = {
     const open = w.tasks.filter((t) => t.status !== 'done'), due = open.filter((t) => t.due && fmt.until(t.due) <= 0).length;
     return due ? `${fmt.plural(due, 'task')} for today` : open.length ? `${fmt.plural(open.length, 'task')} open` : 'Nothing planned';
   },
+  roblox: () => 'Charts, servers, sounds and the whole API',
+  media: () => 'Sounds, videos and pictures, before you use them',
+  lab: () => 'Small tools for making and playing',
   stats: () => 'Your games, your play, your work and this PC',
   console: () => 'Discs, memory cards and a terminal',
   extras: () => (update ? `skyvaint utility ${esc(update)} is ready` : 'Fix, clean up, clips and tools'),
@@ -60,7 +71,7 @@ export const menu = {
   show(enter = true) {
     const home = $('#home'), list = order(); if (!list.includes(chosen)) chosen = list[0];
     $('#words').replaceChildren(...list.map((p, i) => {
-      const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${NAMES[p]}<small><span></span></small></button>`);
+      const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${row() ? `<i class="w-t">${icon(GLYPH[p])}</i>` : ''}${NAMES[p]}<small><span></span></small></button>`);
       // Round the planet a word under the pointer would move away from it, so there a click turns it to the front.
       b.onpointermove = () => { if (!orbit() && chosen !== p && document.body.dataset.input === 'mouse') pick(p); };
       b.onfocus = () => { if (chosen !== p) pick(p); };
@@ -68,10 +79,11 @@ export const menu = {
       b.onclick = () => { if (orbit() && chosen !== p) { pick(p, false, true); b.focus({ preventScroll: true }); return; } pick(p, true); sound.play('confirm'); if (planet.on) planet.burst(i); go(p); };
       return b;
     }));
+    home.classList.toggle('tiles', row()); $('#lately')?.remove(); if (row()) lately(home);
     home.hidden = false; home.classList.toggle('enter', enter); if (enter) setTimeout(() => home.classList.remove('enter'), 1600);
-    sky.bare(orbit()); sky.place('menu'); pick(chosen, true); // bare first, or the sky's own shapes flash up
+    sky.bare(orbit() || row()); sky.place('menu'); pick(chosen, true); // bare first, or the sky's own shapes flash up
     // By the next frame the menu may have changed again: then this one no longer counts.
-    if (orbit()) { const words = [...$('#words').children]; requestAnimationFrame(() => { if (orbit() && words[0]?.isConnected && !home.hidden) planet.show(home, words, list.indexOf(chosen), enter); }); } else planet.off(home); tick(); side(); clearInterval(clock); clock = setInterval(tick, 1000);
+    if (orbit()) { const words = [...$('#words').children]; requestAnimationFrame(() => { if (orbit() && words[0]?.isConnected && !home.hidden) planet.show(home, words, list.indexOf(chosen), enter); }); } else { planet.off(home); if (row()) sky.bare(true); } tick(); side(); clearInterval(clock); clock = setInterval(tick, 1000);
     $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); loadWork();
   },
   hide() { clearInterval(clock); planet.hide(); $('#home').hidden = true; },
@@ -80,14 +92,20 @@ export const menu = {
     const l = order(), i = l.indexOf(chosen);
     if (orbit() && (a === 'left' || a === 'right')) a = a === 'right' ? 'down' : 'up';
     if (orbit() && (a === 'up' || a === 'down') && turning(a === 'down' ? 1 : -1, settle)) return true;
+    if (row()) { const n = document.activeElement, low = n?.closest?.('#lately'); if (a === 'down' || a === 'up') { const t = a === 'down' ? $('#lately button') : $(`.word[data-p="${chosen}"]`); if (t && !!low !== (a === 'down')) { t.focus({ preventScroll: true }); sound.play('nav'); } return true; } if (low) { if (a === 'left' || a === 'right') { const s = a === 'right' ? n.nextElementSibling : n.previousElementSibling; if (s) { s.focus({ preventScroll: true }); sound.play('nav'); } return true; } if (a === 'ok') { n.click(); return true; } if (a === 'back') { $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; } } if (a === 'left' || a === 'right') a = a === 'right' ? 'down' : 'up'; }
     if (a === 'up' || a === 'down') { pick(l[(i + (a === 'down' ? 1 : -1) + l.length) % l.length]); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; }
-    if (a === 'ok' || (a === 'right' && !orbit())) { $(`.word[data-p="${chosen}"]`)?.click(); return true; }
+    if (a === 'ok' || (a === 'right' && !orbit() && !row())) { $(`.word[data-p="${chosen}"]`)?.click(); return true; }
     if (a === 'back') { leave(); return true; }
     return a === 'left';
   },
   hints: () => [['ok', 'Open'], ['find', 'Find'], ['back', 'Leave']],
   side: () => [['move', 'Navigate']],
 };
+
+// The console menu's second row: what you played last, one press away.
+function lately(home) {
+  const l = library.recent(7); if (!l.length) return; const n = el('<div id="lately"><h3>Played lately</h3><div></div></div>'); for (const x of l) { const pic = [x.wide, x.cover, x.icon].find((u) => u && !isVideo(u)), b = el(`<button title="${esc(x.name)}"><span class="lt-p" style="--h:${hue(x.name)}">${pic ? `<img src="${esc(thumb(pic, 448))}" alt="" draggable="false">` : esc(x.name.slice(0, 1).toUpperCase())}</span><b class="cut">${esc(x.name)}</b><small>${x.on ? 'Running' : fmt.ago(x.last)}</small></button>`); b.onclick = () => { sound.play('confirm'); start(x, { go }); }; $('div', n).append(b); } home.append(n);
+}
 
 function tick() {
   const d = new Date(), c = store.cfg.behavior.clock24 !== false; $('#clock').textContent = fmt.time(d, c);
@@ -103,6 +121,7 @@ function side() {
 export function leave(at = { x: innerWidth / 2 - 140, y: innerHeight / 2 - 90 }) {
   popup(at, [
     { head: 'Leave skyvaint utility' },
+    { icon: 'clock', label: 'Rest', sub: 'The planet becomes a clock', run: () => import('./main.js').then((m) => m.app.rest()) },
     { icon: 'moon', label: 'Keep it in the tray', sub: 'Opens again with ' + (store.cfg.behavior.hotkeyShow || 'the tray icon'), run: () => send('setMode', { mode: 'hidden' }) },
     { icon: 'reload', label: 'Start again', run: () => send('restart') },
     { icon: 'power', label: 'Quit', sub: 'Bars and widgets close too', danger: true, run: async () => { if (store.work?.timer && !(await confirm('A timer is running', 'It keeps counting while skyvaint utility is closed. Stop it in Work if you are done for today.', 'Quit anyway'))) return; send('quit'); } },

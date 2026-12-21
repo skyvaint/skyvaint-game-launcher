@@ -1717,6 +1717,8 @@ public sealed partial class MainForm : Form
 		coreWebView.AddWebResourceRequestedFilter("https://" + ThumbHost + "/*", CoreWebView2WebResourceContext.All);
 		coreWebView.WebResourceRequested += ServeMedia;
 		coreWebView.WebResourceRequested += ServeThumb;
+		coreWebView.AddWebResourceRequestedFilter("https://" + LibHost + "/*", CoreWebView2WebResourceContext.All);
+		coreWebView.WebResourceRequested += ServeLib;
 		coreWebView.WebMessageReceived += delegate(object? _, CoreWebView2WebMessageReceivedEventArgs e)
 		{
 			try
@@ -2169,7 +2171,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnCodeMessage(m) && !OnMcpMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnMcpMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}

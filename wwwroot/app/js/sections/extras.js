@@ -326,9 +326,12 @@ function toolsView(box, again) {
 // ---------------------------------------------------------------- Guide
 const ABOUT = {
   browser: 'Tabs down the left, pinned sites above them. It brings bookmarks, history and open tabs over from your other browser. Tabs you are not looking at go to sleep to save memory.',
-  games: 'Everything you can play on this PC. Choose one and press START. The picture on the button is the account that will play; the star keeps a favourite on top.',
-  stats: 'Players in your Roblox games, hours you played and worked, and how busy this PC is right now.',
-  work: 'Tasks, a timer, commissions and what they are worth. Also a code editor and your AI agents with their tools.',
+  games: 'Everything you can play on this PC. Choose one and press START. The picture on the button is the account that will play; the star keeps a favourite on top. Galaxy shows the same games as planets: near the middle is what you played lately, bigger means more hours. Drag one to move it.',
+  roblox: 'What is popular right now, the servers and details of any game, sounds and models to hear and see before you use them, the whole Roblox API, and news from the developer forum.',
+  media: 'Listen to the sounds, watch the videos and look at the pictures in your folders before you use them. The soundboard puts sixteen of them on keys.',
+  lab: 'Small tools that do one thing each: easing curves, gradients, flipbooks, clean picture edges, luck and price tables, and tests for your reactions, mouse and controller.',
+  stats: 'Players in your Roblox games, hours you played and worked, trophies for what you really did, and how busy this PC is right now.',
+  work: 'Tasks, a timer, commissions and what they are worth. Also a code editor, your AI agents with their tools, and Roblox AI: questions for RoTerminal and jobs for Claude Code.',
   console: 'PlayStation 2, GameCube and Wii discs in the emulator you already have, their memory cards, and a real terminal.',
   extras: 'Go back to an earlier version, repair, clips, the live wallpaper, lights and what friends see on Discord.',
   settings: 'Every change applies at once and is saved by itself. A dot beside a setting puts the usual value back.',

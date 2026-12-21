@@ -17,9 +17,11 @@ import './launch.js';
 import './feel.js';
 import { fx, scramble } from './fx.js';
 import './accounts.js';
+import * as trophies from './trophies.js';
+import * as rest from './rest.js';
 
 const PLACES = {
-  browser: () => import('./sections/browser.js'), games: () => import('./sections/games.js'), stats: () => import('./sections/stats.js'), work: () => import('./sections/work.js'),
+  browser: () => import('./sections/browser.js'), games: () => import('./sections/games.js'), roblox: () => import('./sections/roblox.js'), media: () => import('./sections/media.js'), lab: () => import('./sections/lab.js'), stats: () => import('./sections/stats.js'), work: () => import('./sections/work.js'),
   console: () => import('./sections/console.js'), extras: () => import('./sections/extras.js'), settings: () => import('./sections/settings.js'),
 };
 const root = $('#place'), sheets = new Map();
@@ -92,7 +94,7 @@ export async function home(enter = false) {
     input.screen = menu; input.raw = null; pick(was, true); menu.show(false); fx.place('menu'); send('where', {}); const w = $(`.word[data-p="${was}"]`); if (w) { w.style.viewTransitionName = 'word'; setTimeout(() => (w.style.viewTransitionName = ''), 620); } foot();
   }, 'out');
 }
-export const app = { go, home, look, get place() { return here; }, finder };
+export const app = { go, home, look, get place() { return here; }, finder, async rest() { if (here) await home(); rest.rest(); } };
 
 async function finder() { if (document.querySelector('.finder')) return; const m = await import('./finder.js'); m.open(app); }
 
@@ -123,7 +125,7 @@ on('memory', (m) => { if (!store.own.look.memory) return; let n = $('#mem'); if 
 on('init', (m) => {
   load(m); library.ready(); deskReady(); const s = look(); if (store.cfg.leds?.enabled) send('ledApply', { leds: store.cfg.leds, accent: store.cfg.theme.accent, accent2: store.cfg.theme.accent2 }); if (!sky.init($('#sky'), s)) document.body.classList.add('nosky');
   sky.on('none', () => document.body.classList.add('nosky')); sky.on('error', (e) => send('clientError', { text: e.text }));
-  sky.hold('hidden', document.hidden); menu.init(go); input.screen = menu; document.body.dataset.native = native; vitals(); meter();
+  sky.hold('hidden', document.hidden); menu.init(go); input.screen = menu; document.body.dataset.native = native; vitals(); meter(); trophies.init(); rest.init(() => mode === 'home' && !here && !moving && !document.hidden && !layers.length && !$('#home').hidden && !document.querySelector('#tour, .sending'));
   const enter = () => { document.body.classList.remove('cold'); fx.place('menu'); menu.show(!m.wake); foot(); send('menuShown'); sound.ready().then(() => sound.ambient(true)); if (m.open) go(m.open.place, m.open.view, m.open.args || {}); if (library.added) toast(library.added === 1 ? 'One new game found on this PC' : `${library.added} new games found on this PC`); };
   const kind = document.body.classList.contains('calm') || m.wake ? 'off' : store.own.boot.kind; if (m.mode === 'hidden') { enter(); return; }
   const begin = () => boot(kind, () => { enter(); if (m.fresh && !m.wake) setTimeout(() => import('./tour.js').then((t) => t.invite()), 2600); });

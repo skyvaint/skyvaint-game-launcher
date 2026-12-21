@@ -207,7 +207,7 @@ const tint = () => { col = cfg.colors.map(rgb); while (col.length < 3) col.push(
 
 // ---------------------------------------------------------------------------------------------------- what is shown where
 const SHOW = { // field, dust, planet, stars
-  boot: [0, 0, 0, 0], menu: [1, 1, 1, 1], send: [0.1, 0.9, 0, 0.6], browser: [0, 0, 0, 0], games: [0.5, 0.5, 0.75, 0.5], stats: [0.6, 0.6, 0.9, 0.6],
+  boot: [0, 0, 0, 0], menu: [1, 1, 1, 1], send: [0.1, 0.9, 0, 0.6], browser: [0, 0, 0, 0], games: [0.5, 0.5, 0.75, 0.5], stats: [0.6, 0.6, 0.9, 0.6], playing: [1, 1, 1, 1], rest: [0.9, 1, 1, 1], roblox: [0.4, 0.5, 0.85, 0.5], media: [0.7, 0.8, 0.95, 0.6], lab: [0.5, 0.6, 0.85, 0.6],
   console: [0.4, 0.8, 0.8, 0.6], work: [0.7, 0.7, 1, 0.6], extras: [0.4, 0.5, 0.8, 0.5], settings: [0.4, 0.45, 0.8, 0.5],
 };
 const wt = [0, 0, 0, 0];
@@ -217,8 +217,8 @@ function advance(dt, real = dt) {
   T += dt; if (seq) launch(dt, real); const e = (r) => 1 - exp(-dt * r);
   if (ptr.x > -999) { ptr.sx += (ptr.x - ptr.sx) * e(7); ptr.sy += (ptr.y - ptr.sy) * e(7); } ptr.in += ((ptr.x > -999 ? 1 : 0) - ptr.in) * e(3);
   pl.turnS += (pl.turn - pl.turnS) * e(7.5); levelS += (level - levelS) * e(level > levelS ? 18 : 5);
-  const orbit = pl.on && cfg.place === 'menu'; if (!seq) ctr.k += ((orbit ? 1 : 0) - ctr.k) * e(orbit ? 3.4 : 2.8); if (orbit) pl.form = min(1, pl.form + dt / 1.9);
-  const k = ctr.k * ctr.k * (3 - 2 * ctr.k), R = H * 2.7, px = seq ? seq.x : pl.r ? pl.cx : W / 2, py = seq ? seq.y : pl.r ? pl.cy : H / 2, pr = seq ? seq.now : pl.r || H * 0.19;
+  const orbit = (pl.on && cfg.place === 'menu') || cfg.place === 'playing' || cfg.place === 'rest'; if (!seq) ctr.k += ((orbit ? 1 : 0) - ctr.k) * e(orbit ? 3.4 : 2.8); if (orbit) pl.form = min(1, pl.form + dt / 1.9);
+  const k = ctr.k * ctr.k * (3 - 2 * ctr.k), R = H * 2.7, px = seq ? seq.x : pl.r ? pl.cx : W / 2, py = seq ? seq.y : cfg.place === 'playing' ? H * 0.39 : pl.r ? pl.cy : H / 2, pr = seq ? seq.now : pl.r || H * 0.19;
   ctr.x = px * k + W * 0.5 * (1 - k); ctr.r = pr * k + R * (1 - k); ctr.y = py * k + (H * 0.972 + R) * (1 - k); ctr.s = k;
   const want = seq && seq.t < MERGE ? [0.4, 1, 1, 0.9] : SHOW[cfg.place] || SHOW.settings, soft = cfg.level === 'soft' ? 0.55 : 1; for (let i = 0; i < 4; i++) wt[i] += (want[i] * (i === 2 ? 1 : soft) - wt[i]) * e(cfg.place === 'browser' ? 7 : seq ? 5 : 2.6);
   for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.r = 14 + (1 - exp(-w.t * 1.9)) * H * (w.big ? 0.95 : 0.5); w.a = max(0, 1 - w.t / (w.big ? 1.25 : 0.85)) ** 1.5 * (w.big ? 1 : 0.7); if (w.a <= 0.004) waves.splice(i, 1); }

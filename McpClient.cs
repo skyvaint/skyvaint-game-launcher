@@ -60,6 +60,8 @@ public sealed class McpClient : IDisposable
     public McpServerDef Def { get; private set; }
     public string State { get; private set; } = "off"; // off | starting | on
     public string Error { get; private set; } = "";
+    /// <summary>It would not start because it wants a sign-in.</summary>
+    public bool SignInFirst { get; private set; }
     public string Protocol { get; private set; } = "";
     public bool NewStyle { get; private set; }
     public JsonObject? ServerInfo { get; private set; }
@@ -101,7 +103,7 @@ public sealed class McpClient : IDisposable
         if (State != "off") return;
         stopping = false;
         life = new CancellationTokenSource();
-        Error = ""; Tools = []; Resources = []; Prompts = []; ServerInfo = null; Capabilities = null; NewStyle = false; Protocol = "";
+        Error = ""; SignInFirst = false; Tools = []; Resources = []; Prompts = []; ServerInfo = null; Capabilities = null; NewStyle = false; Protocol = "";
         SetState("starting");
         try
         {
@@ -124,6 +126,7 @@ public sealed class McpClient : IDisposable
             if (State == "off") return; // stopped by the user, or the server went away (Lost said why)
             var why = ex is OperationCanceledException && !stopping ? $"It did not answer within {timeout.TotalSeconds:0} seconds." : Explain(ex);
             Note("Could not start: " + why);
+            SignInFirst = Def.Kind != "stdio" && WantsSignIn(ex);
             Shutdown(why);
         }
     }
@@ -353,13 +356,16 @@ public sealed class McpClient : IDisposable
         try { if (io is { } t) await t.SendAsync(reply, "", "", life.Token); } catch { }
     }
 
+    /// <summary>True when the server answered 401: signing in may help.</summary>
+    public static bool WantsSignIn(Exception? ex) { for (; ex != null; ex = ex.InnerException) if (ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized }) return true; return false; }
+
     public static string Explain(Exception ex)
     {
         while (ex is AggregateException { InnerException: { } inner }) ex = inner;
         return ex switch
         {
             McpRpcException r => $"{r.Message} (error {r.Code})",
-            HttpRequestException h when h.StatusCode == HttpStatusCode.Unauthorized => "The server wants a sign-in (401). Sign in from the app it belongs to; skyvaint utility cannot do that yet.",
+            HttpRequestException h when h.StatusCode == HttpStatusCode.Unauthorized => "The server wants you to sign in first.",
             HttpRequestException h when h.StatusCode == HttpStatusCode.Forbidden => "The server said no (403).",
             HttpRequestException h when h.StatusCode != null => $"The server answered {(int)h.StatusCode.Value} {h.StatusCode.Value}.",
             HttpRequestException h => "The server could not be reached: " + h.Message,
@@ -448,7 +454,8 @@ public sealed class McpClient : IDisposable
         string? session;
         public Task OpenAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public async Task SendAsync(JsonObject msg, string method, string name, CancellationToken ct)
+        public Task SendAsync(JsonObject msg, string method, string name, CancellationToken ct) => SendAsync(msg, method, name, false, ct);
+        async Task SendAsync(JsonObject msg, string method, string name, bool again, CancellationToken ct)
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, d.Url) { Content = new StringContent(msg.ToJsonString(), Encoding.UTF8, "application/json") };
             req.Headers.Accept.ParseAdd("application/json");
@@ -460,7 +467,12 @@ public sealed class McpClient : IDisposable
                 if (method != "") req.Headers.TryAddWithoutValidation("Mcp-Method", method);
                 if (name != "") req.Headers.TryAddWithoutValidation("Mcp-Name", name);
             }
+            // The person's sign-in to this server, unless the settings bring a key of their own.
+            bool own = d.Headers.ContainsKey("Authorization");
+            if (!own && await McpAuth.Bearer(d.Url, again, ct) is { } bearer) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (res.StatusCode == HttpStatusCode.Unauthorized && !own && !again && req.Headers.Authorization != null) { res.Dispose(); await SendAsync(msg, method, name, true, ct); return; }
+            if (res.StatusCode == HttpStatusCode.Unauthorized) { res.Dispose(); throw new HttpRequestException(null, null, HttpStatusCode.Unauthorized); }
             if (res.Headers.TryGetValues("Mcp-Session-Id", out var sid)) session = sid.FirstOrDefault() ?? session;
             if (res.StatusCode == HttpStatusCode.Accepted || res.StatusCode == HttpStatusCode.NoContent) { res.Dispose(); return; }
             var type = res.Content.Headers.ContentType?.MediaType ?? "";

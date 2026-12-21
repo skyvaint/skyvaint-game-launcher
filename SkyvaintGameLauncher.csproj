@@ -17,7 +17,7 @@
     <AssemblyName>Skyvaint</AssemblyName>
     <Product>skyvaint utility</Product>
     <AssemblyTitle>skyvaint utility</AssemblyTitle>
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The data folder and older versions sit beside the project when it runs from bin\; they are not part of it. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;data\**;versions\**;_realdata\**;_restore\**;publish\**;dist\**</DefaultItemExcludes>

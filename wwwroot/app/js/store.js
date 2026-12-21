@@ -20,7 +20,7 @@ const DEFAULTS = {
 const OWN = {
   v: 1,
   sky: { kind: 'boreal', palette: 'boreal', intensity: 1, speed: 1, stars: 1, glow: 1, vignette: 1, react: 0, form: true, quality: 'auto', fps: 0, sharp: false },
-  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, order: ['browser', 'games', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
+  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, rest: 10, order: ['browser', 'games', 'roblox', 'media', 'lab', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
   tour: { done: false },
   boot: { kind: 'full', sound: 'built', volume: 0.8 }, start: { window: 'full' },
   games: { filter: 'all', sort: 'mine', order: [], fav: [], hero: true, size: 1, behind: 'mine', motion: 'full', tilt: true, info: true },
