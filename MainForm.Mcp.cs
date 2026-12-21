@@ -17,6 +17,7 @@ namespace Skyvaint;
 //   mcp {op prompt, name, prompt, args}  => mcpResult (the prompt's messages as text)
 //   mcp {op cancel, name}                stops every call still running on it (mcpResult {ok false} follows)
 //   mcp {op signIn|signOut, name}        => mcpAuth {name, ok, text}   opens the server's own sign-in page in your browser (McpAuth.cs)
+//   mcp {op signInAgain}                 opens the page of the sign-in that is waiting once more; {op signInStop} gives it up
 //   mcp {op log, name}                   => mcpLog {name, lines []}   recent stderr, with this server's secrets hidden
 public sealed partial class MainForm
 {
@@ -74,6 +75,14 @@ public sealed partial class MainForm
             case "signIn":
             case "signOut":
                 _ = McpSign(Str("op") == "signIn", name, token);
+                return true;
+
+            case "signInAgain":
+                if (mcpSigning is { IsCancellationRequested: false } && mcpSignUrl != "") McpBrowse(mcpSignUrl);
+                return true;
+
+            case "signInStop":
+                mcpSigning?.Cancel();
                 return true;
 
             case "log":
@@ -178,6 +187,12 @@ public sealed partial class MainForm
     }
 
     CancellationTokenSource? mcpSigning;
+    volatile string mcpSignUrl = ""; // the sign-in page that is waiting for an answer
+
+    static void McpBrowse(string url)
+    {
+        if (url.StartsWith("https://") || url.StartsWith("http://127.0.0.1")) Detached.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+    }
 
     /// <summary>Signs in to (or out of) one server. The person does it in their own browser; this only waits for the answer.</summary>
     async Task McpSign(bool signIn, string name, JsonNode? token)
@@ -185,13 +200,17 @@ public sealed partial class MainForm
         var reply = new JsonObject { ["type"] = "mcpAuth", ["token"] = token, ["name"] = name, ["ok"] = false };
         var def = McpDef(name) ?? (mcpLive.TryGetValue(name, out var c) ? c.Def : null);
         mcpSigning?.Cancel(); // a second try replaces the first
+        mcpSigning = null; mcpSignUrl = "";
+        CancellationTokenSource? cts = null;
         if (def == null || def.Kind == "stdio" || def.Url == "") { reply["text"] = "This server has no address to sign in to."; McpPost(reply); return; }
         try
         {
             if (signIn)
             {
-                var cts = mcpSigning = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-                await Task.Run(() => McpAuth.SignIn(def.Url, url => { if (url.StartsWith("https://") || url.StartsWith("http://127.0.0.1")) Detached.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }, cts.Token));
+                // Long enough to make an account and confirm an e-mail address on the way.
+                cts = mcpSigning = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+                var stop = cts.Token;
+                await Task.Run(() => McpAuth.SignIn(def.Url, url => { if (stop.IsCancellationRequested) return; mcpSignUrl = url; McpBrowse(url); }, stop));
                 reply["text"] = "Signed in";
             }
             else { await Task.Run(() => McpAuth.SignOut(def.Url)); reply["text"] = "Signed out"; }
@@ -199,6 +218,8 @@ public sealed partial class MainForm
         }
         catch (OperationCanceledException) { reply["text"] = "The sign-in was not finished in the browser."; reply["cancelled"] = true; }
         catch (Exception ex) { reply["text"] = McpClient.Explain(ex); }
+        if (cts != null && ReferenceEquals(mcpSigning, cts)) { mcpSigning = null; mcpSignUrl = ""; }
+        if (signIn) StartupGuard.Log("Sign-in to " + name + ": " + reply["text"]);
         reply["signedIn"] = McpAuth.Has(def.Url);
         McpPost(reply);
     }

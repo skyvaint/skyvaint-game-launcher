@@ -490,3 +490,6 @@ body.resting :is(#home, #foot, #chrome) { opacity: 0; pointer-events: none; }
 #lately button { text-align: left; min-width: 0; transition: transform .4s var(--out); } #lately button:is(:hover, :focus-visible) { transform: translateY(-.35rem); outline: none; box-shadow: none; } #lately b { display: block; font-weight: 500; margin-top: .6rem; } #lately small { color: var(--mist); }
 .lt-p { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .7rem; background: hsl(var(--h) 45% 24%); font: 300 2rem/1 var(--menu); position: relative; } .lt-p img { width: 100%; height: 100%; object-fit: cover; } .lt-p::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ice); opacity: 0; transition: opacity .2s; } #lately button:is(:hover, :focus-visible) .lt-p::after { opacity: 1; }
 #home.tiles.enter #lately { animation: fade 1.2s .5s backwards; }
+
+/* In the Browser the web page lies over the right side: a trophy shows over the column. */
+body.webon .tro-pop { right: auto; left: .8rem; top: auto; bottom: 3.6rem; max-width: 17rem; padding: .6rem .9rem; border-radius: 1rem; }

@@ -317,7 +317,7 @@ public sealed partial class MainForm
                 return;
 
             case "cover":
-                BrCover(Flag("on"));
+                BrCover(Flag("on"), m["still"]?.GetValue<bool>() ?? true);
                 return;
 
             case "find":
@@ -755,19 +755,22 @@ public sealed partial class MainForm
         if (act != null && can && act.Url != "" && act.View == null) _ = BrView(act);
     }
 
-    async void BrCover(bool on)
+    /// <summary>Something of the page's own comes in front: the tab gives way to a still picture of itself. A picture that
+    /// takes too long is not waited for, or the tab would lie over what should be in front of it.</summary>
+    async void BrCover(bool on, bool still = true)
     {
         if (!on) { brCovered = false; BrLayout(); return; }
         brCovered = true;
         string img = "";
         var t = BrCurrent;
-        if (BrCore(t) is { } core && t!.View!.Visible)
+        if (still && BrCore(t) is { } core && t!.View!.Visible)
         {
             try
             {
-                using var ms = new MemoryStream();
-                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
-                img = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+                var ms = new MemoryStream(); // not disposed here: a late picture still writes into it
+                var shot = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
+                if (await Task.WhenAny(shot, Task.Delay(300)) == shot) { await shot; img = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray()); }
+                else _ = shot.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
             }
             catch { }
         }

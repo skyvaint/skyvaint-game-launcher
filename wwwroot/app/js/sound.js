@@ -11,7 +11,8 @@ const mineAmbience = () => { const a = store.cfg.sound; return !!a.ambientFile |
 let wantAmbient = false, held = false;
 export const sound = {
   play(name, vol) { if (engine) engine.play(name, vol); else if (store.cfg.sound.master > 0) load().then((e) => e && e.play(name, vol)); },
-  apply() { const a = store.cfg.sound; if (engine) engine.configure({ ...a, ...(mineAmbience() ? { ambient: 0, ambientFile: '' } : {}) }); air.update(); },
+  // onlyAmbience is a switch of 3.x that has no button here; carried over, it would silence everything but the ambience.
+  apply() { const a = store.cfg.sound; if (engine) engine.configure({ ...a, onlyAmbience: false, ...(mineAmbience() ? { ambient: 0, ambientFile: '' } : {}) }); air.update(); },
   ambient(on) { wantAmbient = on; load().then((e) => e && e.setAmbientActive(on)); air.update(); },
   hold(on) { held = !!on; if (engine) engine.holdAmbient(on); air.update(); },
   file(url) { load().then((e) => e && e.preview(url)); },

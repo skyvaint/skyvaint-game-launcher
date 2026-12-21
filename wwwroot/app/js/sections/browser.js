@@ -50,7 +50,8 @@ const browser = {
     ui = { col: $('.br-col', box), nav: $('.br-nav', box), addr: $('.addr input', box), lead: $('.lead0', box), pins: $('.br-pins', box), mid: $('.br-mid', box), ask: $('.br-ask', box), low: $('.br-low', box), stage: $('.br-stage', box), strip: $('.br-strip span', box) };
     $('.title', box).onclick = () => { sound.play('back'); app.home(); }; $('.br-top', box).append(iconButton('side', 'Show less (Ctrl+Shift+B)', () => column()));
     address(); column(own().column, true); box0 = ''; page = 'web'; box.dataset.page = 'web';
-    new ResizeObserver(() => place()).observe(ui.stage); offs = [watch('browser', () => { own().column !== box.dataset.col && column(own().column, true); pins(); })]; addEventListener('layers', cover); addEventListener('resize', place);
+    new ResizeObserver(() => place()).observe(ui.stage); for (const ms of [850, 1600]) setTimeout(() => place(), ms); // once it has settled, to the fraction of a pixel
+    offs = [watch('browser', () => { own().column !== box.dataset.col && column(own().column, true); pins(); })]; addEventListener('layers', cover); addEventListener('resize', place);
     ui.col.onpointerleave = () => { if (peek) { peek = false; box.classList.remove('peek'); } };
     ticker = setInterval(tick, 5000);
     if (extOk === null) ask('webExtension', { op: 'list' }, { wait: 3000 }).then((m) => { extOk = true; exts = m.items || []; }).catch(() => { if (extOk === null) extOk = false; });
@@ -77,15 +78,21 @@ export default browser;
 // ---- where the page goes. The shell is told the place once it stops changing.
 let shown = null;
 const liveNow = () => { const t = cur(); return !!(t && t.url) && page === 'web'; };
+// While the place zooms in or out its boxes read as larger than they are: then the place the stage has in the layout is
+// told, or the web page would lie over the column until something else moved it.
+function spot() {
+  const n = ui.stage, move = n.closest('#place')?.matches('.arrive, .going'); if (!move) return n.getBoundingClientRect(); let left = 0, top = 0;
+  for (let e = n; e; e = e.offsetParent) { left += e.offsetLeft; top += e.offsetTop; } return { left, top, width: n.offsetWidth, height: n.offsetHeight };
+}
 function place(force) {
-  if (!box || !ui.stage) return; const r = ui.stage.getBoundingClientRect(), live = liveNow() && !covered, k = [r.left, r.top, r.width, r.height, devicePixelRatio].map((v) => Math.round(v * 10) / 10).join();
+  if (!box || !ui.stage) return; const r = spot(), live = liveNow() && !covered, k = [r.left, r.top, r.width, r.height, devicePixelRatio].map((v) => Math.round(v * 10) / 10).join();
   if (k !== box0 || force === true) { box0 = k; web('bounds', { x: r.left, y: r.top, w: r.width, h: r.height }); } if (live !== shown || force === true) { shown = live; web('show', { on: live }); }
 }
 // A menu or question over a live page: the shell swaps the page for a still picture. Over the Browser's own sections
 // there is nothing to swap, so nothing is sent.
 function cover() {
   if (!box) return; const on0 = layers.length > 0; if (on0 === covered) return; covered = on0;
-  if (on0) { if (liveNow()) { coverSent = true; web('cover', { on: true }); shown = false; } return; }
+  if (on0) { if (liveNow()) { coverSent = true; web('cover', { on: true, still: !document.body.classList.contains('sending') }); shown = false; } return; }
   if (coverSent) { coverSent = false; web('cover', { on: false }); } shown = null; place(); setTimeout(() => { if (!covered && ui.stage) ui.stage.style.backgroundImage = ''; }, 260);
 }
 export function column(want, quiet) { const l = ['open', 'icons', 'none'], v = want || l[(l.indexOf(own().column) + 1) % 3]; if (!box) return; box.dataset.col = v; if (!quiet) { own().column = v; save(); sound.play('toggle'); } requestAnimationFrame(() => place()); }

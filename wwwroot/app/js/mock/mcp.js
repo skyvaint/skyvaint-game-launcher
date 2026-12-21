@@ -1,6 +1,7 @@
 // Sample answers for the test browser (mcp). Return true when the message was answered.
 // r(type, data, ms) answers with the question's token; say(msg) sends anything.
 // Acts like the shell's MainForm.Mcp.cs: servers found in other apps plus yours, starting takes a moment, one fails.
+const waiting = { t: 0, done: null };
 const png = (hue) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${hue} 80% 60%)"/><stop offset="1" stop-color="#071120"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="230" cy="70" r="34" fill="#fff" fill-opacity=".25"/></svg>`);
 const found = [
   { name: 'Roblox_Studio', from: 'Claude Code, VS Code', kind: 'stdio', command: 'C:\\Users\\you\\AppData\\Local\\Roblox\\mcp.bat', env: [], headers: [] },
@@ -52,7 +53,9 @@ export default function answer(m, r, say) {
       }, n === 'broken-server' ? 1400 : 1100);
       return true;
     }
-    case 'signIn': setTimeout(() => { signed = true; r('mcpAuth', { name: n, ok: true, signedIn: true, text: 'Signed in' }); }, 700); return true;
+    case 'signIn': { const go = (o) => { clearTimeout(waiting.t); waiting.done = null; r('mcpAuth', { name: n, ...o }); }; waiting.done?.({ ok: false, cancelled: true, text: 'The sign-in was not finished in the browser.' }); waiting.done = go; waiting.t = setTimeout(() => { signed = true; go({ ok: true, signedIn: true, text: 'Signed in' }); }, 2500); return true; }
+    case 'signInAgain': return true;
+    case 'signInStop': waiting.done?.({ ok: false, cancelled: true, signedIn: false, text: 'The sign-in was not finished in the browser.' }); return true;
     case 'signOut': signed = false; r('mcpAuth', { name: n, ok: true, signedIn: false, text: 'Signed out' }); return true;
     case 'close': state[n] = { state: 'off' }; say({ type: 'mcp', server: n, state: 'off' }); return true;
     case 'cancel': return true;

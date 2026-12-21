@@ -135,7 +135,7 @@ function connect(name, restart = false) {
 }
 function disconnect(name) { send('mcp', { op: 'close', name }); live[name] = { ...(live[name] || {}), state: 'off', tools: null, error: '' }; const s = srv(name); if (s) { s.state = 'off'; s.error = ''; } if (box) { left(); right(); } }
 async function sign(name, yes) {
-  if (yes) toast('Say yes in your browser, then come back.'); const m = await query('mcp', { op: yes ? 'signIn' : 'signOut', name }, 'mcpAuth', 320000).catch((e) => ({ ok: false, text: e.message })); if (m.cancelled) return;
+  if (yes) toast('Say yes in your browser, then come back.', '', { label: 'Open the page again', run: () => send('mcp', { op: 'signInAgain' }) }); const m = await query('mcp', { op: yes ? 'signIn' : 'signOut', name }, 'mcpAuth', yes ? 930000 : 60000).catch((e) => ({ ok: false, text: e.message })); if (m.cancelled) return;
   const s = srv(name); if (s) s.signedIn = !!m.signedIn; if (m.ok) { if (live[name]) live[name].signIn = false; for (const [k, r] of Object.entries(results)) if (k.startsWith(name + '/') && r.signIn) delete results[k]; } toast(m.text, m.ok ? 'good' : 'bad'); sound.play(m.ok ? 'confirm' : 'error');
   if (yes && m.ok && stateOf(name) === 'off') connect(name); else if (box) { left(); right(); }
 }

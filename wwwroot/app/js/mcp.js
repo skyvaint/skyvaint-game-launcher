@@ -24,4 +24,6 @@ export function start(name) {
   });
 }
 export const call = (name, tool, args, wait = 120000) => query('mcp', { op: 'call', name, tool, args }, 'mcpResult', wait);
-export const signIn = (name) => query('mcp', { op: 'signIn', name }, 'mcpAuth', 320000), signOut = (name) => query('mcp', { op: 'signOut', name }, 'mcpAuth', 60000);
+export const signIn = (name) => query('mcp', { op: 'signIn', name }, 'mcpAuth', 930000), signOut = (name) => query('mcp', { op: 'signOut', name }, 'mcpAuth', 60000);
+// The browser did not come back (an account was made first, say): its page once more, or no more waiting.
+export const signInAgain = () => send('mcp', { op: 'signInAgain' }), signInStop = () => send('mcp', { op: 'signInStop' });
