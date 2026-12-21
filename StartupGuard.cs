@@ -99,7 +99,7 @@ static class StartupGuard
         // needs little of that.
         int gpuMb = gpu switch { "saving" => 192, "fast" => 768, _ => 384 };
         int threads = gpu == "fast" ? 4 : 2;
-        string lean = " --disable-extensions --disable-sync --disable-component-update --disable-default-apps --no-pings"
+        string lean = " --disable-sync --disable-component-update --disable-default-apps --no-pings"
             + $" --disk-cache-size=67108864 --force-gpu-mem-available-mb={gpuMb} --num-raster-threads={threads}";
         string common = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling" + lean;
         if (SafeGraphics) return common + " --disable-gpu --disable-gpu-compositing";

@@ -1,24 +1,53 @@
 // Before a game starts: who plays it. Epic and Steam take one account (picking it starts the game). Roblox takes as many
-// as you like, each with its own avatar, plus the private server link for that place. Settings → Games → "Ask which
-// account" turns it off, or makes it ask only when there is more than one account.
+// as you like, each with its own avatar, plus the private server link for that place. It asks every time by default;
+// Settings → Games → "Ask which account" turns it off, and "Remember for this game" skips the question for one game.
 import { on, send, ask } from './host.js';
 import { store, save, changed } from './store.js';
-import { accounts, PLATFORM } from './library.js';
+import { accounts, PLATFORM, thumb, hue } from './library.js';
 import { add as addAccount, about } from './accounts.js';
-import { $, $$, el, esc, face, icon, layer, toast } from './ui.js';
+import { cap } from './input.js';
+import { $, $$, el, esc, face, icon, layer, toast, toggle } from './ui.js';
 import { sound } from './sound.js';
 
 const STORES = ['epic', 'steam', 'roblox'];
 const raw = (p) => accounts[p]();
+const mem = () => (store.own.games.remember ||= {});
+
+// Version 4.1 asks every time. Someone who said "stop asking" in an older version is asked again once; the switch in
+// Settings → Games still turns it off for good.
+export function upgradeAsk() {
+  const g = store.own.games, b = (store.cfg.behavior ||= {}); if (g.askV === 1) return;
+  g.askV = 1; b.promptAccount = true; b.promptOne = true; save();
+}
+
+// The account kept for this game with "Remember for this game", in the shape choose() resolves to, or null.
+function remembered(item) {
+  const m = mem()[item.key]; if (!m) return null; const l = raw(item.platform);
+  if (item.platform !== 'roblox') return l.some((a) => a.id === m.account) ? { account: m.account, remembered: true } : null;
+  const ids = (m.ids || []).filter((x) => l.some((a) => a.id === x)); if (!ids.length) return null;
+  if (item.kind === 'place') return { ids, server: item.ref.server || null, place: item.ref, remembered: true };
+  const place = (store.cfg.roblox.places || []).find((p) => String(p.placeId) === String(m.where)) || null;
+  return { ids, server: (place && place.server) || null, place, remembered: true };
+}
+export const remembers = (item) => !!(item && remembered(item));
+export function forget(item) { if (mem()[item.key]) { delete mem()[item.key]; save(); changed('accounts'); } }
+// Who a remembered game starts as, in words.
+export function rememberedName(item) {
+  const r = item && remembered(item); if (!r) return '';
+  const name = (a) => (a ? a.displayName || a.username || a.name || a.login || '' : '');
+  if (r.ids) { const first = raw('roblox').find((a) => a.id === r.ids[0]); return r.ids.length > 1 ? `${name(first)} +${r.ids.length - 1}` : name(first); }
+  return name(raw(item.platform).find((a) => a.id === r.account));
+}
 
 // Is there anything to ask about this one?
 export function asks(item) {
-  const b = store.cfg.behavior || {};
-  if (b.promptAccount === false || document.visibilityState !== 'visible') return false;
   if (!STORES.includes(item.platform) || !(item.kind === 'game' || item.kind === 'place')) return false;
   if (item.platform === 'roblox' && item.kind === 'game' && item.ref.target !== 'sv:roblox') return false; // Studio signs in by itself
-  const n = raw(item.platform).length;
-  return n >= (b.promptOne === false ? 2 : 1);
+  upgradeAsk();
+  if (remembered(item)) return true;
+  const b = store.cfg.behavior || {};
+  if (b.promptAccount === false || document.visibilityState !== 'visible') return false;
+  return raw(item.platform).length >= (b.promptOne === false ? 2 : 1);
 }
 
 // A private server is kept the way 3.x kept it: { code } or { share }. Text in, that out; undefined = not a link.
@@ -48,32 +77,57 @@ export async function dress(ids, line) {
   }
 }
 
-// Shows the choice. Resolves to { account } for Epic and Steam, { ids, server } for Roblox, or null when cancelled.
+// The picker's own look lives in css/games.css, which may not be loaded yet when a game starts from somewhere else.
+function styles() { if (!document.querySelector('link[href$="css/games.css"]')) document.head.append(el('<link rel="stylesheet" href="css/games.css">')); }
+const initials = (n) => (String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?');
+
+// Shows the choice. Resolves to { account } for Epic and Steam, { ids, server, place } for Roblox, or null when cancelled.
+// A game kept with "Remember for this game" resolves at once, without showing anything.
 export function choose(item) {
+  const kept = remembered(item);
+  if (kept) { const n = rememberedName(item); if (n) toast(`${item.name}: as ${n}`, '', { label: 'Ask instead', run: () => forget(item) }); return Promise.resolve(kept); }
+  styles();
   return new Promise((done) => {
     const p = item.platform, many = p === 'roblox', app0 = many && item.kind === 'game', places = app0 ? [...(store.cfg.roblox.places || [])].filter((x) => !x.hidden).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)) : [];
-    let where = app0 ? (places.find((x) => String(x.placeId) === String(store.cfg.roblox.lastWhere)) || null) : null, g = app0 ? (where || {}) : item.ref;
-    const node = el(`<div class="veil who-veil"><div class="ask wide who-pick" role="dialog" aria-label="Who plays ${esc(item.name)}">
-      <p class="who-tag">${esc(PLATFORM[p] || '')}</p><h2>Who plays ${esc(item.name)}?</h2>
-      <p>${many ? 'Pick one or more. Each one opens its own Roblox.' : p === 'steam' ? 'Steam signs in to that account first if it has to.' : 'The game starts with that Epic account.'}</p>
+    let where = app0 ? (places.find((x) => String(x.placeId) === String(store.cfg.roblox.lastWhere)) || null) : null, g = app0 ? (where || {}) : item.ref, keep = false;
+    const logo = item.icon || item.cover || '';
+    const node = el(`<div class="veil who-veil gs-who"><div class="ask wide who-pick" role="dialog" aria-label="Who plays ${esc(item.name)}">
+      <div class="who-top"><span class="who-logo" style="--h:${hue(item.name)}" aria-hidden="true">${logo ? `<img src="${esc(thumb(logo, 256))}" alt="" draggable="false">` : `<b>${esc(initials(item.name))}</b>`}</span>
+        <div class="who-head"><p class="who-tag">${esc(PLATFORM[p] || '')}</p><h2>Who plays ${esc(item.name)}?</h2>
+        <p>${many ? 'Pick one or more. Each one opens its own Roblox.' : p === 'steam' ? 'Steam signs in to that account first if it has to.' : 'The game starts with that Epic account.'}</p></div></div>
+      <i class="who-beam" aria-hidden="true"></i>
       <div class="who-cards" role="${many ? 'group' : 'listbox'}"></div>
       ${app0 ? `<label class="who-where"><span>Where</span><span class="field"><select name="where"><option value="">Just open Roblox</option>${places.map((x) => `<option value="${esc(x.placeId)}" ${where === x ? 'selected' : ''}>${esc(x.name || 'Place ' + x.placeId)}</option>`).join('')}</select>${icon('down')}</span></label>` : ''}
       ${many ? `<div class="who-dress"></div>
       <label class="who-server"><span>Private server link</span><span class="field">${icon('link')}<input name="server" spellcheck="false" placeholder="Empty joins any server" value="${esc(serverText(g.server, g.placeId))}"></span><small>Paste a private server or share link from roblox.com. It is kept for this place.</small></label>` : ''}
+      <div class="who-keep"><span><b>Remember for this game</b><small>Next time it starts with ${many ? 'these accounts' : 'this account'} without asking. Its options can forget it again.</small></span></div>
       <div class="acts">${many ? `<button class="btn main" data-go>${icon('play')}Play</button>` : ''}<button class="btn quiet" data-add>${icon('plus')}Add an account</button><button class="btn quiet" data-never>Stop asking</button><span class="grow"></span><button class="btn quiet" data-x>Cancel</button></div>
+      <p class="who-keys"></p>
     </div></div>`);
-    const cards = $('.who-cards', node), dressBox = $('.who-dress', node);
+    const cards = $('.who-cards', node), dressBox = $('.who-dress', node), sw = toggle(false, (v) => { keep = v; }, 'Remember for this game');
+    $('.who-keep', node).append(sw);
+    const keys = () => { $('.who-keys', node).innerHTML = `<span>${cap('ok')}${many ? 'Tick' : 'Play as'}</span>${many ? `<span>${cap('menu')}Play</span>` : ''}<span>${cap('alt')}Remember</span><span>${cap('back')}Cancel</span>${raw(p).length > 1 ? '<span><kbd>1</kbd>…<kbd>9</kbd>Quick pick</span>' : ''}`; };
     let picked = many ? [...(store.cfg.roblox.selected || [])].filter((x) => raw('roblox').some((a) => a.id === x)) : [];
     if (many && !picked.length && raw('roblox')[0]) picked = [raw('roblox')[0].id];
-    const finish = (v) => { l.onClose = null; l.close(); done(v); };
+    const remember = (v) => {
+      if (!keep || !v) return;
+      mem()[item.key] = many ? { ids: v.ids.slice(), ...(app0 ? { where: where ? where.placeId : '' } : {}) } : { account: v.account }; save(); changed('accounts');
+      toast(`${item.name} starts as ${rememberedName(item) || 'that account'} from now on`, 'good');
+    };
+    const finish = (v) => { l.onClose = null; remember(v); node.classList.add('out'); removeEventListener('device', keys); setTimeout(() => { l.close(); done(v); }, v ? 0 : 160); };
+
+    // The one used last is marked, so the usual choice is one press away.
+    const when = (r) => Math.max(r.lastUsed || 0, r.lastPlayed || 0, p === 'epic' && store.cfg.epic.last && store.cfg.epic.last[item.ref.id] === r.id ? 1 : 0);
+    const lastId = () => { let best = null, t = 0; for (const r of raw(p)) { const w = when(r); if (w > t) { t = w; best = r.id; } } return best; };
 
     const draw = (redress = true) => {
-      const list = accounts.list(item), now = (accounts.of(item) || {}).id;
+      const list = accounts.list(item), now = (accounts.of(item) || {}).id, last = lastId();
       cards.replaceChildren(...list.map((a, i) => {
         const r = raw(p).find((x) => x.id === a.id) || {}, on0 = many ? picked.includes(a.id) : a.id === now;
         const fit = many && r.outfit ? `<em class="who-fit">${r.outfit.thumb ? `<img src="${esc(r.outfit.thumb)}" alt="">` : ''}${esc(r.outfit.name)}</em>` : '';
-        const b = el(`<button class="who-card ${on0 ? 'on' : ''}" ${many ? `aria-pressed="${on0}"` : `role="option" aria-selected="${on0}"`} style="--i:${i}">
-          <span class="who-face">${face(a)}</span><b>${esc(a.name)}</b><small>${esc((about[p] && about[p](r)) || a.sub || '')}</small>${fit}${on0 ? `<i class="who-tick">${icon('check')}</i>` : ''}</button>`);
+        const b = el(`<button class="who-card ${on0 ? 'on' : ''} ${a.id === last ? 'last' : ''}" ${many ? `aria-pressed="${on0}"` : `role="option" aria-selected="${on0}"`} data-id="${esc(a.id)}" style="--i:${i}">
+          ${i < 9 && list.length > 1 ? `<kbd class="who-n">${i + 1}</kbd>` : ''}${a.id === last ? '<em class="who-last">Last used</em>' : ''}
+          <span class="who-face"><i class="who-ring" aria-hidden="true"></i>${face(a)}</span><b>${esc(a.name)}</b><small>${esc((about[p] && about[p](r)) || a.sub || '')}</small>${fit}${on0 ? `<i class="who-tick">${icon('check')}</i>` : ''}</button>`);
         b.onclick = () => {
           if (!many) { sound.play('confirm'); finish({ account: a.id }); return; }
           const k = picked.indexOf(a.id); if (k < 0) picked.push(a.id); else picked.splice(k, 1);
@@ -81,6 +135,7 @@ export function choose(item) {
         };
         return b;
       }));
+      if (!list.length) cards.append(el(`<p class="who-none">No ${esc(PLATFORM[p] || '')} account yet. Add one below.</p>`));
       if (many && redress) dressing();
     };
 
@@ -117,9 +172,9 @@ export function choose(item) {
     }
     const go = $('[data-go]', node);
     if (go) go.onclick = () => {
-      if (!picked.length) { toast('Pick at least one account.', 'bad'); return; }
+      if (!picked.length) { sound.play('error'); toast('Pick at least one account.', 'bad'); return; }
       const text = input.value.trim(), server = parseServer(text);
-      if (server === undefined) { toast("That doesn't look like a private server link.", 'bad'); input.focus(); return; }
+      if (server === undefined) { sound.play('error'); toast("That doesn't look like a private server link.", 'bad'); input.focus(); return; }
       let place = app0 ? where : item.ref;
       // A private server link names its place, so "Just open Roblox" plus a link still works.
       if (app0 && !place && server && server.placeId) place = places.find((x) => String(x.placeId) === String(server.placeId)) || { placeId: server.placeId, name: 'Private server' };
@@ -128,9 +183,20 @@ export function choose(item) {
       store.cfg.roblox.selected = picked.slice(); save(); changed('accounts');
       sound.play('confirm'); finish({ ids: picked.slice(), server: server ? (server.share ? { share: server.share } : { code: server.code }) : null, place });
     };
-    node.addEventListener('pointerdown', (e) => { if (e.target === node) finish(null); });
-    const l = layer(node, { focus: false, action: (a) => { if (a !== 'back') return false; sound.play('back'); finish(null); return true; }, onClose: () => done(null) });
-    draw(); sound.play('open');
-    requestAnimationFrame(() => ($('.who-card.on', cards) || $('.who-card', cards))?.focus({ preventScroll: true }));
+    // 1 to 9 pick an account straight away (Roblox: tick it).
+    node.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input, select, textarea')) return;
+      const m = e.code.match(/^(?:Digit|Numpad)([1-9])$/); if (!m) return; const b = $$('.who-card', cards)[+m[1] - 1]; if (!b) return;
+      e.preventDefault(); b.focus({ preventScroll: true }); b.click();
+    });
+    node.addEventListener('pointerdown', (e) => { if (e.target === node) { sound.play('back'); finish(null); } });
+    const l = layer(node, { focus: false, action: (a) => {
+      if (a === 'back') { sound.play('back'); finish(null); return true; }
+      if (a === 'alt') { sw.click(); return true; }
+      if (a === 'menu' && go) { go.click(); return true; }
+      return false;
+    }, onClose: () => done(null) });
+    draw(); keys(); addEventListener('device', keys); sound.play('open');
+    requestAnimationFrame(() => { node.classList.add('in'); ($('.who-card.last', cards) || $('.who-card.on', cards) || $('.who-card', cards) || go || $('[data-add]', node))?.focus({ preventScroll: true }); });
   });
 }

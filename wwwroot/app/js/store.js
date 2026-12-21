@@ -6,7 +6,7 @@ const DEFAULTS = {
   v: 16,
   profile: { name: 'Player', avatar: '' },
   theme: { accent: '#28c8ff', accent2: '#8f5bff', bg: '#020307' },
-  sound: { master: 0.6, pack: 'console2k', events: {}, custom: {}, ambient: 0.35, ambientKind: 'console', ambientFile: '', pitch: 0, echo: 0.15, hover: false, haptics: true },
+  sound: { master: 0.6, pack: 'console2k', events: {}, custom: {}, ambient: 0.35, ambientKind: 'heaven', ambientFile: '', ambientFade: 4, pitch: 0, echo: 0.15, hover: false, haptics: true },
   behavior: { bootAnim: true, afterLaunch: 'hidden', onGameExit: 'home', closeAction: 'hidden', autostartMode: 'hidden', clock24: true, screen: 'cursor', promptAccount: true, promptOne: true, waitForGame: true, launchWait: 120, launchSettle: 2,
     hotkeyShow: 'Ctrl+Alt+Home', hotkeyMenu: 'Ctrl+Alt+M', holdFront: true },
   games: [], art: {}, imported: { steam: false, epic: false, roblox: false, robloxManager: false },
@@ -20,12 +20,13 @@ const DEFAULTS = {
 const OWN = {
   v: 1,
   sky: { kind: 'boreal', palette: 'boreal', intensity: 1, speed: 1, stars: 1, glow: 1, vignette: 1, react: 0, form: true, quality: 'auto', fps: 0, sharp: false },
-  look: { scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, order: ['browser', 'games', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
+  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, order: ['browser', 'games', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
+  tour: { done: false },
   boot: { kind: 'full', sound: 'built', volume: 0.8 }, start: { window: 'full' },
   games: { filter: 'all', sort: 'mine', order: [], fav: [], hero: true, size: 1, behind: 'mine', motion: 'full', tilt: true, info: true },
   browser: { search: 'google', home: '', newTab: 'sky', suggest: true, column: 'open', sleepAfter: 60, restore: true, pins: [], dark: 'site', scale: 1, autoplay: true, popups: 'tab', tracking: 'balanced', passwords: true, autofill: true, downloads: '', askWhere: false },
   work: { view: 'today' }, console: { view: 'discs', shell: 'powershell', size: 1 }, extras: { view: 'fix' }, settings: { group: 'look' },
-  mem: { limit: 500, onPlay: 'close', auto: true, tray: 20, gpu: 'auto' },
+  mem: { limit: 650, onPlay: 'close', auto: true, tray: 20, gpu: 'auto' },
 };
 
 function merge(base, extra) {

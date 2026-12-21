@@ -209,7 +209,7 @@ public sealed partial class MainForm
                 if (newer && !manual && UpdFlag("notify", true) && tag != UpdText("skipped") && tag != notifiedTag)
                 {
                     notifiedTag = tag;
-                    tray.ShowBalloonTip(8000, "Skyvaint " + VersionText(best.v!) + " is out", "Open Settings → UPDATES to see what's new and update.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(8000, "Skyvaint Utility " + VersionText(best.v!) + " is out", "Open Settings → UPDATES to see what's new and update.", ToolTipIcon.Info);
                     Send(new JsonObject { ["type"] = "updateAvailable", ["version"] = VersionText(best.v!), ["tag"] = tag });
                 }
             }

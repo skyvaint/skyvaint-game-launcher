@@ -15,6 +15,8 @@ public sealed partial class MainForm
     DateTime seqStart = DateTime.MinValue;
     int seqTextAt, seqHold, seqFade = 3000;
     bool seqActive;
+    // The page's own launch since 4.1 (js/launch.js): it only asks to stay in front until the game's name has shown.
+    bool seqPlain;
     readonly List<SeqForm> seqForms = new();
     readonly List<string> seqMuted = new();
     readonly object seqMuteLock = new();
@@ -27,6 +29,7 @@ public sealed partial class MainForm
         if (m["type"]?.ToString() == "launchSequenceEnd") { if (seqActive) { EndSequence(); DesktopPause(running.Count > 0); } return true; }
         if (m["type"]?.ToString() != "launchSequence") return false;
         seqActive = true;
+        seqPlain = m["screens"]?.GetValue<bool>() == false;
         long start = m["start"]?.GetValue<long>() ?? DateTimeOffset.Now.ToUnixTimeMilliseconds();
         seqStart = DateTimeOffset.FromUnixTimeMilliseconds(start).LocalDateTime;
         seqTextAt = m["textAt"]?.GetValue<int>() ?? 6000;
@@ -35,7 +38,7 @@ public sealed partial class MainForm
         var colors = (m["colors"] as JsonArray)?.Select(c => (c?.ToString() ?? "").TrimStart('#')).Where(c => c.Length == 6).ToArray() ?? [];
         // The other screens.
         var here = Visible ? Screen.FromControl(this) : Screen.PrimaryScreen;
-        foreach (var s in Screen.AllScreens)
+        if (!seqPlain) foreach (var s in Screen.AllScreens)
         {
             if (here != null && s.DeviceName == here.DeviceName) continue;
             var f = new SeqForm(this, s, start, string.Join(",", colors));
@@ -43,7 +46,7 @@ public sealed partial class MainForm
             f.Show();
         }
         if (m["quiet"]?.GetValue<bool>() == true) QuietOthers(true);
-        DesktopPause(true); // other screens: the in-game aurora storm, from the launch on
+        if (!seqPlain) DesktopPause(true); // other screens: the in-game aurora storm, from the launch on
         var mine = seqStart;
         // The other screens are black from the merge on: they fade away once the title has shown, whatever the game does.
         _ = Task.Delay(Math.Max(0, seqTextAt + seqHold - (int)(DateTime.Now - seqStart).TotalMilliseconds)).ContinueWith(_ => { try { BeginInvoke(() => { if (seqStart == mine) ReleaseScreens(); }); } catch { } }, TaskScheduler.Default);
@@ -57,7 +60,8 @@ public sealed partial class MainForm
     {
         if (!seqActive) return settle;
         var until = seqStart.AddMilliseconds(seqTextAt + seqHold);
-        return Math.Max(0, (int)(until - DateTime.Now).TotalMilliseconds);
+        int left = Math.Max(0, (int)(until - DateTime.Now).TotalMilliseconds);
+        return seqPlain ? Math.Max(settle, left) : left;
     }
 
     /// <summary>The fade into the game: the launcher and the other screens together.</summary>

@@ -22,10 +22,10 @@ const found = (title, text, words = '') => ({ title, text, words, jump: true });
 
 // [id, name, what is in it]. An empty entry is a little space.
 const GROUPS = [
-  ['look', 'Look', 'Size, movement and the menu', look], ['sky', 'Sky', 'The auroras behind everything', skyGroup], ['start', 'Startup', 'What happens when it opens', startup], ['sound', 'Sound', 'This PC, each program, and Skyvaint itself', soundGroup], [],
+  ['look', 'Look', 'Size, movement and the menu', look], ['sky', 'Sky', 'The auroras behind everything', skyGroup], ['start', 'Startup', 'What happens when it opens', startup], ['sound', 'Sound', 'This PC, each program, and Skyvaint Utility itself', soundGroup], [],
   ['games', 'Games', 'Starting, playing and coming back', games], ['accounts', 'Accounts', 'Epic, Steam and Roblox', accountGroup], ['browser', 'Browser', 'Search, tabs, privacy and your old browser', browser], ['work', 'Work', 'Rates, goals, folders and the terminal', work], [],
   ['bars', 'Bars', 'The bars on your desktop', desk.barSections], ['widgets', 'Widgets', 'Clocks, meters and apps on your desktop', desk.widgetSections], [],
-  ['lights', 'Lights', 'Keyboard, mouse and LED strips', lightsGroup], ['memory', 'Memory', 'How much Skyvaint may use', memory], ['system', 'System', 'You, shortcuts, updates and your data', system],
+  ['lights', 'Lights', 'Keyboard, mouse and LED strips', lightsGroup], ['memory', 'Memory', 'How much Skyvaint Utility may use', memory], ['system', 'System', 'You, shortcuts, updates and your data', system],
 ];
 const shown = (g) => !g.length || g[0] !== 'browser' || has('browser'), real = GROUPS.filter((g) => g.length && shown(g)), group = (k) => real.find((g) => g[0] === k) || real[0];
 
@@ -35,7 +35,8 @@ function look() {
     ['Size and movement', [
       pick(at(S('look.scale')), 'Size', 'Text, lists and pictures together.', [[0.85, 'Smaller'], [1, 'Normal'], [1.15, 'Larger'], [1.3, 'Largest']], { words: 'scale zoom text' }),
       pick(at(S('look.motion')), 'Movement', 'Off keeps the sky almost still and skips every transition.', [['full', 'All of it'], ['auto', 'Like Windows'], ['off', 'Off']], { words: 'animation reduce motion effects' }),
-      pick(at(S('look.vfx')), 'Light on the sides', 'Beams and sparks along the left and right edges. The middle stays clear.', [['full', 'Full'], ['soft', 'Soft'], ['off', 'Off']], { words: 'vfx effects particles animation' }),
+      pick(at(S('look.menu')), 'Main menu', 'Planet: the words orbit a black planet and form from points of light. List: the words in a column.', [['planet', 'Planet'], ['list', 'List']], { words: 'menu saturn orbit ring words' }),
+      pick(at(S('look.vfx')), 'Effects', 'The planet and the light around it, the warp between places, waves where you click and the marks around buttons. Soft is lighter on the graphics card.', [['full', 'Full'], ['soft', 'Soft'], ['off', 'Off']], { words: 'vfx effects particles animation corners mesh sparks' }),
       flip(at(S('look.tube')), 'Old television', 'Fine lines and darker corners over the whole window, like a tube screen.', { words: 'crt scanlines' }),
     ]],
     ['Mouse and hover', [
@@ -53,7 +54,7 @@ function look() {
       colour(at('theme.accent'), 'First colour', 'For the bars, the widgets and your lights.', { words: 'accent theme' }), colour(at('theme.accent2'), 'Second colour', 'For anything with two colours.', { words: 'accent theme' }),
       flip(at(S('look.follow')), 'Take them from the sky', 'They change with the colours you pick for the sky.', { then: followSky, re: true }),
     ]],
-    ['Small things', [flip(at('behavior.clock24'), '24-hour clock'), flip(at(S('look.memory')), 'Show the memory', 'A small number at the bottom: everything Skyvaint uses right now.')]],
+    ['Small things', [flip(at('behavior.clock24'), '24-hour clock'), flip(at(S('look.memory')), 'Show the memory', 'A small number at the bottom: everything Skyvaint Utility uses right now.')]],
   ];
 }
 function menuOrder() {
@@ -71,7 +72,7 @@ function themes() {
   return box;
 }
 function useTheme(k) {
-  const o = store.own, t = THEMES[k]; if (!t) return; o.look.theme = k; o.look.colors = {}; if (o.look.themeSky !== false) o.sky.palette = t.sky;
+  const o = store.own, t = THEMES[k]; if (!t) return; o.look.theme = k; o.look.colors = {}; if (o.look.themeSky !== false) { o.sky.palette = t.sky; if (t.kind) o.sky.kind = t.kind; else if (o.sky.kind === 'void') o.sky.kind = 'boreal'; }
   save(); changed('look', 'sky'); followSky(); sound.play('toggle'); again();
 }
 // One colour of the page: the theme's, or yours on top of it.
@@ -89,6 +90,7 @@ function skyGroup() {
   for (const [k, p] of Object.entries(PALETTES)) { const c = p.colors || mine(), b = el(`<button role="radio" data-v="${k}"><i style="background:linear-gradient(90deg,${c.map(esc).join(',')})"></i><b>${esc(k === 'theme' ? 'My own' : p.name)}</b></button>`); b.onclick = () => { set(S('sky.palette'), k); followSky(); sound.play('toggle'); again(); }; tints.append(b); } draw();
   const part = (i) => ({ get: () => mine()[i], set: (v) => { mine()[i] = v; save(); changed('sky'); followSky(); } });
   return [
+    ['Aurora', [flip(at(S('look.aurora')), 'Show the aurora', 'Off: the background is pure black, and only the planet, its field and the stars move. On: the kind of sky chosen below.', { words: 'aurora background black sky' })]],
     ['Kind', [kinds, found('Kind of sky', SKIES.map((s) => s[1]).join(', '), 'aurora background wallpaper')]], ['Colours', [tints, found('Colours of the sky', Object.values(PALETTES).map((p) => p.name).join(', '), 'palette theme'), ...(o.palette === 'theme' ? [colour(part(0), 'First'), colour(part(1), 'Second'), colour(part(2), 'Third')] : [])]],
     ['How it moves', [
       range(at(S('sky.intensity')), 'Light', 'How bright the auroras are.', [0.3, 1.8, 0.05], pct), range(at(S('sky.speed')), 'Speed', '', [0.2, 2.5, 0.05], pct), range(at(S('sky.stars')), 'Stars', '', [0, 2, 0.05], pct), range(at(S('sky.glow')), 'Glow', 'Soft light around the brightest parts.', [0, 2, 0.05], pct),
@@ -114,7 +116,7 @@ function lightsGroup() {
     control: [button('Look again', () => { ledSeen = null; send('ledStatus', { leds: l }); again(); }, { quiet: true, ic: 'reload' })] }));
   const mode = l.mode || 'theme', two = ['wave', 'comet', 'stars', 'music'].includes(mode), one = ['static', 'breathe', 'fire'].includes(mode) || two;
   return [
-    ['Your lights', [flip(A('enabled'), 'Lights follow Skyvaint', 'Anything OpenRGB can reach: many keyboards, mice, headsets, fans, memory and LED strips with a USB controller.', { words: 'rgb led openrgb keyboard mouse strip' }), status]],
+    ['Your lights', [flip(A('enabled'), 'Lights follow Skyvaint Utility', 'Anything OpenRGB can reach: many keyboards, mice, headsets, fans, memory and LED strips with a USB controller.', { words: 'rgb led openrgb keyboard mouse strip' }), status]],
     ['Effect', [
       pick(A('mode'), 'Effect', '', EFFECTS, { re: true, words: 'rgb effect rainbow breathe music' }),
       ...(one && mode !== 'fire' ? [flip(A('followTheme'), 'Use your colours from Look', 'The first and second colours under Look → Bars, widgets and lights.', { re: true })] : []),
@@ -137,8 +139,8 @@ function startup() {
   if (!screens.length) say('screens'); const o = store.own.boot;
   return [
     ['The opening', [
-      pick(at(S('boot.kind'), 'boot'), 'Opening', 'Any key skips it. It never plays when Skyvaint wakes up after a game.', [['full', 'Full'], ['short', 'Short'], ['off', 'None']], { words: 'intro boot animation ps2' }),
-      pick(at(S('boot.sound'), 'boot'), 'Its sound', 'Written for Skyvaint and played live, or a file of yours.', [['built', 'Skyvaint'], ['mine', 'My own'], ['off', 'None']], { re: true }),
+      pick(at(S('boot.kind'), 'boot'), 'Opening', 'Any key skips it. It never plays when Skyvaint Utility wakes up after a game.', [['full', 'Full'], ['short', 'Short'], ['off', 'None']], { words: 'intro boot animation ps2' }),
+      pick(at(S('boot.sound'), 'boot'), 'Its sound', 'Written for Skyvaint Utility and played live, or a file of yours.', [['built', 'Skyvaint Utility'], ['mine', 'My own'], ['off', 'None']], { re: true }),
       ...(o.sound === 'mine' ? [file(at('fx.introSound', 'boot'), 'Your sound file', 'Fades out as the menu settles.', 'audio', { off: 'Use the one from 3.x' })] : []), range(at(S('boot.volume'), 'boot'), 'Its volume', '', [0, 1, 0.05], pct),
       go('Play it now', '', 'Play', async () => { const { boot } = await import('../boot.js'); app.home(); setTimeout(() => { $('#home').hidden = true; document.body.classList.add('cold'); boot(o.kind === 'off' ? 'full' : o.kind, () => { document.body.classList.remove('cold'); import('../menu.js').then((m) => m.menu.show(true)); foot(); }); }, 650); }, { ic: 'play' }),
     ]],
@@ -161,12 +163,16 @@ function soundGroup() {
   return [
     ['This PC', [pcSound(tell), found('Volume of this PC', 'The same one as in the taskbar.', 'sound louder quieter mute'), found('What sound plays through', 'Headphones, speakers or a screen.', 'output device'), found('Microphone', 'Its volume, mute and device.', 'input device')]],
     ['Each program', [mixer(tell), found('Volume of one program', 'A mixer with everything that is playing.', 'mixer app game spotify discord')], 'Only programs that are playing, or have played since they opened.'],
-    ['Skyvaint itself', [
-      range(at('sound.master'), 'Volume', 'Skyvaint\'s own sounds. The PC volume above is separate.', [0, 1, 0.05], pct), pick(at('sound.pack'), 'Set of sounds', '', pack, { many: 2, then: () => { sound.apply(); sound.play('confirm'); } }),
+    ['Skyvaint Utility itself', [
+      range(at('sound.master'), 'Volume', 'Skyvaint Utility\'s own sounds. The PC volume above is separate.', [0, 1, 0.05], pct), pick(at('sound.pack'), 'Set of sounds', '', pack, { many: 2, then: () => { sound.apply(); sound.play('confirm'); } }),
       flip(at('sound.hover'), 'A tick when the mouse passes over things'), range(at('sound.echo'), 'Echo', '', [0, 1, 0.05], (v) => (v ? pct(v) : 'Off')), range(at('sound.pitch'), 'Higher or lower', '', [-12, 12, 1], (v) => (v > 0 ? '+' : '') + v), flip(at('sound.haptics'), 'Controller vibration'),
     ]],
     ['In the background', [
-      range(at('sound.ambient'), 'Soft pads', 'Plays while Skyvaint is open. Stops when a game starts.', [0, 1, 0.05], (v) => (v ? pct(v) : 'Off'), { words: 'ambience music' }), pick(at('sound.ambientKind'), 'What plays', '', [['console', 'Pads'], ['hum', 'Low hum']]), file(at('sound.ambientFile'), 'Or a file of yours', 'It loops.', 'audio'),
+      range(at('sound.ambient'), 'Ambience', 'Starts as the startup ends and plays under the menu, like a console waiting for you. Stops when a game starts.', [0, 1, 0.05], (v) => (v ? pct(v) : 'Off'), { words: 'ambience music background' }),
+      pick(at('sound.ambientKind'), 'What plays', 'Used when no file of yours is chosen below.', [['heaven', 'Heavenly'], ['console', 'Pads'], ['hum', 'Low hum']], { then: () => sound.apply() }),
+      file(at('sound.ambientFile'), 'My own ambience', 'Any audio file you have the rights to. It fades in after the startup and loops while Skyvaint Utility is open.', 'audio', { words: 'custom music mp3 loop' }),
+      range(at('sound.ambientFade'), 'Fade in', 'How slowly the ambience comes in.', [0, 12, 0.5], (v) => (v ? v + ' s' : 'At once')),
+      own('The swell', 'A rising, shimmering chord when you move between places, longer when a game starts.', (done) => { const e = (store.cfg.sound.events ||= {}); return [iconButton('play', 'Listen', () => sound.swell(1)), toggle(e.swell !== false, (v) => { e.swell = v; save(); changed('sound'); done(); }, 'The swell')]; }, { words: 'transition whoosh launch' }),
     ]],
     ['One by one', Object.entries(EVENTS).map(([k, [n, ev]]) => own(n, '', (done) => { const s = store.cfg.sound, mine = (s.custom || {})[k], l = [iconButton('play', 'Listen', () => sound.play(ev)), button(mine ? 'Yours' : 'Built in', async () => { if (mine) { s.custom[k] = ''; save(); changed('sound'); return again(); } const f = await ask('pickFile', { kind: 'audio' }, { reply: 'filePicked', wait: 0 }); if (f.url) { (s.custom ||= {})[k] = f.url; save(); changed('sound'); again(); } }, { quiet: true, tip: mine ? 'Click to use the built-in one' : 'Click to use a file of yours' }), toggle((s.events || {})[k] !== false, (v) => { (s.events ||= {})[k] = v; save(); changed('sound'); done(); }, n)]; return l; }, { words: 'sound effect click', cls: 'slim' }))],
   ];
@@ -199,12 +205,12 @@ function games() {
   const r = store.cfg.roblox.accounts || [], gone = library.all().filter((x) => x.hidden);
   return [
     ['When a game starts', [
-      pick({ get: () => (store.cfg.behavior.afterLaunch === 'stay' ? 'stay' : 'hidden'), set: (v) => set('behavior.afterLaunch', v), std: 'hidden' }, 'Skyvaint', 'Closing the page gives its memory back to the game.', [['hidden', 'Closes to the tray'], ['stay', 'Stays open']], { words: 'minimise hide after launch' }),
+      pick({ get: () => (store.cfg.behavior.afterLaunch === 'stay' ? 'stay' : 'hidden'), set: (v) => set('behavior.afterLaunch', v), std: 'hidden' }, 'Skyvaint Utility', 'Closing the page gives its memory back to the game.', [['hidden', 'Closes to the tray'], ['stay', 'Stays open']], { words: 'minimise hide after launch' }),
       flip(at('behavior.waitForGame'), 'Wait for the game\'s window', 'The starting screen stays until the game is really there.', { re: true }), ...(store.cfg.behavior.waitForGame ? [range(at('behavior.launchWait'), 'Wait at most', '', [15, 300, 15], (v) => v + ' s'), range(at('behavior.launchSettle'), 'Then stay for', 'While the game settles behind it.', [0, 8, 0.5], (v) => v + ' s')] : []),
       flip(at('behavior.holdFront'), 'Keep the game in front', 'Brings it back if another window pops up over it in the first seconds.'), flip(at('behavior.promptAccount'), 'Ask which account', 'Before every Epic, Steam and Roblox game. Roblox also asks for the avatar and the private server link. Off uses the last ones.', { re: true, words: 'prompt choose account avatar outfit private server' }),
       ...(store.cfg.behavior.promptAccount !== false ? [flip({ get: () => store.cfg.behavior.promptOne !== false, set: (v) => set('behavior.promptOne', v), std: true }, 'Even with only one account', 'Off asks only when there is more than one to choose from.')] : []),
     ]],
-    ['When it closes', [pick(at('behavior.onGameExit'), 'Come back', 'Only for games started from here.', [['home', 'Open Skyvaint'], ['none', 'Stay in the tray']])]],
+    ['When it closes', [pick(at('behavior.onGameExit'), 'Come back', 'Only for games started from here.', [['home', 'Open Skyvaint Utility'], ['none', 'Stay in the tray']])]],
     ['The shelf', [
       flip(at(S('games.hero'), 'games'), 'The game\'s art behind the shelf'), range(at(S('games.size'), 'games'), 'Size of the covers', '', [0.7, 1.5, 0.05], pct),
       go('Look for new games', 'Steam, Epic, GOG, EA, Ubisoft, Battle.net, Roblox and your emulators.', 'Look now', () => { send('rescan'); toast('Looking for new games'); }, { ic: 'reload', words: 'scan library' }),
@@ -267,7 +273,7 @@ function work() {
     ]],
     ['Time', [
       range(W('goal', 4), 'Hours a day you aim for', 'Drawn as a line over your week.', [0, 12, 0.5], (v) => (v ? `${v} h` : 'None')), pick(W('week', 1), 'The week starts on', '', [[1, 'Monday'], [0, 'Sunday']]),
-      range(W('focusLen', 25), 'A focus session lasts', 'Work → Focus. The tray tells you when it is over, even with Skyvaint hidden.', [5, 120, 5], (v) => `${v} min`, { words: 'pomodoro focus' }),
+      range(W('focusLen', 25), 'A focus session lasts', 'Work → Focus. The tray tells you when it is over, even with Skyvaint Utility hidden.', [5, 120, 5], (v) => `${v} min`, { words: 'pomodoro focus' }),
       range(W('breakLen', 5), 'The break after it', '', [1, 30, 1], (v) => `${v} min`, { words: 'pomodoro break' }),
       flip(W('focusStop', false), 'Stop the timer when a focus session ends', 'Otherwise the timer keeps counting through the break.', { words: 'pomodoro' }),
       flip(of(w.auto, 'on', false, () => { saveWork(); send('autoTrack', { on: w.auto.on, apps: w.auto.apps }); }), 'Count programs by itself', 'Adds up the time Studio, VS Code and the ones you name are in front. Only the program\'s name and the minutes are kept.', { re: true, words: 'automatic tracking' }),
@@ -287,15 +293,15 @@ function memory() {
     $('.stack', box).innerHTML = l.map((x, i) => `<i style="flex:${x.mb / top};opacity:${1 - i * 0.14}" title="${esc(x.name)}: ${x.mb} MB"></i>`).join('') + `<u style="flex:${Math.max(0, top - m.mb) / top}"></u>`; $('.facts', box).innerHTML = l.map((x) => `<div><span>${esc(x.name)}</span><b class="num">${x.mb} MB</b></div>`).join('');
   });
   return [
-    ['Right now', [box, found('What uses the memory', 'Every part of Skyvaint, with its number.', 'ram usage')], 'Everything Skyvaint runs is counted: this page, the browser\'s tabs, the bars and the widgets. Programs it started are not.'],
+    ['Right now', [box, found('What uses the memory', 'Every part of Skyvaint Utility, with its number.', 'ram usage')], 'Everything Skyvaint Utility runs is counted: this page, the browser\'s tabs, the bars and the widgets. Programs it started are not.'],
     ['Keeping it low', [
       range(M('limit'), 'Try to stay under', 'Above it, tabs you are not using go to sleep first, then pictures are let go.', [250, 2000, 50], (v) => v + ' MB', { words: 'ram limit' }), flip(M('auto'), 'Do it by itself', 'Off only shows the number.'),
       pick(M('onPlay'), 'While you play', 'Closing the page leaves only the tray, the bars and the widgets.', [['close', 'Close the page'], ['sleep', 'Let it sleep'], ['keep', 'Change nothing']]), pick(M('tray'), 'In the tray', 'How long the page stays ready after you hide it.', [[0, 'Close at once'], [20, '20 seconds'], [300, '5 minutes'], [-1, 'Keep it']]),
       go('Let go of what it can, now', '', 'Free it up', () => { send('trimMemory'); setTimeout(() => send('memoryNow', { detail: true }), 900); }, { words: 'trim clean' }),
     ]],
     ['Graphics', [
-      pick(M('gpu'), 'Which graphics card', 'The one in the processor leaves the other free for games. Changes when Skyvaint opens again.', [['auto', 'Windows decides'], ['saving', 'The one in the processor'], ['fast', 'The fast one']], { many: 3, words: 'gpu dgpu nvidia amd' }),
-      go('Something looks wrong', 'Opens Skyvaint without the graphics card until you turn it off again.', 'Safe graphics', async () => { if (await confirm('Open with safe graphics?', 'Skyvaint closes and opens again. The sky will be slower, but black or flickering windows go away.', 'Do it', false)) send('safeGraphics', { on: true }); }, { words: 'black screen flicker' }),
+      pick(M('gpu'), 'Which graphics card', 'The one in the processor leaves the other free for games. Changes when Skyvaint Utility opens again.', [['auto', 'Windows decides'], ['saving', 'The one in the processor'], ['fast', 'The fast one']], { many: 3, words: 'gpu dgpu nvidia amd' }),
+      go('Something looks wrong', 'Opens Skyvaint Utility without the graphics card until you turn it off again.', 'Safe graphics', async () => { if (await confirm('Open with safe graphics?', 'Skyvaint Utility closes and opens again. The sky will be slower, but black or flickering windows go away.', 'Do it', false)) send('safeGraphics', { on: true }); }, { words: 'black screen flicker' }),
     ]],
   ];
 }
@@ -333,11 +339,11 @@ function system() {
   if (!news) say('updatesState'); if (!info) say('aboutInfo'); if (!iconUrl) say('appIcon'); const L = news?.latest, i = info || {}, ic = (store.cfg.appIcon ||= {});
   return [
     ['You', [words(at('profile.name'), 'Your name', '', 'Player', { then: () => changed('look') }), file(at('profile.avatar'), 'Your picture', '', 'image', { off: 'Use the first letter', then: () => changed('look') })]],
-    ['Skyvaint\'s icon', [
-      own('Icon', 'Any picture. Skyvaint turns it into a real .ico with every size Windows uses, for the window, the taskbar, the tray and the bars.', () => [iconUrl ? el(`<img class="mini big" src="${esc(iconUrl)}" alt="">`) : el('<span></span>'), button('Choose a picture', async () => { const f = await ask('pickFile', { kind: 'image' }, { reply: 'filePicked', wait: 0 }); if (f.url || f.path) { toast('Making the icon'); send('iconFrom', await iconFrames(f.url).catch(() => ({ url: f.url, path: f.path }))); } }), ...(ic.style === 'ico' || ic.style === 'image' ? [iconButton('x', 'Use the built-in one', () => { ic.style = 'bolt'; save(); send('appIcon'); })] : [])], { words: 'png ico logo' }),
+    ['Skyvaint Utility\'s icon', [
+      own('Icon', 'Any picture. Skyvaint Utility turns it into a real .ico with every size Windows uses, for the window, the taskbar, the tray and the bars.', () => [iconUrl ? el(`<img class="mini big" src="${esc(iconUrl)}" alt="">`) : el('<span></span>'), button('Choose a picture', async () => { const f = await ask('pickFile', { kind: 'image' }, { reply: 'filePicked', wait: 0 }); if (f.url || f.path) { toast('Making the icon'); send('iconFrom', await iconFrames(f.url).catch(() => ({ url: f.url, path: f.path }))); } }), ...(ic.style === 'ico' || ic.style === 'image' ? [iconButton('x', 'Use the built-in one', () => { ic.style = 'bolt'; save(); send('appIcon'); })] : [])], { words: 'png ico logo' }),
       go('Use it on my shortcuts', 'On the desktop, in the Start menu and on the taskbar.', 'Apply', () => send('applyIconToShortcuts')),
     ]],
-    ['Keys that work anywhere', [keys(at('behavior.hotkeyShow'), 'Show or hide Skyvaint', '', { words: 'hotkey shortcut' }), keys(at('behavior.hotkeyMenu'), 'Open the main menu', '', { none: true, words: 'hotkey shortcut' })]],
+    ['Keys that work anywhere', [keys(at('behavior.hotkeyShow'), 'Show or hide Skyvaint Utility', '', { words: 'hotkey shortcut' }), keys(at('behavior.hotkeyMenu'), 'Open the main menu', '', { none: true, words: 'hotkey shortcut' })]],
     ['Closing', [pick(at('behavior.closeAction'), 'The X button', 'In the tray, bars, widgets and shortcuts keep working.', [['hidden', 'Goes to the tray'], ['ask', 'Asks'], ['quit', 'Quits']])]],
     ['New versions', [
       own('This is version ' + (store.version || news?.current || '?'), () => (!news ? 'Looking…' : news.checking ? 'Looking for a newer one…' : news.error ? news.error : L ? (L.newer ? `Version ${L.version} is out.` : 'The newest one.') + (news.checkedAt ? ` Looked ${fmt.ago(news.checkedAt)}.` : '') : 'Not looked yet.'), () => [button('Look now', () => send('checkUpdates')), button(L?.newer ? 'Install it' : 'All versions', () => app.go('extras', 'fix'), { main: !!L?.newer, quiet: !L?.newer })], { words: 'update' }),
@@ -346,10 +352,10 @@ function system() {
     ['Your data', [
       own('Everything is in one folder', i.folder || 'Beside the program.', () => button('Open it', () => send('openBackups', { what: 'data' }), { ic: 'folder' }), { words: 'data folder settings file' }),
       go('Back up now', i.backup ? `The last one is from ${fmt.ago(i.backup)}. One is kept for every day you change something.` : 'A copy of your settings, work and accounts.', 'Back up', () => { send('backupNow'); setTimeout(() => send('aboutInfo'), 800); }), go('Put a backup back', 'See what is inside each one first.', 'Choose', () => app.go('extras', 'fix')),
-      ...((i.old || []).length ? [go('Bring in my 3.x data again', 'Copies your games, accounts, bars, playtime and pictures from 3.x once more, for when you kept using 3.x after Skyvaint copied them. Your Skyvaint themes, colours and Work stay. What it replaces is kept in backups.', 'Copy again', async () => { if (await confirm('Copy your 3.x data in again?', 'Skyvaint restarts and copies it. Games, accounts, bars, playtime and pictures come from 3.x; themes, colours, lights and Work stay as they are now. The files it replaces go to the backups folder, nothing is deleted.', 'Copy and restart', false)) send('importAgain'); }, { words: 'import old settings again 3.x' })] : []),
-      ...((i.old || []).length ? [go('Old copies from 3.x', `${fmt.size(i.old.reduce((n, x) => n + x.size, 0))} in AppData. Skyvaint copied what it needed and does not use them any more.`, 'Move to the Recycle Bin', async () => { if (await confirm('Move the old copies to the Recycle Bin?', i.old.map((x) => x.path).join('\n') + '\n\nVersion 3.x would start empty after this. You can still put them back from the Recycle Bin.', 'Move them')) send('dropOld'); }, { danger: true })] : []),
+      ...((i.old || []).length ? [go('Bring in my 3.x data again', 'Copies your games, accounts, bars, playtime and pictures from 3.x once more, for when you kept using 3.x after Skyvaint Utility copied them. Your Skyvaint Utility themes, colours and Work stay. What it replaces is kept in backups.', 'Copy again', async () => { if (await confirm('Copy your 3.x data in again?', 'Skyvaint Utility restarts and copies it. Games, accounts, bars, playtime and pictures come from 3.x; themes, colours, lights and Work stay as they are now. The files it replaces go to the backups folder, nothing is deleted.', 'Copy and restart', false)) send('importAgain'); }, { words: 'import old settings again 3.x' })] : []),
+      ...((i.old || []).length ? [go('Old copies from 3.x', `${fmt.size(i.old.reduce((n, x) => n + x.size, 0))} in AppData. Skyvaint Utility copied what it needed and does not use them any more.`, 'Move to the Recycle Bin', async () => { if (await confirm('Move the old copies to the Recycle Bin?', i.old.map((x) => x.path).join('\n') + '\n\nVersion 3.x would start empty after this. You can still put them back from the Recycle Bin.', 'Move them')) send('dropOld'); }, { danger: true })] : []),
     ]],
-    ['About', [el(`<div class="facts about"><div><span>Skyvaint</span><b>${esc(store.version || '')}</b></div>${i.engine ? `<div><span>Page engine</span><b>WebView2 ${esc(i.engine)}</b></div>` : ''}${i.dotnet ? `<div><span>.NET</span><b>${esc(i.dotnet)}</b></div>` : ''}${(i.gpus || []).map((g) => `<div><span>Graphics</span><b>${esc(g)}</b></div>`).join('')}${i.os ? `<div><span>Windows</span><b>${esc(i.os)}</b></div>` : ''}</div>`)]],
+    ['About', [el(`<div class="facts about"><div><span>Skyvaint Utility</span><b>${esc(store.version || '')}</b></div>${i.engine ? `<div><span>Page engine</span><b>WebView2 ${esc(i.engine)}</b></div>` : ''}${i.dotnet ? `<div><span>.NET</span><b>${esc(i.dotnet)}</b></div>` : ''}${(i.gpus || []).map((g) => `<div><span>Graphics</span><b>${esc(g)}</b></div>`).join('')}${i.os ? `<div><span>Windows</span><b>${esc(i.os)}</b></div>` : ''}</div>`)]],
   ];
 }
 

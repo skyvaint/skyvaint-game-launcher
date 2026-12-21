@@ -1,13 +1,16 @@
-// Starting something: the sky rushes forward, the name appears, and one quiet line says what is happening. The shell does
-// the real work and answers with steps; when the game's window is there it puts Skyvaint away and frees its memory.
+// Starting something: Saturn builds itself out of the black, lights sweep in on their orbits and fall into it, and out of
+// that point come the game's picture and name while everything rushes past. One quiet line says what is happening. The shell
+// does the real work and answers with steps; when the game's window is there it puts Skyvaint away and frees its memory.
 import { on, send } from './host.js';
 import { store, save, changed } from './store.js';
 import { accounts, art, installed, thumb, library } from './library.js';
 import { sky } from './sky.js';
 import { sound } from './sound.js';
-import { $, el, esc, layer, toast } from './ui.js';
+import { $, el, esc, layer, toast, still } from './ui.js';
 import { rumble } from './input.js';
 import { asks, choose, dress } from './who.js';
+import { gather, squarePoints } from './orbs.js';
+import { fx, scramble } from './fx.js';
 
 let view = null, timer = 0;
 export const launching = () => !!view;
@@ -52,29 +55,49 @@ async function play(item, picked) {
   arm(90 + ids.length * 45);
 }
 
+// The intro (the picture is drawn by fx.worker.js; MERGE there is the same moment). Without the graphics card's part the
+// light gathers into the game's square straight away. The shell starts the game meanwhile, and stays in front until the
+// name has shown, unless the game covers the whole screen.
+const MERGE = 3400, SHOWN = 5600; let since = 0, stage = 0;
 function show(item, sub) {
-  const pic = item.kind === 'game' ? art(item.ref, 'hero') : item.wide;
-  const node = el(`<div class="send" role="status"><div class="send-pic" ${pic ? `style="background-image:url('${esc(thumb(pic, 1600))}')"` : ''}></div><div class="send-in"><h2>${esc(item.name)}</h2><p class="dim">${esc(sub)}</p><p class="send-line">Starting</p><div class="send-acts"><button class="btn quiet" data-hide>Leave it in the background</button></div></div></div>`);
-  document.body.classList.add('sending'); sky.place('send'); sound.hold(true); sound.play('launch'); rumble(0.8, 260);
+  const g = item.ref || {}, pic = item.kind === 'game' ? art(g, 'icon') || art(g, 'cover') || art(g, 'hero') : g.icon || item.wide || '';
+  const letters = [...String(item.name)].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+  const mono = esc(String(item.name).split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase());
+  const node = el(`<div class="send lx" role="status">
+    <div class="send-pic" ${pic ? `style="background-image:url('${esc(thumb(pic, 512))}')"` : ''}></div>
+    <div class="lx-rays" aria-hidden="true"></div><div class="lx-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="send-in"><div class="lx-logo">${pic ? `<img src="${esc(thumb(pic, 512))}" alt="">` : `<b>${mono}</b>`}</div>
+      <h2 class="lx-name" aria-label="${esc(item.name)}">${letters}</h2><p class="dim lx-sub">${esc(sub)}</p><p class="send-line">Starting</p>
+      <div class="send-acts"><button class="btn quiet" data-hide>Leave it in the background</button></div></div></div>`);
+  document.body.classList.add('sending'); const full = fx.gpu && !still(); since = performance.now(); clearTimeout(stage); if (full) node.classList.add('saturn'); sky.place(full ? 'sky' : 'send'); sound.hold(true); if (!full) sound.play('launch'); sound.swell(1); rumble(0.8, 260); fx.place('send');
+  if (full) send('launchSequence', { start: Date.now(), textAt: MERGE + 700, hold: SHOWN - MERGE - 700, fade: 700, screens: false });
   view = layer(node, { action: (a) => { if (a === 'back') { hide(); return true; } return a !== 'ok'; }, onClose: () => {} });
   $('[data-hide]', node).onclick = hide;
-  requestAnimationFrame(() => node.classList.add('in'));
+  requestAnimationFrame(() => {
+    node.classList.add('in'); const logo = $('.lx-logo', node), r = logo.getBoundingClientRect(), side = r.width || 160;
+    const at = () => { const b = logo.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, s: 1 }; };
+    const c = at(); if (full) fx.launch(c.x, c.y, innerHeight * 0.15);
+    const form = () => { if (!view || view.el !== node) return; if (full) { sound.play('launch'); rumble(1, 320); }
+    gather([{ pts: squarePoints(side), at, arrive: () => { node.classList.add('formed'); const sl = $('.lx-sub', node); if (sl && sl.textContent) scramble(sl, sl.textContent, { speed: 1.2 }); } }], full ? { from: c, dur: 620, hold: 160, fade: 500 } : { from: 'edges', dur: 1350, hold: 200, fade: 600 }); };
+    if (full) stage = setTimeout(form, MERGE); else form();
+  });
 }
 const line = (t, cls = '') => { const n = view && $('.send-line', view.el); if (n) { n.textContent = t; n.className = 'send-line ' + cls; } };
+const left = (ms) => Math.max(ms, view && view.el.classList.contains('saturn') ? SHOWN + 400 - (performance.now() - since) : 0); // never cut the picture short
 const arm = (s) => { clearTimeout(timer); timer = setTimeout(end, s * 1000); };
 function hide() { send('launchSkip'); end(); }
 export function end() {
-  if (!view) return; clearTimeout(timer); const v = view; view = null; v.el.classList.remove('in'); document.body.classList.remove('sending'); sound.hold(false);
+  if (!view) return; clearTimeout(timer); clearTimeout(stage); fx.launchEnd(); send('launchSequenceEnd'); const v = view; view = null; v.el.classList.remove('in'); document.body.classList.remove('sending'); sound.hold(false);
   setTimeout(() => v.close(), 420); dispatchEvent(new Event('launched'));
 }
 
 on('launchStep', (m) => line(m.text));
 on('launchWaiting', (m) => { line('Waiting for its window'); arm((m.seconds || 120) + 20); });
-on('launchReady', () => { line('Here it is', 'good'); setTimeout(end, 1800); });
+on('launchReady', () => { line('Here it is', 'good'); setTimeout(end, left(1800)); });
 on('launchFailed', (m) => { end(); toast(m.error || "It didn't start.", 'bad'); });
 on('mode', (m) => { if (m.mode !== 'home') end(); });
 on('robloxPlayStatus', (m) => { const a = accounts.roblox().find((x) => x.id === m.id); line(`${(a && (a.displayName || a.username)) || 'Account'}: ${m.status === 'launched' ? 'started' : m.status === 'failed' ? m.error || "didn't start" : 'starting'}`); });
-on('robloxPlayDone', (m) => { if (m.ok === false) { end(); toast(m.error || "Roblox didn't start.", 'bad'); } else { line('Here it is', 'good'); setTimeout(end, 1500); } });
+on('robloxPlayDone', (m) => { if (m.ok === false) { end(); toast(m.error || "Roblox didn't start.", 'bad'); } else { line('Here it is', 'good'); setTimeout(end, left(1500)); } });
 
 // The desktop bars, the tray and shortcuts can ask for a game while Skyvaint is asleep.
 on('requestLaunch', (m) => { const it = library.all().find((x) => x.key === m.id); if (it) setTimeout(() => start(it), 300); });

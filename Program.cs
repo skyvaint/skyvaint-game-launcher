@@ -73,9 +73,9 @@ internal static class Program
 			var notWritable = DataSafety.CheckWritable();
 			if (notWritable != null)
 			{
-				MessageBox.Show("Skyvaint cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + notWritable +
+				MessageBox.Show("Skyvaint Utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + notWritable +
 					"\n\nMove the Skyvaint folder to a place you can write to (not Program Files), or start it with --data <folder>.",
-					"Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					"Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return;
 			}
 			// First start of version 4: copy what version 3 kept in AppData. The originals are only read.
@@ -85,6 +85,8 @@ internal static class Program
 			else FirstStart.MarkNothing();
 			int port = Array.IndexOf(args, "--debug-port");
 			MainForm.DebugPort = ((port >= 0 && port + 1 < args.Length && int.TryParse(args[port + 1], out var n)) ? n : 0);
+			// The screen goes black with a small Saturn while the rest starts; not when Windows starts it into the tray.
+			if (!args.Contains("--background")) Curtain.Open(MainForm.Peek("config.json"), MainForm.Peek("state.json"));
 			var form = new MainForm(wake, args.Contains("--background"), args.Contains("--dev"));
 			new Thread(() => { quit.WaitOne(); try { form.BeginInvoke(form.QuitFromOutside); } catch { } }) { IsBackground = true }.Start();
 			Application.Run(form);
@@ -97,7 +99,7 @@ internal static class Program
 		Application.ThreadException += (_, e) => StartupGuard.Log("Fix window error", e.Exception);
 		if (DataSafety.CheckWritable() is { } why)
 		{
-			MessageBox.Show("Skyvaint cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + why, "Fix Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			MessageBox.Show("Skyvaint Utility cannot write to its data folder:\n" + DataSafety.Root + "\n\n" + why, "Fix Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			return;
 		}
 		// A running copy is asked to close the normal way (it saves first), so its files can be replaced.
@@ -115,7 +117,7 @@ internal static class Program
 		catch (AbandonedMutexException) { mine = true; }
 		if (!mine)
 		{
-			MessageBox.Show("Skyvaint is still running and did not close. Quit it from the tray, then start --fix again.", "Fix Skyvaint", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			MessageBox.Show("Skyvaint Utility is still running and did not close. Quit it from the tray, then start --fix again.", "Fix Skyvaint Utility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			return;
 		}
 		try { Application.Run(new FixWindow(inApp: false)); }

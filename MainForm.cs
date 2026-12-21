@@ -1532,7 +1532,7 @@ public sealed partial class MainForm : Form
 		this.wake = wake;
 		this.background = background;
 		this.dev = dev;
-		Text = "Skyvaint";
+		Text = "Skyvaint Utility";
 		base.FormBorderStyle = FormBorderStyle.None;
 		base.StartPosition = FormStartPosition.Manual;
 		BackColor = Color.FromArgb(7, 5, 5);
@@ -1653,7 +1653,9 @@ public sealed partial class MainForm : Form
 
 	private static CoreWebView2EnvironmentOptions WebOptions()
 	{
-		return new CoreWebView2EnvironmentOptions(BrowserArgs());
+		// Extensions are for the Browser's tabs (MainForm.Extensions.cs). Every window that shares an engine folder must ask
+		// for the same, or it cannot start.
+		return new CoreWebView2EnvironmentOptions(BrowserArgs() + (DebugPort > 0 ? $" --remote-debugging-port={DebugPort}" : "")) { AreBrowserExtensionsEnabled = true };
 	}
 
 	private async Task InitWebView()
@@ -1697,7 +1699,7 @@ public sealed partial class MainForm : Form
 	/// <summary>Makes the WebView2 and loads the page into it: at start, and again after a page sleep.</summary>
 	private async Task StartPage(string query)
 	{
-		CoreWebView2EnvironmentOptions options = ((DebugPort > 0) ? new CoreWebView2EnvironmentOptions(BrowserArgs() + $" --remote-debugging-port={DebugPort}") : WebOptions());
+		CoreWebView2EnvironmentOptions options = WebOptions();
 		CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, CacheDir, options);
 		await web.EnsureCoreWebView2Async(env);
 		mainEnv = env;
@@ -2036,12 +2038,14 @@ public sealed partial class MainForm : Form
 			// Each part is fetched on its own: one failing (a scan, a store that isn't installed the way we expect on
 			// someone else's PC) must not stop the page from starting, or the screen stays black.
 			steamSeen = Guarded("Steam sign-in", () => SteamAccounts.SignedIn(), null);
+			var curtain = woke || quiet ? null : Curtain.Current;
 			Send(new JsonObject
 			{
 				["type"] = "init",
 				["config"] = config?.DeepClone(),
 				["fresh"] = startedFresh,
 				["wake"] = woke || quiet, // no opening or profile question: this isn't a new start
+				["curtain"] = curtain != null, // the page's own startup waits for "curtain", sent as it lifts (Curtain.cs)
 				["stats"] = Guarded("stats", () => Stats().DeepClone(), new JsonObject()),
 				// The games from the last scan, at once; the new scan follows as soon as it is done.
 				["scan"] = Guarded<JsonNode?>("game scan", () => (scanCached = LastScan()) ?? ScanGames(), new JsonArray()),
@@ -2063,6 +2067,7 @@ public sealed partial class MainForm : Form
 				break;
 			}
 			Guarded("show HOME", () => { SetMode(mode, notify: false); return true; }, false);
+			curtain?.Finish(() => { try { BeginInvoke(() => Send(new JsonObject { ["type"] = "curtain" })); } catch (InvalidOperationException) { } });
 			SendWindowKind();
 			if (mode == "hidden") DeskReady();
 			else { var late = new System.Windows.Forms.Timer { Interval = 15000 }; late.Tick += (_, _) => { late.Stop(); late.Dispose(); DeskReady(); }; late.Start(); }
@@ -2164,7 +2169,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnCodeMessage(m) && !OnMcpMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}
@@ -2220,6 +2225,8 @@ public sealed partial class MainForm : Form
 		{
 			// Already on screen: stays where it is. Appearing: on the screen chosen in Settings → SYSTEM → Screen.
 			Screen screen = (base.Visible ? Screen.FromControl(this) : TargetScreen());
+			// Always the whole screen when it comes back: a smaller size chosen with the window buttons lasts until it is put away.
+			if (appearing && windowKind != "full") { windowKind = "full"; SendWindowKind(); }
 			SetRoundCorners(HomeWindowed);
 			base.TopMost = false;
 			suppressMove = true;
@@ -2650,7 +2657,7 @@ public sealed partial class MainForm : Form
 		while (DateTime.Now < until && !launchSkip && !quitting && found == IntPtr.Zero)
 		{
 			await Task.Delay(600);
-			if (seqActive && names.Length == 0 && DateTime.Now > seqStart.AddMilliseconds(seqTextAt + seqHold + 2500)) break;
+			if (seqActive && !seqPlain && names.Length == 0 && DateTime.Now > seqStart.AddMilliseconds(seqTextAt + seqHold + 2500)) break;
 			int count = 0;
 			nint first = IntPtr.Zero;
 			for (int i = 0; i < names.Length; i++)
@@ -3018,11 +3025,11 @@ public sealed partial class MainForm : Form
 				Add(menu, "Stop the timer" + (timerText != "" ? ": " + timerText : ""), delegate { Send(new JsonObject { ["type"] = "timerStop" }); });
 			}
 			// The same versions and repairs as Extras, Fix, for when the page does not start.
-			Add(menu, "Fix Skyvaint…", OpenFixWindow);
+			Add(menu, "Fix Skyvaint Utility…", OpenFixWindow);
 			Add(menu, "Quit", Quit);
 		};
 		tray.Icon = MakeIcon(32);
-		tray.Text = "Skyvaint";
+		tray.Text = "Skyvaint Utility";
 		tray.ContextMenuStrip = menu;
 		tray.Visible = true;
 		tray.MouseClick += delegate(object? _, MouseEventArgs e)

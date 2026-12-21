@@ -55,7 +55,7 @@ body[data-input='keys'] :focus-visible, body[data-input='pad'] :focus { outline:
 body[data-place='work'] #shade, body[data-place='settings'] #shade, body[data-place='extras'] #shade, body[data-place='console'] #shade { opacity: 1; }
 body[data-place='work'] #shade { background: color-mix(in srgb, var(--void) 80%, transparent); }
 body[data-place='console'] #shade { opacity: .35; }
-body[data-place='extras'] #shade { background: linear-gradient(90deg, color-mix(in srgb, var(--void) 86%, transparent), color-mix(in srgb, var(--void) 66%, transparent) 46%, transparent 78%); }
+body[data-place='extras'] #shade { background: linear-gradient(90deg, color-mix(in srgb, var(--void) 88%, transparent), color-mix(in srgb, var(--void) 84%, transparent) 62%, color-mix(in srgb, var(--void) 68%, transparent) 79%, transparent 90%); }
 #tube { position: fixed; inset: 0; pointer-events: none; z-index: 90; display: none; }
 body.tube #tube { display: block; background: repeating-linear-gradient(0deg, rgb(0 0 0 / .26) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .5)); }
 
@@ -76,7 +76,7 @@ body.nosky { background: radial-gradient(120% 80% at 62% 8%, #0b3a3a, #071120 46
 .boot-word.in span { opacity: 1; filter: blur(0); transform: none; transition: opacity 1.1s ease, filter 1.5s var(--out), transform 2.3s var(--out); transition-delay: calc(abs(var(--i) - 3.5) * 55ms); text-shadow: 0 0 .5em rgb(120 200 255 / .35); }
 .boot-word.away span { opacity: 0; filter: blur(.9rem); transform: translate3d(calc((var(--i) - 3.5) * -.10em), -.12em, 0) scale(.93); transition: opacity .85s ease, filter .95s ease, transform 1s ease-in; transition-delay: calc(var(--i) * 34ms); }
 .boot-skip { position: absolute; bottom: 2.4rem; right: var(--edge); color: var(--faint); font-size: .86rem; opacity: 0; transition: opacity 1.2s; }
-#boot.late .boot-skip { opacity: 1; }
+#boot.late .boot-skip { opacity: 1; } #boot:not([hidden]) ~ #foot { opacity: 0; }
 
 /* ---- the six words */
 #home { position: fixed; inset: 0; }
@@ -289,35 +289,10 @@ body.calm .more-cue { animation: none; }
 .sw-sum { color: var(--mist); padding-top: .2rem; } .sw-sum b { color: var(--ink); font: 400 1.15rem var(--menu); margin-right: .2rem; }
 
 
-/* light on the sides: two strips along the edges that fade out long before the middle */
-#vfx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-#vfx .side { position: absolute; top: 0; bottom: 0; width: 24vw; overflow: hidden; }
-#vfx .l { left: 0; mask: linear-gradient(90deg, #000 20%, transparent); } #vfx .r { right: 0; mask: linear-gradient(270deg, #000 20%, transparent); }
-#vfx .side::before { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 45% at 0 60%, color-mix(in srgb, var(--ice) 22%, transparent), transparent 70%), radial-gradient(60% 40% at 0 15%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 70%); animation: v-breathe 7s ease-in-out infinite alternate; }
-#vfx .r::before { transform: scaleX(-1); animation-delay: -3.5s; }
-#vfx i { position: absolute; display: block; will-change: transform, opacity; }
-#vfx .spark { left: var(--x); bottom: -1rem; width: var(--z); height: var(--z); border-radius: 50%; background: #fff; box-shadow: 0 0 .5rem .1rem var(--ice), 0 0 1.4rem .2rem color-mix(in srgb, var(--violet) 60%, transparent); opacity: 0; animation: v-rise var(--d) linear var(--t) infinite; }
-#vfx .spark:nth-child(3n) { box-shadow: 0 0 .5rem .1rem var(--violet), 0 0 1.4rem .2rem color-mix(in srgb, var(--ice) 60%, transparent); }
-#vfx .ring { top: var(--y); left: -9rem; width: 18rem; height: 18rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ice) 55%, transparent); opacity: 0; animation: v-ring var(--d) var(--out) var(--t) infinite; }
-#vfx .r .ring { left: auto; right: -9rem; }
-#vfx .scan { left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(transparent, color-mix(in srgb, var(--ice) 8%, transparent) 75%, color-mix(in srgb, var(--ice) 22%, transparent) 94%, transparent); animation: v-scan 9s linear infinite; }
-#vfx .r .scan { animation-delay: -4.5s; }
-@keyframes v-breathe { from { opacity: .55; } to { opacity: 1; } }
-@keyframes v-rise { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.6); } 10% { opacity: var(--o); } 80% { opacity: calc(var(--o) * .7); } 100% { opacity: 0; transform: translate3d(var(--dx), -105vh, 0) scale(1.1); } }
-@keyframes v-ring { 0% { opacity: 0; transform: scale(.2); } 20% { opacity: .7; } 100% { opacity: 0; transform: scale(1.6); } }
-@keyframes v-scan { from { transform: translateY(-100%); } to { transform: translateY(340%); } }
-body[data-vfx='soft'] #vfx { opacity: .45; } body[data-vfx='soft'] #vfx .ring, body[data-vfx='soft'] #vfx .scan { display: none; }
+/* effects behind the page (js/fx.worker.js) */
+#vfx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .6s; }
 body.calm #vfx, body[data-vfx='off'] #vfx, body.alone #vfx { display: none; }
-#vfx { transition: opacity .6s; } body[data-place='work'] #vfx, body[data-place='console'] #vfx, body[data-place='browser'] #vfx { opacity: .35; }
-
-/* more on the sides: soft orbs drifting, stars twinkling, now and then a shooting star toward the edge */
-#vfx .orb { left: var(--x); top: var(--y); width: var(--z); height: var(--z); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 45%, transparent), color-mix(in srgb, var(--c) 12%, transparent) 55%, transparent); opacity: .5; animation: v-orb var(--d) ease-in-out var(--t) infinite alternate; }
-#vfx .twinkle { left: var(--x); top: var(--y); width: var(--z); height: var(--z); border-radius: 50%; background: #fff; box-shadow: 0 0 .4rem .05rem var(--ice); opacity: 0; animation: v-twinkle var(--d) ease-in-out var(--t) infinite; }
-#vfx .shoot { left: var(--x); top: var(--y); width: 9rem; height: 2px; border-radius: 2px; background: linear-gradient(calc(90deg * var(--dir) + 180deg), #fff, color-mix(in srgb, var(--ice) 70%, transparent) 25%, transparent); box-shadow: 0 0 .6rem color-mix(in srgb, var(--ice) 60%, transparent); opacity: 0; animation: v-shoot var(--d) linear var(--t) infinite; }
-@keyframes v-orb { from { transform: translate3d(0, 0, 0) scale(.85); opacity: .3; } to { transform: translate3d(var(--mx), var(--my), 0) scale(1.15); opacity: .65; } }
-@keyframes v-twinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: .9; transform: scale(1); } }
-@keyframes v-shoot { 0% { opacity: 0; transform: rotate(calc(28deg * var(--dir))) translateX(0); } 2% { opacity: 1; } 9% { opacity: 0; transform: rotate(calc(28deg * var(--dir))) translateX(calc(22rem * var(--dir))); } 100% { opacity: 0; transform: rotate(calc(28deg * var(--dir))) translateX(calc(22rem * var(--dir))); } }
-body[data-vfx='soft'] #vfx .shoot, body[data-vfx='soft'] #vfx .orb { display: none; }
+body[data-place='work'] #vfx, body[data-place='console'] #vfx { opacity: .6; }
 
 /* ---- who plays: asked before a game starts (who.js) */
 .who-pick { width: min(62rem, 92vw); max-height: 88vh; overflow: auto; padding-right: .4rem; }
@@ -358,3 +333,125 @@ body[data-vfx='soft'] #vfx .shoot, body[data-vfx='soft'] #vfx .orb { display: no
 body.calm .who-card, body.calm .who-pick { animation: none; }
 .who-where { display: block; margin-top: 1.4rem; } .who-where > span:first-child { display: block; color: var(--mist); font-size: .88rem; margin-bottom: .4rem; }
 .who-where .field { display: flex; align-items: center; gap: .6rem; position: relative; } .who-where select { flex: 1; min-width: 0; }
+
+/* ---- 4.1: the planet menu. A black planet with a ring; the words orbit it on a wider ellipse (js/planet.js). */
+#planet { position: fixed; inset: 0; pointer-events: none; --turn: 0deg; --shift: 0px; }
+#planet > * { position: absolute; left: var(--cx); top: var(--cy); }
+.pl-halo { width: calc(var(--r) * 7); height: calc(var(--r) * 7); margin: calc(var(--r) * -3.5) 0 0 calc(var(--r) * -3.5); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ice) 13%, transparent), color-mix(in srgb, var(--violet) 7%, transparent) 45%, transparent 70%); animation: pl-breathe 9s ease-in-out infinite alternate; z-index: 0; }
+.pl-body { width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); border-radius: 50%; overflow: hidden; z-index: 3; rotate: var(--tilt);
+  background: radial-gradient(circle at 34% 28%, #1b1f29, #08090d 46%, #000 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ice) 16%, transparent), 0 0 3.5rem color-mix(in srgb, var(--ice) 22%, transparent), 0 0 11rem color-mix(in srgb, var(--violet) 14%, transparent); }
+.pl-surface { position: absolute; inset: 0 -150%; translate: var(--shift) 0; background: repeating-linear-gradient(180deg, transparent 0 6%, rgba(255, 255, 255, .028) 6% 8.5%, transparent 8.5% 13%, color-mix(in srgb, var(--ice) 5%, transparent) 13% 14.5%, transparent 14.5% 21%); animation: pl-drift 80s linear infinite; }
+.pl-grid { position: absolute; inset: 0; border-radius: 50%; mask: radial-gradient(circle at 34% 30%, #000 30%, transparent 78%); opacity: .55; }
+.pl-grid svg { width: 100%; height: 100%; overflow: visible; } .pl-grid ellipse, .pl-grid line { fill: none; stroke: color-mix(in srgb, var(--ice) 42%, transparent); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.pl-grid .mer { transform-box: fill-box; transform-origin: center; animation: pl-meridian 28s linear infinite; }
+.pl-shade { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 78% 82%, rgba(0, 0, 0, .92), transparent 62%); }
+.pl-rim { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset .55rem .45rem 1.3rem -.35rem color-mix(in srgb, var(--ice) 70%, transparent), inset .1rem .1rem .25rem color-mix(in srgb, #fff 40%, transparent); }
+.pl-ring { width: calc(var(--rx) * 2); height: calc(var(--rx) * 2); margin: calc(var(--rx) * -1) 0 0 calc(var(--rx) * -1); rotate: var(--tilt); }
+.pl-ring.back { z-index: 2; clip-path: inset(0 0 50% 0); opacity: .75; } .pl-ring.front { z-index: 4; clip-path: inset(50% 0 0 0); }
+.pl-squash { position: absolute; inset: 0; transform: scaleY(.26); }
+.pl-turn { position: absolute; inset: 0; transform: rotate(var(--turn)); }
+.pl-bands { position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 55%, color-mix(in srgb, var(--ice) 10%, transparent) 56%, color-mix(in srgb, var(--ice) 30%, transparent) 61%, transparent 61.6%, rgba(255, 255, 255, .1) 63%, color-mix(in srgb, var(--ice) 34%, transparent) 70%, color-mix(in srgb, var(--violet) 22%, transparent) 78%, transparent 79%, color-mix(in srgb, var(--violet) 18%, transparent) 83%, transparent 93%);
+  mask: conic-gradient(#000, rgba(0, 0, 0, .35) 20%, #000 38%, rgba(0, 0, 0, .55) 61%, #000 80%, rgba(0, 0, 0, .4)); }
+.pl-wheel { position: absolute; inset: 0; animation: pl-spin 70s linear infinite; }
+.pl-wheel i { position: absolute; left: 50%; top: 50%; width: var(--z); height: calc(var(--z) * 3.8); border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px var(--ice); opacity: var(--o); transform: rotate(var(--a)) translateX(calc(var(--rx) * var(--rr, .9))); }
+.pl-wheel i:nth-child(odd) { --rr: .74; background: color-mix(in srgb, var(--ice) 60%, #fff); } .pl-wheel i:nth-child(3n) { --rr: .62; }
+@keyframes pl-spin { to { rotate: 360deg; } }
+@keyframes pl-drift { to { transform: translateX(33.333%); } }
+@keyframes pl-breathe { from { opacity: .7; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+@keyframes pl-meridian { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+#home.orbit #words { position: fixed; inset: 0; translate: none; display: block; pointer-events: none; }
+#home.orbit .word { position: absolute; left: 0; top: 0; transform-origin: 0 0; scale: none; filter: none; white-space: nowrap; pointer-events: auto; will-change: transform, opacity; transition: color .2s, text-shadow .3s, opacity .35s; }
+#home.orbit.enter .word { animation: none; }
+#home.orbit .word:hover:not(.on) { color: var(--ink); text-shadow: 0 0 .45em color-mix(in srgb, var(--ice) 45%, transparent); }
+#home.orbit .word.on { font-weight: 420; letter-spacing: .06em; }
+#home.orbit .word.on::after { content: ''; position: absolute; left: 50%; top: 1.18em; width: 2.6em; height: 1px; margin-left: -1.3em; background: linear-gradient(90deg, transparent, var(--ice), transparent); box-shadow: 0 0 .6rem var(--ice); animation: pl-underline 2.6s ease-in-out infinite alternate; }
+@keyframes pl-underline { from { transform: scaleX(.55); opacity: .5; } to { transform: scaleX(1.25); opacity: 1; } }
+#home.orbit.enter .home-top { animation: fade 1.6s 1s backwards; }
+body.calm #planet *, body[data-vfx='off'] #planet * { animation: none !important; }
+
+/* The graphics card draws the planet (js/fx.worker.js); the plain one above is for when it can't, or effects are off. */
+body.gpu #planet { display: none; }
+
+/* ---- 4.1: effects over everything (js/fx.js, js/orbs.js) */
+#fxc { position: absolute; inset: 0; width: 100%; height: 100%; }
+#orbs { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+#glow { position: fixed; left: 0; top: 0; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem; border-radius: 50%; pointer-events: none; z-index: 59; background: radial-gradient(closest-side, color-mix(in srgb, var(--ice) 8%, transparent), color-mix(in srgb, var(--violet) 3%, transparent) 50%, transparent); mix-blend-mode: screen; opacity: 0; transition: opacity .8s; will-change: transform; }
+#glow.on { opacity: 1; }
+body.calm #glow, body[data-vfx='off'] #glow, body.sending #glow, body[data-input='pad'] #glow, body[data-place='browser'] #glow { display: none; }
+body[data-vfx='off'] #fxc { display: none; }
+
+/* ---- 4.1: moving between places: rings of light from where you chose (only without the graphics card's warp), the place settling in */
+.warp { position: fixed; left: var(--x); top: var(--y); width: 44vmax; height: 44vmax; margin: -22vmax 0 0 -22vmax; border-radius: 50%; pointer-events: none; z-index: 58;
+  background: radial-gradient(closest-side, transparent 52%, color-mix(in srgb, var(--ice) 40%, transparent) 68%, rgba(255, 255, 255, .5) 69%, transparent 71%), radial-gradient(closest-side, color-mix(in srgb, var(--ice) 26%, transparent), transparent 62%);
+  animation: warp .95s var(--out) forwards; }
+.warp.two { animation-delay: .09s; animation-duration: 1.2s; opacity: 0; background: radial-gradient(closest-side, transparent 60%, color-mix(in srgb, var(--violet) 45%, transparent) 70%, transparent 73%); }
+@keyframes warp { 0% { transform: scale(.04); opacity: 1; } 100% { transform: scale(3); opacity: 0; } }
+#place.arrive { animation: place-in .75s var(--out) backwards; }
+@keyframes place-in { from { opacity: 0; transform: scale(1.045) translateY(.5rem); } }
+#home.leaving { animation: home-out .42s var(--out) forwards; }
+@keyframes home-out { to { opacity: 0; transform: scale(.965); } }
+#place.going { animation: place-out .32s ease-in forwards; }
+@keyframes place-out { to { opacity: 0; transform: scale(.975) translateY(.4rem); } }
+body.calm .warp, body[data-vfx='off'] .warp { display: none; }
+
+/* ---- 4.1: how things answer the hand (js/feel.js): corner marks that hold on to what you are about to press, light under the pointer */
+#aim { position: fixed; inset: 0; pointer-events: none; z-index: 88; opacity: 0; transition: opacity .16s; }
+#aim.on { opacity: 1; }
+#aim i { position: absolute; left: 0; top: 0; transition: transform .26s var(--out); will-change: transform; }
+#aim.press i { transition-duration: .08s; } #aim.jump i { transition: none; }
+#aim i::before { content: ''; position: absolute; width: .62rem; height: .62rem; border: solid var(--ice); border-width: 0; filter: drop-shadow(0 0 .3rem var(--ice)); }
+#aim .tl::before { left: 0; top: 0; border-width: 1.5px 0 0 1.5px; } #aim .tr::before { right: 0; top: 0; border-width: 1.5px 1.5px 0 0; }
+#aim .bl::before { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; } #aim .br::before { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
+.btn:hover { background-image: radial-gradient(7rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ice) 26%, transparent), transparent 75%); }
+.btn.main:hover { background-image: radial-gradient(6rem circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .5), transparent 75%); }
+.who-card:hover, .mi:hover { background-image: radial-gradient(11rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ice) 20%, transparent), transparent 75%); }
+button.row:hover::before, .row.hot:hover::before { background: radial-gradient(22rem circle at calc(var(--mx, 0px) + 1rem) var(--my, 50%), color-mix(in srgb, var(--ice) 20%, transparent), transparent 75%); }
+.btn { transition: background .15s, color .15s, box-shadow .2s, scale .2s var(--spring); } .btn:active { scale: .96; }
+
+/* A signal that runs along the line under a place's name. */
+.bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent 42%, var(--ice) 49.5%, #fff 50%, transparent 50.2%); opacity: 0; animation: bar-run 9s cubic-bezier(.5, 0, .4, 1) 1.2s infinite; }
+.bar { clip-path: inset(-3rem 0 -1rem 0); }
+@keyframes bar-run { 0% { transform: translateX(-50%); opacity: 0; } 6% { opacity: .9; } 26% { opacity: .9; } 34%, 100% { transform: translateX(50%); opacity: 0; } }
+body.calm .bar::before, body[data-vfx='off'] .bar::before, body[data-vfx='soft'] .bar::before { display: none; }
+
+/* ---- 4.1: the launch intro (js/launch.js) */
+.lx .send-pic { mask: radial-gradient(closest-side, #000 10%, transparent 90%); }
+.lx.in .send-pic { opacity: .3; filter: blur(3rem) saturate(1.4); scale: 1.4; }
+.lx-rays { position: absolute; left: 50%; top: 40%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--ice) 9%, transparent) 0 2.5deg, transparent 2.5deg 11deg); mask: radial-gradient(closest-side, #000, transparent 55%); transition: opacity 1.6s ease .2s; animation: pl-spin 50s linear infinite; }
+.lx.formed .lx-rays { opacity: 1; }
+.lx-rings { position: absolute; left: 50%; top: 40%; pointer-events: none; }
+.lx-rings i { position: absolute; left: -9rem; top: -9rem; width: 18rem; height: 18rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ice) 70%, transparent); box-shadow: 0 0 1.6rem color-mix(in srgb, var(--ice) 30%, transparent), inset 0 0 1.6rem color-mix(in srgb, var(--ice) 18%, transparent); opacity: 0; }
+.lx.formed .lx-rings i { animation: lx-ring 2.6s var(--out) infinite; } .lx.formed .lx-rings i:nth-child(2) { animation-delay: .85s; } .lx.formed .lx-rings i:nth-child(3) { animation-delay: 1.7s; }
+@keyframes lx-ring { 0% { opacity: .9; transform: scale(.55); } 100% { opacity: 0; transform: scale(2.8); } }
+.lx .send-in { display: grid; justify-items: center; translate: 0 0; opacity: 1; }
+.lx-logo { position: relative; width: clamp(8rem, 19vh, 14rem); aspect-ratio: 1; border-radius: .9rem; overflow: hidden; margin-bottom: 2.2rem; opacity: 0; transform: scale(.86); transition: opacity .7s ease, transform 1.1s var(--spring);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ice) 40%, transparent), 0 0 3rem color-mix(in srgb, var(--ice) 35%, transparent), 0 2rem 4rem rgba(0, 0, 0, .7); background: linear-gradient(135deg, color-mix(in srgb, var(--ice) 40%, #000), color-mix(in srgb, var(--violet) 45%, #000)); }
+.lx-logo img { width: 100%; height: 100%; object-fit: cover; }
+.lx-logo b { display: grid; place-items: center; height: 100%; font: 300 3.4rem/1 var(--menu); letter-spacing: .05em; color: #fff; }
+.lx-logo::after { content: ''; position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%); transform: translateX(-60%); }
+.lx.formed .lx-logo { opacity: 1; transform: scale(1); } .lx.formed .lx-logo::after { animation: lx-sheen 1.4s .25s ease-in-out; }
+@keyframes lx-sheen { to { transform: translateX(60%); } }
+.lx-name span { display: inline-block; opacity: 0; transform: translateY(.5em) scale(.9); }
+.lx.formed .lx-name span { animation: lx-letter .7s var(--out) forwards; animation-delay: calc(.35s + var(--i) * 38ms); }
+@keyframes lx-letter { 0% { opacity: 0; transform: translateY(.5em) scale(.9); } 60% { opacity: 1; text-shadow: 0 0 1.2rem var(--ice); } 100% { opacity: 1; transform: none; } }
+.lx .lx-sub, .lx .send-line, .lx .send-acts { opacity: 0; transition: opacity .8s ease 1.1s; } .lx.formed .lx-sub, .lx.formed .send-line, .lx.formed .send-acts { opacity: 1; }
+body.calm .lx .lx-logo, body.calm .lx .lx-name span, body.calm .lx .lx-sub, body.calm .lx .send-line, body.calm .lx .send-acts { opacity: 1; transform: none; animation: none; }
+#home.orbit .word:focus-visible, #home.orbit .word:focus { outline: none; box-shadow: none; }
+.boot-word { position: relative; }
+.boot-sub { position: absolute; left: 50%; top: 100%; margin-top: .55em; translate: -50% 0; font: 400 clamp(.9rem, 1.6vw, 1.8rem)/1 var(--menu); letter-spacing: .9em; margin-right: -.9em; color: color-mix(in srgb, var(--ice) 80%, #fff); opacity: 0; transition: opacity 1.4s ease 1.1s; }
+.boot-word.in .boot-sub { opacity: .85; } .boot-word.away .boot-sub { opacity: 0; transition-delay: 0s; }
+
+/* ---- 4.1: a launch with Saturn: nothing of the game shows until the lights have fallen in */
+.lx.saturn .send-pic, .lx.saturn .lx-rays { opacity: 0; } .lx.saturn.formed .send-pic { opacity: .26; } .lx.saturn .lx-rays { display: none; }
+
+/* ---- 4.1: the tour (js/tour.js): a light on what it is about, and a card beside it */
+#tour { position: fixed; inset: 0; pointer-events: none; z-index: 86; transition: opacity .3s; } #tour.out { opacity: 0; }
+.tr-spot { position: absolute; border-radius: .7rem; opacity: 0; box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--void) 62%, transparent), 0 0 0 1.5px var(--ice), 0 0 2.6rem color-mix(in srgb, var(--ice) 45%, transparent), inset 0 0 1.6rem color-mix(in srgb, var(--ice) 14%, transparent); transition: opacity .35s; } .tr-spot.on { opacity: 1; }
+.tr-card { position: absolute; left: 0; top: 0; width: min(27rem, 88vw); padding: 1.3rem 1.5rem 1.2rem; pointer-events: auto; background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid color-mix(in srgb, var(--ice) 34%, transparent); border-radius: .6rem; box-shadow: 0 1.6rem 4rem rgb(0 0 0 / .7), 0 0 3rem color-mix(in srgb, var(--ice) 14%, transparent); opacity: 0; transition: opacity .25s, transform .5s var(--out); } .tr-card.in { opacity: 1; }
+.tr-card h3 { font: 350 1.6rem/1.2 var(--menu); color: var(--gold); } .tr-text { color: var(--ink); margin-top: .5rem; line-height: 1.6; text-wrap-style: pretty; } .tr-text kbd, .tr-text .padk { vertical-align: .1em; }
+.tr-todo { display: flex; align-items: center; gap: .6rem; margin-top: .9rem; color: var(--ice); font-weight: 600; } .tr-todo[hidden] { display: none; } .tr-todo svg.i { width: 1.1rem; height: 1.1rem; animation: tr-nudge 1s var(--out) infinite alternate; } .tr-todo.ok { color: var(--boreal); } .tr-todo.ok svg.i { animation: none; }
+@keyframes tr-nudge { from { transform: translateX(-.12rem); } to { transform: translateX(.18rem); } }
+.tr-acts { display: flex; gap: .6rem; margin-top: 1.1rem; } .tr-dots { display: flex; gap: .35rem; margin-bottom: .9rem; } .tr-dots i { flex: 1; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--lines) 22%, transparent); transition: background .3s; } .tr-dots .was { background: color-mix(in srgb, var(--ice) 55%, transparent); } .tr-dots .on { background: var(--ice); box-shadow: 0 0 .7rem var(--ice); }

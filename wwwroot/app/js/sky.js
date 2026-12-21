@@ -16,7 +16,7 @@ export const PALETTES = {
   theme: { name: 'My theme colours', colors: null, ice: null },
 };
 export const SKIES = [['boreal', 'Boreal', 'Curtains over still water'], ['corona', 'Corona', 'The same lights, seen from underneath'], ['storm', 'Storm', 'Fast folds and tall rays'], ['silk', 'Silk', 'Slow ribbons, close and wide'],
-  ['console', 'Console fog', 'Deep blue, the 2000 menu'], ['cloth', 'Dot cloth', 'A woven sheet of light'], ['mine', 'My 3.x aurora', 'The one from before, in your colours']];
+  ['console', 'Console fog', 'Deep blue, the 2000 menu'], ['cloth', 'Dot cloth', 'A woven sheet of light'], ['mine', 'My 3.x aurora', 'The one from before, in your colours'], ['void', 'Console black', 'Pure black, only the orbs and shapes move']];
 
 export const sky = {
   worker: null, ready: false, stats: { fps: 0, step: 0 }, reasons: new Set(),
@@ -46,6 +46,8 @@ export const sky = {
   configure(cfg) { this.post({ t: 'cfg', cfg }); },
   place(name, now = false) { this.post({ t: 'place', name, now }); },
   form(n) { this.post({ t: 'form', n }); },
+  // The menu without its shapes, orbs and towers (the planet menu has its own light).
+  bare(on) { this.post({ t: 'bare', on }); },
   hours(list) { this.post({ t: 'hours', list }); },
   level(v) { this.post({ t: 'level', v }); },
   boot(from = 0) { this.post({ t: 'boot', from }); },

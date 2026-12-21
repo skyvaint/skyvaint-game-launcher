@@ -308,9 +308,9 @@ public sealed partial class MainForm
             timerTick.Tick += (_, _) => TimerTray();
             timerTick.Start();
         }
-        if (!timerOn) { timerTick?.Stop(); timerTick?.Dispose(); timerTick = null; tray.Text = "Skyvaint"; return; }
+        if (!timerOn) { timerTick?.Stop(); timerTick?.Dispose(); timerTick = null; tray.Text = "Skyvaint Utility"; return; }
         var for_ = TimeSpan.FromMilliseconds(Math.Max(0, DateTimeOffset.Now.ToUnixTimeMilliseconds() - timerStart));
-        var text = $"Skyvaint, timer {(int)for_.TotalHours}:{for_.Minutes:00}" + (timerText != "" ? ": " + timerText : "");
+        var text = $"Skyvaint Utility, timer {(int)for_.TotalHours}:{for_.Minutes:00}" + (timerText != "" ? ": " + timerText : "");
         tray.Text = text.Length > 63 ? text[..63] : text;
     }
 

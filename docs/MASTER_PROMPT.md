@@ -9,9 +9,9 @@ used again for every later piece of work, so when a decision changes, change it 
 ## 1. Role and mission
 
 You are the lead engineer and the art director of **Skyvaint**, a Windows desktop application that turns a PC into a
-console. The name is Skyvaint everywhere: window, tray, program file, installer. Not "game launcher", no code name. It starts like a PlayStation 2 did, under a sky full of moving auroras, and opens on a menu of six words:
+console. The name is Skyvaint Utility in windows, the tray and messages; the program file stays Skyvaint.exe. Not "game launcher", no code name. It starts like a PlayStation 2 did and opens on a black Saturn that seven words circle:
 
-**Browser · Games · Work · Console · Extras · Settings**
+**Browser · Games · Stats · Work · Console · Extras · Settings**
 
 It replaces a launcher that works but is heavy (about 2 GB of memory), shows wrong numbers on its widgets, has a sound
 page that does not change the PC's sound, has a browser that stutters and refuses video, and has settings people get
@@ -138,6 +138,13 @@ Original, recognisable, 8.5 seconds, skippable, drawn live, never a video.
 Settings: full, short (3 s), off; built-in sound, the user's own file, or silent. Returning from a game never plays it.
 
 ## 7. The menu
+
+Since 4.1 the menu is a planet (`js/planet.js` places the words, `js/fx.worker.js` draws the rest). A black Saturn in the middle
+of the screen; the words circle it and the chosen one comes to the front, under the middle. The sky is black unless the aurora is
+switched on. Two strengths, and they must stay apart: **turning** past words is quick and light (the ring carries them, a faint
+wave); a **click** and **opening** a place get the whole effect (words fly apart into light, warp, the dive to the planet).
+Inside a place the planet is a lit horizon under the page. No vertical bars of light at the sides. The list below is still
+there as Settings, Look, Main menu, List:
 
 Six words, right of centre, one under the other, line height generous enough to hit with a thumb on a controller. Idle
 words are `--mist` with a breath of blur; the chosen word is `--ice`, sharp, slightly larger. One line of live information

@@ -45,6 +45,16 @@ export const MORE_PALETTES = {
   candy: { name: 'Candy', colors: ['#ff7ad9', '#7ad3ff', '#ffe07a'], ice: '#ff7ad9' },
   emerald: { name: 'Emerald', colors: ['#5affb0', '#00a86b', '#005a5a'], ice: '#3de89a' },
   dusk: { name: 'Dusk', colors: ['#ffaa7a', '#a05aff', '#2a3aa0'], ice: '#c78aff' },
+  console: { name: 'Console blue', colors: ['#5aa0ff', '#2a4cff', '#1a1a6a'], ice: '#6aaeff' },
+  saturn: { name: 'Saturn', colors: ['#ffd89a', '#c8915a', '#5a3a8a'], ice: '#ffcf8a' },
+  obsidian: { name: 'Obsidian', colors: ['#d8d0ff', '#6a5aff', '#1a1040'], ice: '#cfc4ff' },
+  deepspace: { name: 'Deep space', colors: ['#7af0ff', '#2a6aff', '#100a3a'], ice: '#7af0ff' },
+  ultraviolet: { name: 'Ultraviolet', colors: ['#e07aff', '#7a2aff', '#2a0a6a'], ice: '#d48aff' },
+  ruby: { name: 'Ruby', colors: ['#ff7a9a', '#d0204a', '#4a0a2a'], ice: '#ff6a8a' },
+  teal: { name: 'Teal tide', colors: ['#7affd8', '#00b8b0', '#004a6a'], ice: '#3de8d8' },
+  ice: { name: 'Black ice', colors: ['#ffffff', '#9fd8ff', '#3a5a8a'], ice: '#bfe8ff' },
+  cosmos: { name: 'Cosmos', colors: ['#ff9ad8', '#7a8aff', '#2affe0'], ice: '#9aa8ff' },
+  halo: { name: 'Halo', colors: ['#fff6d0', '#ffd27a', '#7a5aff'], ice: '#ffe6a0' },
 };
 
 export const THEMES = {
@@ -79,6 +89,17 @@ export const THEMES = {
   emerald: T('Emerald', 'emerald', { accent: '#3de89a', heading: '#d0ffe8', extra: '#00a8a8', good: '#a8ff5a', lines: '#98d8b8', panel: '#020c08', bg: '#000603' }),
   dusk: T('Dusk', 'dusk', { accent: '#c78aff', heading: '#ffd8b8', keys: '#ffaa7a', extra: '#ffaa7a', lines: '#c8b0e0', panel: '#0c0814', bg: '#050308' }),
   paper: T('Ink and paper', 'mono', { accent: '#f4e8c8', heading: '#fff8e8', ink: '#efe6d4', mist: '#a89c88', faint: '#6a6050', keys: '#f4e8c8', extra: '#c8a878', good: '#b8d8a0', lines: '#d8ccb4', panel: '#0e0c08', bg: '#040302' }),
+  // Console black: the sky is pure black (sky kind 'void'); only the shapes, orbs and the corner lights move.
+  ps2: { ...T('Console black', 'console', { accent: '#6aaeff', heading: '#d8e6ff', keys: '#9fc0ff', extra: '#8a7bff', lines: '#7a9ad0', panel: '#03050c', bg: '#000000' }), kind: 'void' },
+  saturn: { ...T('Saturn', 'saturn', { accent: '#ffcf8a', heading: '#fff0d8', keys: '#ffd89a', extra: '#9a7bff', lines: '#d8c0a0', panel: '#0a0805', bg: '#000000' }), kind: 'void' },
+  obsidian: { ...T('Obsidian', 'obsidian', { accent: '#cfc4ff', heading: '#ffffff', extra: '#6a5aff', lines: '#b0a8e0', panel: '#06050c', bg: '#000000' }), kind: 'void' },
+  deepspace: { ...T('Deep space', 'deepspace', { accent: '#7af0ff', heading: '#e0fbff', extra: '#4a7aff', lines: '#90c8e8', panel: '#02060c', bg: '#000000' }), kind: 'void' },
+  blackice: { ...T('Black ice', 'ice', { accent: '#bfe8ff', heading: '#ffffff', ink: '#f2f8ff', extra: '#6a9aff', lines: '#c0d8f0', panel: '#04070c', bg: '#000000' }), kind: 'void' },
+  ultraviolet: T('Ultraviolet', 'ultraviolet', { accent: '#d48aff', heading: '#f4dcff', extra: '#7a2aff', lines: '#c8a8f0', panel: '#0c0414', bg: '#040108' }),
+  ruby: T('Ruby', 'ruby', { accent: '#ff6a8a', heading: '#ffd8e0', extra: '#ff9a6a', bad: '#ffb03d', lines: '#e0a0b0', panel: '#12040a', bg: '#060103' }),
+  teal: T('Teal tide', 'teal', { accent: '#3de8d8', heading: '#d0fff8', extra: '#3a8aff', lines: '#90d8d0', panel: '#020c0e', bg: '#000507' }),
+  cosmos: T('Cosmos', 'cosmos', { accent: '#9aa8ff', heading: '#ffd8f0', keys: '#ff9ad8', extra: '#2affe0', lines: '#b8b8f0', panel: '#08061a', bg: '#03020a' }),
+  halo: T('Halo', 'halo', { accent: '#ffe6a0', heading: '#ffffff', keys: '#ffd27a', extra: '#9a7bff', lines: '#e8d8b0', panel: '#0c0a06', bg: '#030201' }),
   graphite: T('Graphite', 'mono', { accent: '#ffffff', heading: '#ffffff', ink: '#f2f2f2', mist: '#9a9a9a', faint: '#5c5c5c', keys: '#e0e0e0', extra: '#b0b0b0', lines: '#c8c8c8', panel: '#0c0c0c', bg: '#000000' }),
 };
 

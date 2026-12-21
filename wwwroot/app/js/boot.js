@@ -35,6 +35,7 @@ export function boot(kind, enter) {
   function words() {
     word.className = 'boot-word';
     word.replaceChildren(...[...'SKYVAINT'].map((c, i) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i); return s; }));
+    { const u = document.createElement('small'); u.className = 'boot-sub'; u.textContent = 'UTILITY'; word.append(u); }
   }
 }
 

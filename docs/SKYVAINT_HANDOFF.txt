@@ -1079,3 +1079,39 @@ Open, with what is known
     PC), a controller, 150 and 200 percent scaling, integrated graphics frame times.
   - wwwroot/audio/intro.mp3 comes from version 3: check its rights before a public release.
 
+
+13. VERSION 4.1 (feature/4.1-saturn-overhaul)
+=============================================
+21 December 2026. The page was checked in the test browser with mock.js; the shell was only compiled. Nothing here has been
+run inside the real application yet.
+
+New or rewritten
+  js/fx.worker.js      the planet, ring, field, dust, comets, waves, warp and the launch, in WebGL2. One full-screen
+                       shader, points worked out from their number (no buffers), bloom from a quarter-size copy. It times
+                       itself on the card and lowers its own sharpness above 3.5 ms. Measured on the RTX 5060 at
+                       1600 x 900: 0.35 to 0.55 ms a frame. Integrated graphics: not measured.
+                       fx.probe(steps, n) from the console moves time on and times n frames (the test browser itself
+                       only draws about one frame a second, so frame rates seen there mean nothing).
+  js/feel.js           corner marks and the light under the pointer
+  js/tour.js, links.js the tour; the maker's addresses (an empty one is not shown)
+  js/launch.js         Saturn, lights, collapse at 3.4 s (MERGE, also in fx.worker.js), then the game
+  Curtain.cs           the screen going black with STARTING, on its own thread, before there is a page. init carries
+                       "curtain": true and the page's startup waits for the message "curtain" (6 s at most). The curtain
+                       leaves by itself after 18 s whatever happens. Its colours come from skyvaint.look.light, which
+                       the page saves with every theme.
+  MainForm.Extensions.cs  webExtension (extensions of the "web" profile; folders in data\extensions.json) and pcNow
+  MainForm.LaunchSeq.cs   launchSequence takes "screens": false: only keeps Skyvaint in front until the name has shown
+
+Changed on purpose
+  - WebOptions() switches browser extensions on, and --disable-extensions is gone (checked in a throwaway program with the
+    same switches: add, off, on, remove all work; about 11 MB more). Every window on the same engine folder must use
+    WebOptions(), or it cannot start.
+  - Colours registered with @property read back as rgb(...), not as #rrggbb. The effects now get the theme's own values.
+  - The lights along the sides from 4.0 (about 120 elements) are gone; the field does their work.
+
+To check in the real application
+  - The curtain: on each screen choice, with two screens, at 150 percent, and that the startup follows without a flash.
+  - A launch: a game in a window, one that covers the screen (it goes in front at once, so the picture may be cut short),
+    a Roblox place with two accounts.
+  - Stats, This PC; adding an extension; the tour on an empty --data folder.
+  - Frame times on integrated graphics, and memory at the menu against the limit.

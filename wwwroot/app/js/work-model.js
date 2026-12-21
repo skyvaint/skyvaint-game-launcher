@@ -111,3 +111,107 @@ export function runShortcut(s, app) {
 }
 export const pick = async (kind) => (await ask('pickFile', { kind }, { reply: 'filePicked', wait: 0 }));
 export { saveWork, loadWork, id };
+
+// ======================================================================= the Toolkit, Library, Board and Links views
+// Each list below is made the first time it is needed, so an older work file only gains keys and never loses any.
+// New keys: kit, prompts, promptVars, snippets, ideas, bugs, checklists, checkTemplates, links.
+const KIT = { tool: 'devex', robux: 100000, usd: 500, fee: 30, price: 399, want: 1000, hours: 10, rate: 0, extra: 0, buffer: 10, ladder: { base: 100, growth: 1.35, n: 15, round: 'nice', income: 0 }, zones: [], at: '' };
+export function kit() { const w = W(), k = (w.kit ||= {}); for (const [a, b] of Object.entries(KIT)) if (k[a] === undefined) k[a] = structuredClone(b); for (const [a, b] of Object.entries(KIT.ladder)) if (k.ladder[a] === undefined) k.ladder[a] = b; return k; }
+
+// ---- money a Roblox developer works out every week. Plain arithmetic, shown with its inputs.
+export const toUsd = (robux, rate = W().devex || 0.0038) => (+robux || 0) * rate;
+export const toRobux = (usd, rate = W().devex || 0.0038) => (rate ? (+usd || 0) / rate : 0);
+export const afterFee = (price, fee) => Math.floor((+price || 0) * (1 - (+fee || 0) / 100));
+export const priceFor = (want, fee) => (fee >= 100 ? 0 : Math.ceil((+want || 0) / (1 - (+fee || 0) / 100)));
+export function quote(k = kit()) { const rate = +k.rate || W().rate || 0, work = (+k.hours || 0) * rate, sub = work + (+k.extra || 0), total = sub * (1 + (+k.buffer || 0) / 100); return { rate, work, sub, total, payout: Math.ceil(toRobux(total)), pass: priceFor(Math.ceil(toRobux(total)), k.fee) }; }
+
+// ---- upgrade prices: base × growth^(level-1), rounded the way you choose
+export const ROUND = [['none', 'Exact'], ['1', 'Whole'], ['5', 'To 5'], ['10', 'To 10'], ['nice', 'Two figures']];
+export function round(v, how) { if (how === 'none') return Math.round(v * 100) / 100; if (how === 'nice') { if (v < 100) return Math.round(v); const p = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; } const s = +how || 1; return Math.max(s, Math.round(v / s) * s); }
+export function ladder({ base = 100, growth = 1.35, n = 15, round: how = 'nice', income = 0 } = {}) {
+  const l = []; let total = 0; n = Math.max(1, Math.min(200, Math.round(+n) || 1));
+  for (let i = 1; i <= n; i++) { const price = round((+base || 0) * (+growth || 1) ** (i - 1), how); if (!Number.isFinite(price)) break; total += price; l.push({ level: i, price, total, wait: income > 0 ? price / income : 0 }); }
+  return l;
+}
+export const luauTable = (l, k) => `-- Price ladder: base ${k.base}, ×${k.growth} a level, ${l.length} levels\nlocal Prices = {\n${l.map((x) => `\t${x.price}, -- level ${x.level}`).join('\n')}\n}\n\nreturn Prices\n`;
+
+// ---- time where your clients are
+export const ZONES = [['America/Los_Angeles', 'Los Angeles'], ['America/Chicago', 'Chicago'], ['America/New_York', 'New York'], ['America/Sao_Paulo', 'São Paulo'], ['Europe/London', 'London'], ['Europe/Paris', 'Paris'], ['Europe/Berlin', 'Berlin'], ['Europe/Istanbul', 'Istanbul'], ['Asia/Dubai', 'Dubai'], ['Asia/Kolkata', 'India'], ['Asia/Manila', 'Manila'], ['Asia/Singapore', 'Singapore'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sydney']];
+export const allZones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ZONES.map((z) => z[0]); } };
+export const zoneOk = (tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+// Minutes the zone is ahead of this PC at that moment.
+export function zoneShift(tz, t = Date.now()) {
+  try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(t).map((x) => [x.type, x.value])); const there = Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute), d = new Date(t), here = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()); return Math.round((there - here) / 6e4); } catch { return 0; }
+}
+export function zoneSay(tz, t = Date.now()) {
+  const s = zoneShift(tz, t), there = new Date(t + s * 6e4), dd = Math.round((new Date(there).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5), h = Math.abs(s) / 60;
+  return { time: fmt.time(there.getTime()), day: dd === 0 ? '' : dd > 0 ? 'tomorrow' : 'yesterday', shift: s === 0 ? 'same time as you' : `${Number.isInteger(h) ? h : h.toFixed(1)} h ${s > 0 ? 'ahead' : 'behind'}`, hour: there.getHours() };
+}
+
+// ---- prompts for Claude and ChatGPT. Words in braces are asked for, and remembered.
+export const varsOf = (text) => [...new Set([...String(text || '').matchAll(/\{([a-z][\w ]{0,30}?)\}/gi)].map((m) => m[1]))];
+export const fill = (text, v = {}) => String(text || '').replace(/\{([a-z][\w ]{0,30}?)\}/gi, (all, k) => (v[k] ?? '') !== '' ? v[k] : all);
+const PROMPTS = [
+  ['Luau system', 'claude', 'You are an expert Roblox Luau engineer. Build {feature} for my game {game}.\n\nRules:\n- The server decides everything that matters; the client only asks and shows.\n- Check every RemoteEvent argument on the server and rate-limit them.\n- Use task.wait, task.spawn and typed Luau (--!strict).\n- Say where each script goes (ServerScriptService, ReplicatedStorage, StarterPlayerScripts) and why.\n\nReturn every script complete, then a short list of how to test it in Studio.'],
+  ['Find the bug', 'claude', 'This Roblox script breaks in {game}.\n\nWhat happens: {problem}\nWhat should happen: {expected}\nOutput window:\n{error}\n\nScript ({script}):\n{code}\n\nFind the cause before changing anything. Explain it in two sentences, then give the smallest fix and how to check it.'],
+  ['Exploit review', 'claude', 'Review this Roblox code for exploits: anything a cheater can send from the client, missing checks, trust in client values, and DataStore abuse. For each problem give the line, what a cheater does, and the fix.\n\n{code}'],
+  ['Economy check', 'claude', 'My Roblox game {game} has this economy:\nCurrency: {currency}\nHow players earn it: {sources}\nWhat they spend it on: {sinks}\nUpgrade prices: {prices}\n\nFind where it inflates, where players get stuck, and what a paying player skips. Suggest changes with numbers.'],
+  ['Game pass ideas', 'any', 'Give me 10 game pass and developer product ideas for {game}, a {genre} game on Roblox. For each: name, price in Robux, what the player gets, and why it is fair to free players. Nothing pay-to-win.'],
+  ['Reply to a client', 'chatgpt', 'Write a short, friendly reply to {client} about their Roblox commission "{task}". Status: {status}. Price: {price}. Next step: {next}. Keep it under 80 words, no emojis.'],
+  ['Update log', 'chatgpt', 'Turn these changes into an update log for {game} that players will read in the game and on Discord. Short lines, the best change first, no hype words.\n\n{changes}'],
+  ['Explain this code', 'any', 'Explain what this Luau code does, line by line where it matters, for someone who knows Lua but not this codebase. Point out anything risky.\n\n{code}'],
+];
+export function prompts() { const w = W(); if (!w.prompts) { w.prompts = PROMPTS.map(([name, tool, text]) => ({ id: id(), name, tool, text, preset: '', used: 0, at: Date.now() })); saveWork(); } w.promptVars ||= {}; return w.prompts; }
+export const TOOLS = [['claude', 'Claude', 'https://claude.ai/new'], ['chatgpt', 'ChatGPT', 'https://chatgpt.com/'], ['any', 'Either', '']];
+
+// ---- Luau snippets
+const SNIPS = [
+  ['Leaderstats on join', 'data, start', `local Players = game:GetService("Players")\n\nPlayers.PlayerAdded:Connect(function(player)\n\tlocal stats = Instance.new("Folder")\n\tstats.Name = "leaderstats"\n\tstats.Parent = player\n\n\tlocal coins = Instance.new("IntValue")\n\tcoins.Name = "Coins"\n\tcoins.Value = 0\n\tcoins.Parent = stats\nend)`],
+  ['Save with UpdateAsync', 'data, datastore', `local DataStoreService = game:GetService("DataStoreService")\nlocal store = DataStoreService:GetDataStore("PlayerData_v1")\n\nlocal function save(userId: number, data: {[string]: any}): boolean\n\tfor attempt = 1, 3 do\n\t\tlocal ok, err = pcall(function()\n\t\t\tstore:UpdateAsync("u_" .. userId, function(old)\n\t\t\t\treturn data\n\t\t\tend)\n\t\tend)\n\t\tif ok then\n\t\t\treturn true\n\t\tend\n\t\twarn("Save failed (" .. attempt .. "): " .. tostring(err))\n\t\ttask.wait(attempt * 2)\n\tend\n\treturn false\nend`],
+  ['Remote with a rate limit', 'remotes, security', `local ReplicatedStorage = game:GetService("ReplicatedStorage")\nlocal remote = ReplicatedStorage:WaitForChild("Buy")\n\nlocal last: {[Player]: number} = {}\nlocal GAP = 0.25 -- seconds between calls\n\nremote.OnServerEvent:Connect(function(player, itemId)\n\tif typeof(itemId) ~= "string" or #itemId > 40 then\n\t\treturn\n\tend\n\tlocal now = os.clock()\n\tif last[player] and now - last[player] < GAP then\n\t\treturn\n\tend\n\tlast[player] = now\n\t-- the server checks the price and the player's money here\nend)\n\ngame:GetService("Players").PlayerRemoving:Connect(function(player)\n\tlast[player] = nil\nend)`],
+  ['Touch with a cooldown', 'parts, start', `local part = script.Parent\nlocal Players = game:GetService("Players")\nlocal cooling: {[Player]: boolean} = {}\n\npart.Touched:Connect(function(hit)\n\tlocal player = Players:GetPlayerFromCharacter(hit.Parent)\n\tif not player or cooling[player] then\n\t\treturn\n\tend\n\tcooling[player] = true\n\t-- do the thing once\n\ttask.delay(1, function()\n\t\tcooling[player] = nil\n\tend)\nend)`],
+  ['Tween a part', 'ui, motion', `local TweenService = game:GetService("TweenService")\n\nlocal function move(part: BasePart, goal: CFrame, seconds: number)\n\tlocal info = TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)\n\tlocal tween = TweenService:Create(part, info, { CFrame = goal })\n\ttween:Play()\n\treturn tween\nend`],
+  ['Developer product receipt', 'money, security', `local MarketplaceService = game:GetService("MarketplaceService")\nlocal Players = game:GetService("Players")\n\nlocal handlers: {[number]: (Player) -> boolean} = {\n\t-- [productId] = function(player) give it; return true when saved end,\n}\n\nMarketplaceService.ProcessReceipt = function(info)\n\tlocal player = Players:GetPlayerByUserId(info.PlayerId)\n\tlocal give = handlers[info.ProductId]\n\tif not player or not give then\n\t\treturn Enum.ProductPurchaseDecision.NotProcessedYet\n\tend\n\tlocal ok, done = pcall(give, player)\n\tif ok and done then\n\t\treturn Enum.ProductPurchaseDecision.PurchaseGranted\n\tend\n\treturn Enum.ProductPurchaseDecision.NotProcessedYet\nend`],
+  ['Game pass check', 'money', `local MarketplaceService = game:GetService("MarketplaceService")\nlocal PASS_ID = 0 -- your pass\n\nlocal function owns(player: Player): boolean\n\tlocal ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, PASS_ID)\n\treturn ok and has\nend\n\nMarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)\n\tif bought and passId == PASS_ID then\n\t\t-- give the perk now\n\tend\nend)`],
+];
+export function snippets() { const w = W(); if (!w.snippets) { w.snippets = SNIPS.map(([name, tags, code]) => ({ id: id(), name, tags: tags.split(',').map((x) => x.trim()), lang: 'luau', code, used: 0, at: Date.now() })); saveWork(); } return w.snippets; }
+
+// ---- ideas, bugs and release checklists
+export const STAGES = [['idea', 'Ideas'], ['try', 'Worth trying'], ['build', 'Building'], ['done', 'Shipped']];
+export const BUG = [['open', 'Open'], ['fixing', 'Fixing'], ['fixed', 'Fixed'], ['wont', 'Won\'t fix']];
+export const SEV = [[3, 'Breaks the game'], [2, 'Bad'], [1, 'Annoying'], [0, 'Looks wrong']];
+export const ideas = () => (W().ideas ||= []);
+export const bugs = () => (W().bugs ||= []);
+export const checklists = () => (W().checklists ||= []);
+// Words in a quick line: #tag or #project, ! to !!! for how much it matters.
+export function quickLine(line, { places = [] } = {}) {
+  const t = { title: '', tags: [], place: '', prio: 0 }, keep = [];
+  for (const x of line.trim().split(/\s+/)) {
+    if (/^!{1,3}$/.test(x)) { t.prio = x.length; continue; }
+    if (/^#./.test(x)) { const q = x.slice(1).toLowerCase(), p = places.find((p) => p.name.toLowerCase().replace(/\s+/g, '').startsWith(q)); if (p && !t.place) t.place = p.id; else t.tags.push(x.slice(1)); continue; }
+    keep.push(x);
+  }
+  t.title = keep.join(' '); return t;
+}
+// Where a bug or a checklist belongs: one of your projects or one of your games.
+export const places = () => [...W().projects.map((p) => ({ id: 'p:' + p.id, name: p.name, color: p.color })), ...W().games.map((g) => ({ id: 'g:' + g.id, name: g.name }))];
+export const placeName = (x) => (places().find((p) => p.id === x) || {}).name || '';
+const T = (group, ...l) => l.map((text) => ({ group, text }));
+export const TEMPLATES = [
+  { id: 'update', name: 'An update', items: [...T('Before', 'Test with two or more players in Team Test', 'No errors in the output, server and client', 'Old saves still load; new keys have defaults', 'Every RemoteEvent checks its arguments on the server', 'Controls work on phone, console and PC', 'Save a copy of the place to a file'), ...T('Publish', 'Publish to Roblox', 'Restart servers, or migrate them to the new version', 'Update log and description written', 'Icon or thumbnails changed if it is an event'), ...T('After', 'Play ten minutes in a live server', 'Look at the error report in Creator Hub', 'Post the update on Discord and in the group', 'Check players and retention the next day')] },
+  { id: 'launch', name: 'A first launch', items: [...T('Page', 'Name, description and genre', 'Icon and at least three thumbnails', 'Content maturity questionnaire answered', 'Social links: Discord, group'), ...T('Money', 'Game passes and developer products priced', 'Private servers priced, or off', 'Badges for joining and milestones'), ...T('Launch', 'Soft launch with friends first', 'Fix what they found', 'Plan the first ads or sponsors', 'Watch the first day: players, session length, errors')] },
+  { id: 'money', name: 'A money check', items: T('Purchases', 'ProcessReceipt handles every product', 'PurchaseGranted only after the save worked', 'Game passes checked on join and after a purchase', 'Prices tried on a small group first', 'Nothing pay-to-win that spoils it for free players', 'Premium players have a reason to stay') },
+];
+export const templates = () => [...TEMPLATES, ...(W().checkTemplates || [])];
+
+// ---- links you open while working. Your games add their own lines; everything else can be changed.
+const LINKS = [
+  ['Roblox', 'Creator Hub', 'https://create.roblox.com/dashboard/creations'], ['Roblox', 'Analytics', 'https://create.roblox.com/dashboard/analytics'], ['Roblox', 'Documentation', 'https://create.roblox.com/docs'], ['Roblox', 'Engine API', 'https://create.roblox.com/docs/reference/engine'], ['Roblox', 'DevForum', 'https://devforum.roblox.com'], ['Roblox', 'Talent Hub', 'https://create.roblox.com/talent'], ['Roblox', 'DevEx', 'https://create.roblox.com/docs/production/monetization/developer-exchange'], ['Roblox', 'Roblox status', 'https://status.roblox.com'],
+  ['Assistants', 'Claude', 'https://claude.ai/new'], ['Assistants', 'ChatGPT', 'https://chatgpt.com/'], ['Assistants', 'Claude Code docs', 'https://code.claude.com/docs'],
+  ['Code', 'GitHub', 'https://github.com'], ['Code', 'Luau', 'https://luau.org'], ['Code', 'Rojo', 'https://rojo.space'],
+  ['People', 'Discord', 'https://discord.com/app'],
+];
+export const standardLinks = () => LINKS.map(([group, name, url]) => ({ group, name, url }));
+export function links() { const w = W(); if (!w.links) { w.links = standardLinks().map((x) => ({ id: id(), ...x })); saveWork(); } return w.links; }
+export const host = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return u; } };
+export const gameLinks = (g) => [['Game page', `https://www.roblox.com/games/${g.placeId}`], ...(g.universeId ? [['Creator Hub', `https://create.roblox.com/dashboard/creations/experiences/${g.universeId}/overview`]] : [])];

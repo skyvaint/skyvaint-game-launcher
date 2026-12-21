@@ -247,7 +247,7 @@ const PLACES = {
   sky:      { fa: 0,   ox: 0,     oy: 0,    dist: 5.4, dim: 1,    pitch: 0.18, yaw: 0,     orbs: 0,   field: 0 },
   send:     { fa: 0,   ox: 0,     oy: 0,    dist: 3.2, dim: 1.5,  pitch: 0.62, yaw: 0,     orbs: 1,   field: 0 },
 };
-let place = 'menu', formWant = 2, formA = 0, formB = 2, morph = 1, boot = null, bootT = 0, sendAt = 0;
+let bare = false, place = 'menu', formWant = 2, formA = 0, formB = 2, morph = 1, boot = null, bootT = 0, sendAt = 0;
 const cur = { fa: 0, ox: -0.4, oy: 0.02, dist: 4.5, dim: 0, pitch: 0.16, yaw: 0, orbs: 0, field: 0, towers: 0, cube: 0, crystals: 0, dust: 0, cloth: 0 };
 const vel = {};
 const skies = []; // { key, w, to }: the ones being shown, adding up while one takes over from another
@@ -273,7 +273,8 @@ function program(name, vs, fs) {
   for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const x = gl.getActiveUniform(p, i); u[x.name.replace('[0]', '')] = gl.getUniformLocation(p, x.name); }
   return (prog[name] = { p, u });
 }
-const sky = (key) => prog['sky_' + key] || program('sky_' + key, QUAD_VS, SKIES[key]);
+// 'void' is the black of the 2000 console menu: no aurora at all, only the shapes, orbs and a few stars.
+const sky = (key) => (SKIES[key] ? prog['sky_' + key] || program('sky_' + key, QUAD_VS, SKIES[key]) : null);
 
 // Smooth noise that repeats, made once: r slow hills, g medium, b fine (the rays), a where there is light at all.
 function noise() {
@@ -502,8 +503,8 @@ function frame(now) {
   if (boot) { bootT += dt; b = bootFrame(dt); if (!boot) b = null; }
   if (!boot) {
     const k = 4.6;
-    for (const key of ['fa', 'ox', 'oy', 'dist', 'dim', 'pitch', 'yaw', 'orbs', 'field']) spring(key, P[key] * (key === 'fa' && !cfg.form ? 0 : 1), dt, key === 'yaw' || key === 'pitch' ? 2.6 : k);
-    const shape = place === 'menu' ? formB : P.form ?? -1, vis = P.fa > 0 && cfg.form ? 1 : 0;
+    for (const key of ['fa', 'ox', 'oy', 'dist', 'dim', 'pitch', 'yaw', 'orbs', 'field']) spring(key, P[key] * ((key === 'fa' || key === 'orbs') && (!cfg.form || (bare && place === 'menu')) ? 0 : 1), dt, key === 'yaw' || key === 'pitch' ? 2.6 : k);
+    const shape = place === 'menu' ? formB : P.form ?? -1, vis = P.fa > 0 && cfg.form && !(bare && place === 'menu') ? 1 : 0;
     spring('towers', shape === 2 && place === 'menu' ? vis : 0, dt, 4); spring('cube', shape === 4 ? vis : 0, dt, 4); spring('crystals', shape === 6 ? vis : 0, dt, 4);
     spring('dust', cur.fa * (cfg.form ? 1 : 0), dt, 9);
     spring('cloth', cfg.sky === 'cloth' && place !== 'work' && !P.sky ? 1 : 0, dt, 3);
@@ -549,7 +550,7 @@ function frame(now) {
   const f = prog.final, u = f.u, dim = b ? b.dim : cur.dim; gl.useProgram(f.p); gl.bindVertexArray(buf.none);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.acc.tex); gl.uniform1i(u.uS, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ga.tex); gl.uniform1i(u.uG, 1);
   gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, T); const base = lin(cfg.base); gl.uniform3f(u.uBase, base[0], base[1], base[2]);
-  const starry = ['boreal', 'corona', 'storm', 'silk'].includes(wantSky || 'boreal') ? 1 : 0.15;
+  const starry = ['boreal', 'corona', 'storm', 'silk'].includes(wantSky || 'boreal') ? 1 : wantSky === 'void' ? 0.45 : 0.15;
   gl.uniform4f(u.uF, dim * cfg.intensity, cfg.stars * starry * min(1, dim * 1.1) * (b ? b.stars : 1), cfg.vignette, 0.85 * cfg.glow); gl.uniform1f(u.uHor, 0.5 - cur.pitch * 0.8);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (any) bodies([2 / W, 2 / H], 1);
@@ -613,6 +614,7 @@ self.onmessage = (e) => {
       break;
     case 'place': place = PLACES[m.name] ? m.name : 'menu'; if (m.now) { for (const k in PLACES[place]) if (k in cur) { cur[k] = PLACES[place][k]; vel[k] = 0; } cur.dust = cur.fa; } break;
     case 'form': formWant = m.n; break;
+    case 'bare': bare = !!m.on; break;
     case 'boot': boot = { lifted: false, lit: false }; bootT = m.from || 0; skies.length = 0; T = 0; postMessage({ t: 'boot', at: 'start' }); go(); break;
     case 'skip': if (boot) bootT = max(bootT, 7.35); break;
     case 'stopBoot': if (boot) { boot = null; postMessage({ t: 'boot', at: 'done' }); } break;
