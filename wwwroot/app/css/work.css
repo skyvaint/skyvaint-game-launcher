@@ -48,8 +48,8 @@
 /* the month */
 .cal-h { display: flex; align-items: center; gap: .3rem; padding-bottom: .6rem; } .cal-h h2 { font: 350 1.7rem/1 var(--menu); margin: 0 1.4rem 0 .6rem; min-width: 7.6em; } .cal-h .sum { margin: 0 0 0 auto; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); } .cal > small { color: var(--faint); padding: .5rem .7rem .3rem; font-size: .86rem; } .cal > span, .day { border-top: 1px solid var(--line-2); }
-.day { position: relative; min-height: clamp(4.4rem, 10.2vh, 7.6rem); padding: .45rem .7rem; display: grid; grid-template: auto auto 1fr / 1fr auto; align-content: start; overflow: hidden; transition: background .15s; } .day:hover { background: color-mix(in srgb, var(--lines) 6%, transparent); }
-.day b { font: 400 1.05rem/1.3 var(--menu); color: var(--mist); } .day .num { color: var(--ink); font-size: .9rem; } .day em { grid-column: 1 / -1; font-style: normal; font-size: .84rem; color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .25rem; }
+.day { position: relative; min-height: clamp(4.4rem, 10.2vh, 7.6rem); padding: .45rem .7rem; display: grid; grid-template: auto auto 1fr / auto minmax(0, 1fr); column-gap: .35rem; align-content: start; overflow: hidden; transition: background .15s; } .day:hover { background: color-mix(in srgb, var(--lines) 6%, transparent); }
+.day b { font: 400 1.05rem/1.3 var(--menu); color: var(--mist); } .day .num { color: var(--ink); font-size: .86rem; text-align: right; white-space: nowrap; } .day em { grid-column: 1 / -1; font-style: normal; font-size: .84rem; color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .25rem; }
 .day > i { position: absolute; inset: auto 0 0; height: 3px; background: var(--ice); transform-origin: left; opacity: .85; } .day.now b { color: var(--ice); } .day.on { background: linear-gradient(0deg, color-mix(in srgb, var(--ice) 20%, transparent), color-mix(in srgb, var(--ice) 5%, transparent)); }
 .seen { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; padding: .6rem 0; } .seen .bar-fill { grid-column: 1 / -1; }
 

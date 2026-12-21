@@ -13,7 +13,7 @@ export function frame(root, { title, views = [], onView, home }) {
     bar, body, right: $('.right', bar), view: null, views: views.map((v) => v[0]),
     show(v, ...args) {
       if (!f.views.includes(v)) v = f.views[0]; f.view = v;
-      for (const t of $$('.view', tabs)) { t.classList.toggle('on', t.dataset.v === v); t.setAttribute('aria-selected', t.dataset.v === v); }
+      for (const t of $$('.view', tabs)) { t.classList.toggle('on', t.dataset.v === v); t.setAttribute('aria-selected', t.dataset.v === v); if (t.dataset.v === v) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
       f.right.replaceChildren(); body.replaceChildren(); onView(v, body, f, ...args); foot();
     },
     step(d) { if (f.views.length < 2) return false; const i = f.views.indexOf(f.view); f.show(f.views[(i + d + f.views.length) % f.views.length]); sound.play('toggle'); return true; },
