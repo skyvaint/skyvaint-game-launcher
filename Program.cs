@@ -80,7 +80,8 @@ internal static class Program
 			}
 			// First start of version 4: copy what version 3 kept in AppData. The originals are only read.
 			FirstStart.ImportInTest = args.Contains("--import");
-			if (FirstStart.Needed()) { if (!FirstStart.Run()) return; }
+			var again = FirstStart.PrepareAgain();
+			if (FirstStart.Needed()) { if (!FirstStart.Run()) return; if (again != null) FirstStart.CarryOver(again); }
 			else FirstStart.MarkNothing();
 			int port = Array.IndexOf(args, "--debug-port");
 			MainForm.DebugPort = ((port >= 0 && port + 1 < args.Length && int.TryParse(args[port + 1], out var n)) ? n : 0);

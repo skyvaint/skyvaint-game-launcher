@@ -16,10 +16,20 @@ export function asks(item) {
   const b = store.cfg.behavior || {};
   if (b.promptAccount === false || document.visibilityState !== 'visible') return false;
   if (!STORES.includes(item.platform) || !(item.kind === 'game' || item.kind === 'place')) return false;
-  if (item.platform === 'roblox' && item.kind !== 'place') return false;
+  if (item.platform === 'roblox' && item.kind === 'game' && item.ref.target !== 'sv:roblox') return false; // Studio signs in by itself
   const n = raw(item.platform).length;
   return n >= (b.promptOne === false ? 2 : 1);
 }
+
+// A private server is kept the way 3.x kept it: { code } or { share }. Text in, that out; undefined = not a link.
+export function parseServer(text) {
+  const t = String(text || '').trim(); if (!t) return null;
+  const link = t.match(/privateServerLinkCode=([\w-]+)/i); if (link) return { code: link[1], placeId: +(t.match(/games\/(\d+)/) || [])[1] || 0 };
+  if (/^https:\/\/(www\.)?roblox\.com\/share/i.test(t)) return { share: t };
+  if (/^[\w-]{6,128}$/.test(t)) return { code: t };
+  return undefined;
+}
+const serverText = (s, placeId) => (!s ? '' : typeof s === 'string' ? s : s.share || (s.code ? `https://www.roblox.com/games/${placeId || 0}?privateServerLinkCode=${s.code}` : ''));
 
 // The outfits of each Roblox account, read once every few minutes.
 const outfits = {}, waiting = {};
@@ -41,13 +51,15 @@ export async function dress(ids, line) {
 // Shows the choice. Resolves to { account } for Epic and Steam, { ids, server } for Roblox, or null when cancelled.
 export function choose(item) {
   return new Promise((done) => {
-    const p = item.platform, many = p === 'roblox', g = item.ref;
+    const p = item.platform, many = p === 'roblox', app0 = many && item.kind === 'game', places = app0 ? [...(store.cfg.roblox.places || [])].filter((x) => !x.hidden).sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)) : [];
+    let where = app0 ? (places.find((x) => String(x.placeId) === String(store.cfg.roblox.lastWhere)) || null) : null, g = app0 ? (where || {}) : item.ref;
     const node = el(`<div class="veil who-veil"><div class="ask wide who-pick" role="dialog" aria-label="Who plays ${esc(item.name)}">
       <p class="who-tag">${esc(PLATFORM[p] || '')}</p><h2>Who plays ${esc(item.name)}?</h2>
       <p>${many ? 'Pick one or more. Each one opens its own Roblox.' : p === 'steam' ? 'Steam signs in to that account first if it has to.' : 'The game starts with that Epic account.'}</p>
       <div class="who-cards" role="${many ? 'group' : 'listbox'}"></div>
+      ${app0 ? `<label class="who-where"><span>Where</span><span class="field"><select name="where"><option value="">Just open Roblox</option>${places.map((x) => `<option value="${esc(x.placeId)}" ${where === x ? 'selected' : ''}>${esc(x.name || 'Place ' + x.placeId)}</option>`).join('')}</select>${icon('down')}</span></label>` : ''}
       ${many ? `<div class="who-dress"></div>
-      <label class="who-server"><span>Private server link</span><span class="field">${icon('link')}<input name="server" spellcheck="false" placeholder="Empty joins any server" value="${esc(g.server || '')}"></span><small>Paste a private server or share link from roblox.com. It is kept for this game.</small></label>` : ''}
+      <label class="who-server"><span>Private server link</span><span class="field">${icon('link')}<input name="server" spellcheck="false" placeholder="Empty joins any server" value="${esc(serverText(g.server, g.placeId))}"></span><small>Paste a private server or share link from roblox.com. It is kept for this place.</small></label>` : ''}
       <div class="acts">${many ? `<button class="btn main" data-go>${icon('play')}Play</button>` : ''}<button class="btn quiet" data-add>${icon('plus')}Add an account</button><button class="btn quiet" data-never>Stop asking</button><span class="grow"></span><button class="btn quiet" data-x>Cancel</button></div>
     </div></div>`);
     const cards = $('.who-cards', node), dressBox = $('.who-dress', node);
@@ -97,14 +109,24 @@ export function choose(item) {
 
     $('[data-x]', node).onclick = () => { sound.play('back'); finish(null); };
     $('[data-add]', node).onclick = () => { finish(null); ({ epic: () => addAccount.epic($('[data-add]', node)), steam: () => addAccount.steam(), roblox: () => addAccount.roblox() })[p](); };
-    $('[data-never]', node).onclick = () => { store.cfg.behavior.promptAccount = false; save(); changed('behavior'); toast('It won\'t ask again. Settings → Games turns it back on.'); sound.play('toggle'); finish(many ? { ids: picked, server: g.server || '' } : { account: (accounts.of(item) || {}).id }); };
+    $('[data-never]', node).onclick = () => { store.cfg.behavior.promptAccount = false; save(); changed('behavior'); toast('It won\'t ask again. Settings → Games turns it back on.'); sound.play('toggle'); finish(many ? { ids: picked, server: (g.server && typeof g.server === 'object') ? g.server : null, place: app0 ? where : item.ref } : { account: (accounts.of(item) || {}).id }); };
+    const input = $('input[name=server]', node), sel = $('select[name=where]', node);
+    if (sel) {
+      const sync = () => { where = places.find((x) => String(x.placeId) === sel.value) || null; g = where || {}; input.value = serverText(g.server, g.placeId); input.placeholder = where ? 'Empty joins any server' : 'Empty, or a private server link'; };
+      sel.onchange = () => { sync(); sound.play('toggle'); }; sync();
+    }
     const go = $('[data-go]', node);
     if (go) go.onclick = () => {
       if (!picked.length) { toast('Pick at least one account.', 'bad'); return; }
-      const server = $('input[name=server]', node).value.trim();
-      if (server !== (g.server || '')) { g.server = server; }
+      const text = input.value.trim(), server = parseServer(text);
+      if (server === undefined) { toast("That doesn't look like a private server link.", 'bad'); input.focus(); return; }
+      let place = app0 ? where : item.ref;
+      // A private server link names its place, so "Just open Roblox" plus a link still works.
+      if (app0 && !place && server && server.placeId) place = places.find((x) => String(x.placeId) === String(server.placeId)) || { placeId: server.placeId, name: 'Private server' };
+      if (place && place.placeId && (!app0 || place === where)) { if (server) place.server = server.share ? { share: server.share } : { code: server.code }; else delete place.server; }
+      if (app0) store.cfg.roblox.lastWhere = where ? where.placeId : '';
       store.cfg.roblox.selected = picked.slice(); save(); changed('accounts');
-      sound.play('confirm'); finish({ ids: picked.slice(), server });
+      sound.play('confirm'); finish({ ids: picked.slice(), server: server ? (server.share ? { share: server.share } : { code: server.code }) : null, place });
     };
     node.addEventListener('pointerdown', (e) => { if (e.target === node) finish(null); });
     const l = layer(node, { focus: false, action: (a) => { if (a !== 'back') return false; sound.play('back'); finish(null); return true; }, onClose: () => done(null) });

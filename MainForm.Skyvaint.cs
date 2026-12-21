@@ -39,7 +39,7 @@ public sealed partial class MainForm
     /// <summary>What the shell can do for the page. A place or view whose shell side is not built yet stays out of
     /// the menu, the finder and Settings: no dead buttons (docs/MASTER_PROMPT.md, rule 8). Add a name here when its
     /// messages are answered: "browser" (part 6), "console" (part 8), "work.code", "work.agents", "work.games" (part 7).</summary>
-    static readonly string[] Features = ["games", "work", "extras", "settings", "work.code", "work.games", "console"];
+    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "console"];
 
     bool OnSkyvaintMessage(JsonObject m)
     {
@@ -101,6 +101,13 @@ public sealed partial class MainForm
                 _ = Task.Run(DropOld);
                 return true;
 
+            case "importAgain":
+                // Settings, System: copy version 3 in again on the next start (FirstStart.PrepareAgain).
+                if (DataSafety.IsTest) { Send(new JsonObject { ["type"] = "notice", ["ok"] = false, ["text"] = "A test run never copies from 3.x again." }); return true; }
+                try { FirstStart.AskAgain(); } catch (Exception ex) { Send(new JsonObject { ["type"] = "notice", ["ok"] = false, ["text"] = "Could not ask for the copy: " + ex.Message }); return true; }
+                Restart();
+                return true;
+
             case "iconFrom":
                 MakeAppIcon(m);
                 return true;
@@ -108,6 +115,9 @@ public sealed partial class MainForm
             case "audio":
                 OnAudio(m);
                 return true;
+
+            case "web" or "webImport":
+                return OnBrowserMessage(m);
 
             case "memoryNow":
                 bool detail = m["detail"]?.GetValue<bool>() == true;

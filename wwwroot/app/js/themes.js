@@ -33,6 +33,18 @@ export const MORE_PALETTES = {
   gold: { name: 'Royal gold', colors: ['#ffd25a', '#ff8a3d', '#b03dff'], ice: '#ffc94a' },
   glacier: { name: 'Glacier', colors: ['#e6fbff', '#7fd8ff', '#3a8cff'], ice: '#9fe8ff' },
   toxic: { name: 'Toxic', colors: ['#d4ff3d', '#3dffb0', '#00b3ff'], ice: '#c6ff3d' },
+  cyber: { name: 'Cyber yellow', colors: ['#fff03d', '#00f0ff', '#ff2a6d'], ice: '#00f0ff' },
+  vapor: { name: 'Vaporwave', colors: ['#7afcff', '#ff9cee', '#b967ff'], ice: '#ff9cee' },
+  nebula: { name: 'Nebula', colors: ['#ff5ad1', '#6a3dff', '#1a2bff'], ice: '#c45aff' },
+  arctic: { name: 'Arctic night', colors: ['#7affea', '#3aa0ff', '#2a2f7a'], ice: '#7affea' },
+  lava: { name: 'Lava', colors: ['#ffd23d', '#ff5a1f', '#b0102a'], ice: '#ff6a2a' },
+  mint: { name: 'Mint', colors: ['#b4ffe0', '#3de0c0', '#2a8cff'], ice: '#5af0c8' },
+  peach: { name: 'Peach', colors: ['#ffd0a8', '#ff8f8f', '#c07bff'], ice: '#ffb08a' },
+  abyss: { name: 'Abyss', colors: ['#2affd0', '#0a4cff', '#200a5a'], ice: '#2affd0' },
+  blood: { name: 'Blood moon', colors: ['#ff3d3d', '#8a0a2a', '#3a0a5a'], ice: '#ff3d4a' },
+  candy: { name: 'Candy', colors: ['#ff7ad9', '#7ad3ff', '#ffe07a'], ice: '#ff7ad9' },
+  emerald: { name: 'Emerald', colors: ['#5affb0', '#00a86b', '#005a5a'], ice: '#3de89a' },
+  dusk: { name: 'Dusk', colors: ['#ffaa7a', '#a05aff', '#2a3aa0'], ice: '#c78aff' },
 };
 
 export const THEMES = {
@@ -54,6 +66,19 @@ export const THEMES = {
   matrix: T('Terminal', 'matrix', { accent: '#3dff7a', heading: '#b6ffcb', ink: '#d8ffe4', mist: '#6fa684', faint: '#3f6a50', extra: '#0fbf5a', lines: '#6ad08c', panel: '#020a05', bg: '#000302' }),
   toxic: T('Toxic', 'toxic', { accent: '#c6ff3d', heading: '#f0ffc0', extra: '#00b3ff', good: '#3dffb0', lines: '#c0e0a0', panel: '#080c03', bg: '#030401' }),
   moon: T('Moonlight', 'mono', { accent: '#d3e2f2', heading: '#ffffff', keys: '#d3e2f2', extra: '#8fa6c2', good: '#b8e8d0', lines: '#c0ccd8', panel: '#0a0c10', bg: '#030405' }),
+  cyber: T('Cyberpunk', 'cyber', { accent: '#00f0ff', heading: '#fff03d', keys: '#fff03d', extra: '#ff2a6d', good: '#3dff9a', bad: '#ff2a6d', lines: '#80e8f0', panel: '#0a0a14', bg: '#030308' }),
+  vapor: T('Vaporwave', 'vapor', { accent: '#ff9cee', heading: '#7afcff', keys: '#b967ff', extra: '#7afcff', lines: '#d0b0f0', panel: '#120a1c', bg: '#07040c' }),
+  nebula: T('Nebula', 'nebula', { accent: '#c45aff', heading: '#ffd0f4', extra: '#ff5ad1', lines: '#c0a8f0', panel: '#0c0618', bg: '#04020a' }),
+  arctic: T('Arctic night', 'arctic', { accent: '#7affea', heading: '#e0fffa', extra: '#3aa0ff', lines: '#a8e0e8', panel: '#040c14', bg: '#010408' }),
+  lava: T('Lava', 'lava', { accent: '#ff6a2a', heading: '#ffd23d', keys: '#ffb03d', extra: '#ff3d5a', good: '#ffd23d', lines: '#e0a888', panel: '#140604', bg: '#070201' }),
+  mint: T('Mint', 'mint', { accent: '#5af0c8', heading: '#e0fff4', extra: '#2a8cff', lines: '#a8e8d4', panel: '#04100e', bg: '#010605' }),
+  peach: T('Peach', 'peach', { accent: '#ffb08a', heading: '#fff0e4', mist: '#b8a098', extra: '#c07bff', lines: '#f0c8b4', panel: '#140c0a', bg: '#070404' }),
+  abyss: T('Abyss', 'abyss', { accent: '#2affd0', heading: '#c0fff0', extra: '#4a6aff', lines: '#88c8d8', panel: '#020814', bg: '#00020a' }),
+  blood: T('Blood moon', 'blood', { accent: '#ff3d4a', heading: '#ffc0c0', keys: '#ff8a8a', extra: '#a03dff', bad: '#ffb03d', lines: '#d89090', panel: '#100204', bg: '#050001' }),
+  candy: T('Candy', 'candy', { accent: '#ff7ad9', heading: '#7ad3ff', keys: '#ffe07a', extra: '#7ad3ff', good: '#7affc0', lines: '#f0b8e0', panel: '#140a14', bg: '#080408' }),
+  emerald: T('Emerald', 'emerald', { accent: '#3de89a', heading: '#d0ffe8', extra: '#00a8a8', good: '#a8ff5a', lines: '#98d8b8', panel: '#020c08', bg: '#000603' }),
+  dusk: T('Dusk', 'dusk', { accent: '#c78aff', heading: '#ffd8b8', keys: '#ffaa7a', extra: '#ffaa7a', lines: '#c8b0e0', panel: '#0c0814', bg: '#050308' }),
+  paper: T('Ink and paper', 'mono', { accent: '#f4e8c8', heading: '#fff8e8', ink: '#efe6d4', mist: '#a89c88', faint: '#6a6050', keys: '#f4e8c8', extra: '#c8a878', good: '#b8d8a0', lines: '#d8ccb4', panel: '#0e0c08', bg: '#040302' }),
   graphite: T('Graphite', 'mono', { accent: '#ffffff', heading: '#ffffff', ink: '#f2f2f2', mist: '#9a9a9a', faint: '#5c5c5c', keys: '#e0e0e0', extra: '#b0b0b0', lines: '#c8c8c8', panel: '#0c0c0c', bg: '#000000' }),
 };
 

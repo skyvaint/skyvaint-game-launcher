@@ -48,6 +48,60 @@ static class FirstStart
         return OldFolders.Any(Directory.Exists);
     }
 
+    // ---------- "Bring in my 3.x data again" (Settings, System) ----------
+
+    static string AgainFlag => Path.Combine(DataSafety.Root, "import-again.flag");
+    // Never moved aside: sign-ins, logs, backups, temporary files, older versions.
+    static readonly HashSet<string> KeepHere = new(StringComparer.OrdinalIgnoreCase) { "engine", "logs", "backups", "temp", "cache", "versions", "import-again.flag" };
+
+    /// <summary>The page asked to copy version 3 in again; the next start does it.</summary>
+    public static void AskAgain() => DataSafety.WriteAllText(AgainFlag, DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString());
+
+    /// <summary>Before <see cref="Needed"/>: when a copy again was asked for, what version 3 brings is moved aside into
+    /// data\backups\before-import-…, nothing deleted, so the copy can put the fresh files in place. Returns that folder.</summary>
+    public static string? PrepareAgain()
+    {
+        if (!File.Exists(AgainFlag)) return null;
+        try
+        {
+            if (DataSafety.IsTest && !ImportInTest) return null;
+            if (!OldFolders.Any(Directory.Exists)) return null;
+            var root = DataSafety.Root;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "imported.json", "roblox-manager" };
+            if (Directory.Exists(OldRoaming)) foreach (var e in Entries(OldRoaming)) names.Add(Path.GetFileName(e));
+            if (Directory.Exists(OldLocal)) foreach (var e in Entries(OldLocal)) names.Add(Path.GetFileName(e));
+            var keep = Path.Combine(root, "backups", "before-import-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            Directory.CreateDirectory(keep);
+            foreach (var name in names.Where(n => !KeepHere.Contains(n)))
+            {
+                var p = Path.Combine(root, name);
+                if (File.Exists(p)) File.Move(p, Path.Combine(keep, name));
+                else if (Directory.Exists(p)) Directory.Move(p, Path.Combine(keep, name));
+            }
+            StartupGuard.Log("Copy from version 3 again: the files it replaces were moved to " + keep);
+            return keep;
+        }
+        catch (Exception ex) { StartupGuard.Log("Copy from version 3 again was not prepared", ex); return null; }
+        finally { try { File.Delete(AgainFlag); } catch { } }
+    }
+
+    /// <summary>After the copy again: version 4's own settings (themes, colours, lights, Games and the rest) come back
+    /// from the copy that was moved aside, so only version 3's part is fresh.</summary>
+    public static void CarryOver(string keep)
+    {
+        try
+        {
+            var oldCfg = Path.Combine(keep, "config.json"); var cfg = Path.Combine(DataSafety.Root, "config.json");
+            if (!File.Exists(oldCfg)) return;
+            if (JsonNode.Parse(File.ReadAllText(oldCfg)) is not JsonObject before) return;
+            var now = File.Exists(cfg) && JsonNode.Parse(File.ReadAllText(cfg)) is JsonObject n ? n : new JsonObject();
+            foreach (var key in new[] { "skyvaint", "_sv" })
+                if (before[key] is { } v) now[key] = v.DeepClone();
+            DataSafety.WriteAllText(cfg, now.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) { StartupGuard.Log("Version 4's own settings were not carried over after the copy again", ex); }
+    }
+
     /// <summary>Writes the marker for a start that had nothing to copy, so it never copies into a folder in use.</summary>
     public static void MarkNothing()
     {

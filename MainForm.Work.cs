@@ -47,6 +47,10 @@ public sealed partial class MainForm
                 TimerTray();
                 return true;
 
+            case "focusAlarm":
+                FocusAlarm(m["at"]?.GetValue<long>() ?? 0, Str("title"), Str("text"));
+                return true;
+
             case "autoTrack":
                 SetAutoTrack(m["on"]?.GetValue<bool>() == true, (m["apps"] as JsonArray)?.Select(a => a?.ToString() ?? "").Where(a => a != "").ToList() ?? []);
                 return true;
@@ -278,6 +282,24 @@ public sealed partial class MainForm
     System.Windows.Forms.Timer? timerTick;
 
     /// <summary>The tray shows the running timer, and its menu can stop it (the page then writes the hours down).</summary>
+    // A focus session ends with a notice from the tray, even while the page is asleep. at = 0 cancels it.
+    System.Windows.Forms.Timer? focusTick;
+    void FocusAlarm(long at, string title, string text)
+    {
+        focusTick?.Stop(); focusTick?.Dispose(); focusTick = null;
+        long wait = at - DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        if (at <= 0 || wait > 12 * 3600_000L) return;
+        focusTick = new System.Windows.Forms.Timer { Interval = (int)Math.Max(500, wait) };
+        focusTick.Tick += (_, _) =>
+        {
+            focusTick?.Stop(); focusTick?.Dispose(); focusTick = null;
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+            tray.ShowBalloonTip(8000, title == "" ? "Focus done" : title, text == "" ? "Time for a short break." : text, ToolTipIcon.Info);
+            Send(new JsonObject { ["type"] = "focusDone" });
+        };
+        focusTick.Start();
+    }
+
     void TimerTray()
     {
         if (timerOn && timerTick == null)

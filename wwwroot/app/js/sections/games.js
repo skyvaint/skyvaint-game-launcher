@@ -71,7 +71,15 @@ export default games;
 // banner and a wide picture, so a Steam game never shows an empty box.
 const steamId = (x) => (x && x.kind === 'game' && x.platform === 'steam' ? String(x.ref.scanId || x.ref.id || '').replace(/\D/g, '') : '');
 const steam = (id, f) => (id && own().store !== false ? [`https://cdn.akamai.steamstatic.com/steam/apps/${id}/${f}`, `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${f}`] : []);
-const mine = (x, k) => (x.kind === 'game' ? art(x.ref, k) : '');
+// A picture 3.x put behind the name of many games at once (the lightning one) is a background, not that game's own
+// picture: it stays hidden unless the Games menu says to show shared backgrounds.
+let sharedKey = '', sharedSet = new Set();
+function shared() {
+  const all = store.cfg.art || {}, key = JSON.stringify(all).length + ':' + store.cfg.games.length; if (key === sharedKey) return sharedSet;
+  const n = new Map(); for (const g of store.cfg.games) { const u = art(g, 'hero'); if (u) n.set(u, (n.get(u) || 0) + 1); }
+  sharedKey = key; sharedSet = new Set([...n].filter(([, c]) => c >= 3).map(([u]) => u)); return sharedSet;
+}
+const mine = (x, k) => { if (x.kind !== 'game') return ''; const u = art(x.ref, k); return k === 'hero' && u && own().shared !== true && shared().has(u) ? '' : u; };
 function banners(x) { const w = Math.round(19 * rem() * (own().size || 1) * devicePixelRatio / 160) * 160, l = [mine(x, 'cover'), ...steam(steamId(x), 'header.jpg'), x.kind === 'place' ? x.wide : '', mine(x, 'hero')].filter(Boolean); return [...new Set(l)].map((u) => (isVideo(u) ? u : thumb(u, w))); }
 function behind(x) {
   const how = own().behind || (own().hero === false ? 'none' : 'mine'); if (!x || how === 'none') return [];
@@ -237,6 +245,7 @@ function arrange(b) {
   menu(b, [{ head: 'Order' }, ...Object.entries(SORTS).map(([v, l]) => ({ label: l, on: (o.sort || 'mine') === v, run: () => { set('skyvaint.games.sort', v); heading(); } })), '-', { head: 'Banners' },
     ...[[0.8, 'Small'], [1, 'Medium'], [1.25, 'Large']].map(([v, l]) => ({ label: l, on: (o.size || 1) === v, run: () => { set('skyvaint.games.size', v); f.show(f.view); } })),
     { label: 'Pictures from Steam when you have none', on: o.store !== false, run: pick0('store', o.store === false) }, '-', { head: 'Behind the name' },
+    { label: 'Show backgrounds shared by many games', sub: 'Like the lightning one from 3.x', on: o.shared === true, run: () => { o.shared = o.shared !== true; save(); gart().dataset.url = '-'; f.show(f.view); } },
     ...[['mine', 'My pictures first'], ['store', 'Store pictures first'], ['none', 'Only the sky']].map(([v, l]) => ({ label: l, on: (o.behind || (o.hero === false ? 'none' : 'mine')) === v, run: () => { o.behind = v; o.hero = v !== 'none'; save(); gart().dataset.url = '-'; hero(); } })), '-', { head: 'Movement' },
     ...[['full', 'Light on the sides'], ['soft', 'A little light on the sides'], ['off', 'No light on the sides']].map(([v, l]) => ({ label: l, on: (store.own.look.vfx || 'full') === v, run: () => set('skyvaint.look.vfx', v) })),
     { label: 'Banners tilt toward the mouse', on: o.tilt !== false, run: pick0('tilt', o.tilt === false) }, { label: 'Everything moves', on: o.motion !== 'off', run: pick0('motion', o.motion === 'off' ? 'full' : 'off') }, { label: 'Numbers beside the name', on: o.info !== false, run: pick0('info', o.info === false) }], { side: 'left' });
@@ -272,6 +281,8 @@ function pictures(x) {
     const now = () => (game ? art(g, key) : g[key === 'cover' ? 'icon' : key === 'hero' ? 'thumb' : 'icon'] || ''), fig = el(`<figure><b>${label}</b><div class="p ${key}"></div><div class="acts2"></div></figure>`), paint = () => { $('.p', fig).style.backgroundImage = now() ? `url("${thumb(now(), 480)}")` : ''; };
     const put = (u) => { if (game) library.setArt(g, key, u); else { g[key === 'hero' ? 'thumb' : 'icon'] = u; save(); changed('games'); } paint(); };
     const b = (t, fn) => { const n = el(`<button class="btn quiet">${t}</button>`); n.onclick = fn; return n; };
+    const every = () => { const u = now(); if (!u) return; let n = 0; for (const y of store.cfg.games) if (art(y, key) === u) { library.setArt(y, key, ''); if (y[key] === u) y[key] = ''; n++; } save(); changed('games'); paint(); toast(`Removed from ${fmt.plural(n, 'game')}`, 'good'); };
+    if (game && key === 'hero' && shared().has(now())) $('.acts2', fig).append(b('Remove from every game', every));
     $('.acts2', fig).append(b('Choose', async () => { const p = await ask('pickFile', { kind: key === 'icon' ? 'image' : 'media' }, { reply: 'filePicked', wait: 0 }); if (p.url) put(p.url); }), ...(game ? [b('Reset', () => { put(''); })] : [])); paint();
     fig.ondragover = (e) => { e.preventDefault(); fig.classList.add('drop'); }; fig.ondrop = async (e) => { e.preventDefault(); const u = await dropped(e); if (u) put(u); }; return fig;
   };

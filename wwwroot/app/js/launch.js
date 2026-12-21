@@ -23,6 +23,8 @@ export async function start(item, { account, go, picked } = {}) {
   if (item.kind === 'site') { go ? go('browser', 'web', { url: item.ref.target }) : send('openUrl', { url: item.ref.target }); return; }
   if (item.kind === 'app') { item.ref.lastUsed = Date.now(); save(); sound.play('launch'); send('openItem', { item: item.ref }); toast('Opening ' + item.name); return; }
   if (item.kind === 'place') return play(item, picked);
+  // The Roblox app with a place picked in "Who plays?": that place, with those accounts.
+  if (item.platform === 'roblox' && picked && picked.place && picked.place.placeId) { const p = picked.place; return play({ key: 'p' + p.placeId, kind: 'place', ref: p, name: p.name || 'Roblox', platform: 'roblox', wide: p.thumb || p.icon || '' }, picked); }
   const g = item.ref;
   if (g.target === 'sv:budokai') return go && go('console', 'discs');
   if (!g.target) { toast('This game has no file to start yet. Choose one in its options.', 'bad'); return; }
@@ -37,7 +39,7 @@ export async function start(item, { account, go, picked } = {}) {
 // A Roblox place, with every account that is ticked.
 async function play(item, picked) {
   const r = store.cfg.roblox, ids = ((picked && picked.ids) || r.selected || []).filter((x) => accounts.roblox().some((a) => a.id === x));
-  const server = picked ? picked.server || '' : item.ref.server || '';
+  const server = (picked ? picked.server : item.ref.server) || null;
   item.ref.lastPlayed = Date.now(); accounts.roblox().forEach((a) => { if (ids.includes(a.id)) a.lastPlayed = item.ref.lastPlayed; }); save(); changed('games');
   const first = accounts.roblox().find((a) => a.id === ids[0]);
   show(item, (ids.length > 1 ? `with ${ids.length} accounts` : first ? 'as ' + (first.displayName || first.username) : '') + (server ? ', private server' : ''));

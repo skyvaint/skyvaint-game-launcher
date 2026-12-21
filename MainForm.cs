@@ -2348,6 +2348,7 @@ public sealed partial class MainForm : Form
 		DataSafety.Snapshot(StatePath, force: true);
 		SaveActivity();
 		CloseTerminals();
+		SaveBrowser();
 		foreach (var more in MoreBackedUp()) DataSafety.Snapshot(more, force: true);
 		base.OnFormClosing(e);
 	}

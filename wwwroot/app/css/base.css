@@ -356,3 +356,5 @@ body[data-vfx='soft'] #vfx .shoot, body[data-vfx='soft'] #vfx .orb { display: no
 .who-server small { display: block; color: var(--faint); font-size: .84rem; margin-top: .35rem; }
 .who-pick .acts .btn svg { margin-right: .4rem; }
 body.calm .who-card, body.calm .who-pick { animation: none; }
+.who-where { display: block; margin-top: 1.4rem; } .who-where > span:first-child { display: block; color: var(--mist); font-size: .88rem; margin-bottom: .4rem; }
+.who-where .field { display: flex; align-items: center; gap: .6rem; position: relative; } .who-where select { flex: 1; min-width: 0; }

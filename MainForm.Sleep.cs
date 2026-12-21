@@ -82,6 +82,7 @@ public sealed partial class MainForm
         StartupGuard.Log("Page sleep");
         pageAsleep = true;
         pageReady = false;
+        BrowserPageSleep();
         ReleaseRobloxPage();
         UnloadSidePanel();
         var old = web;

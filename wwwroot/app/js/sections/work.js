@@ -43,7 +43,10 @@ function paint(view, body, _f, args = {}) {
 }
 const again = () => { if (!f || heavy) return; const s = $('.scroll', f.body)?.scrollTop, at = document.activeElement?.dataset?.id, typing = document.activeElement?.matches?.('input, textarea'); badges(); if (typing && f.view !== 'today' && f.view !== 'tasks') return; const q = $('.quick input', root)?.value; f.show(f.view); const n = $('.scroll', f.body); if (n && s) n.scrollTop = s; if (typing) { const i = $('.quick input', root); if (i) { i.value = q || ''; i.focus(); } } else if (at) $(`[data-id="${at}"]`, f.body)?.focus({ preventScroll: true }); foot(); };
 function badges() { const w = W(); f.badge('tasks', w.tasks.filter((t) => t.status !== 'done' && t.due && fmt.until(t.due) <= 0).length); f.badge('commissions', w.commissions.filter((c) => !['paid', 'cancelled', 'asked'].includes(c.status)).length); }
-function clock() { const t = W()?.timer, n = $('.run b', root); if (t && n) n.textContent = fmt.clock((Date.now() - t.start) / 1000); }
+function clock() {
+  const w = W(), t = w?.timer, n = $('.run b', root); if (t && n) n.textContent = fmt.clock((Date.now() - t.start) / 1000);
+  const fo = w?.focus, fl = $('.focus-left', root); if (fo && fo.end <= Date.now()) endFocus(false); else if (fo && fl) fl.textContent = `Focus: ${fmt.clock(Math.max(0, (fo.end - Date.now()) / 1000)).replace(/^0:/, '')} left`;
+}
 const head = (t, ...right) => { const h = el(`<h3 class="sec"><span>${esc(t)}</span></h3>`); h.append(...right); return h; };
 const dot = (p) => { const x = find('projects', p); return x ? `<i class="pd" style="background:${esc(x.color || '#56616f')}"></i>` : ''; };
 
@@ -51,7 +54,10 @@ const dot = (p) => { const x = find('projects', p); return x ? `<i class="pd" st
 function today(body) {
   const w = W(), t = w.timer, left = el('<div class="scroll wk-l"></div>'), right = el('<div class="scroll wk-r"></div>'), s = fmt.hours(M.dayHours(Date.now()) * 3600);
   const run = el(`<div class="run ${t ? 'on' : ''}"><b class="num">${t ? fmt.clock((Date.now() - t.start) / 1000) : '0:00:00'}</b><span class="grow"><strong>${t ? esc(M.timerName(t)) : 'Nothing is being counted'}</strong><small>${t ? esc(M.context(t) || 'Not linked to anything yet') : `${s} today`}</small></span></div>`);
-  run.append(...(t ? [button('What is it?', () => editTimer(t), { quiet: true }), button('Stop', () => M.stopTimer(), { main: true, ic: 'stop' })] : [button('Start', () => M.toggleTimer(), { main: true, ic: 'play' })]));
+  const fo = w.focus && w.focus.end > Date.now() ? w.focus : null;
+  if (fo) run.querySelector('small').insertAdjacentHTML('beforeend', ` · <span class="focus-left num">Focus: ${fmt.clock(Math.max(0, (fo.end - Date.now()) / 1000)).replace(/^0:/, '')} left</span>`);
+  run.append(...(t ? [button('What is it?', () => editTimer(t), { quiet: true }), button(fo ? 'End focus' : 'Focus', (b) => (fo ? endFocus(true) : focusMenu(b)), { quiet: true, ic: 'clock' }), button('Stop', () => M.stopTimer(), { main: true, ic: 'stop' })]
+    : [button('Log time', () => logTime(), { quiet: true, ic: 'plus', tip: 'Say how long you worked, without the timer' }), button('Focus', (b) => focusMenu(b), { quiet: true, ic: 'clock' }), button('Start', () => M.toggleTimer(), { main: true, ic: 'play' })]));
   const list = w.tasks.filter((x) => x.status !== 'done' && (x.status === 'doing' || (x.due && fmt.until(x.due) <= 1))).sort(M.taskOrder), rest = w.tasks.filter((x) => x.status !== 'done' && !list.includes(x)).sort(M.taskOrder), plan = el('<div class="list"></div>');
   plan.append(...list.map((x) => taskRow(x))); if (!list.length) plan.append(el('<p class="empty">Nothing is due today. Type something above, or take one from below.</p>'));
   left.append(run, shortcutRow(), head('Plan for today'), quick(), plan, ...(rest.length ? [head('Next', button(`All ${rest.length + list.length}`, () => f.show('tasks'), { quiet: true })), wrap(rest.slice(0, 6).map((x) => taskRow(x)))] : []));
@@ -59,10 +65,91 @@ function today(body) {
   right.append(head('This week', button('Time', () => f.show('time'), { quiet: true })),
     bars(days.map((d, i) => ({ label: new Date(d).toLocaleDateString('en', { weekday: 'short' }), value: hours[i], tip: 'on ' + fmt.day(d), on: fmt.iso(d) === td, muted: d > Date.now(), d })), { goal: w.goal ? { value: w.goal, label: `Goal ${w.goal} h` } : null, say: (v) => fmt.hours(v * 3600), name: 'Hours per day this week', pick: (d) => { month = null; day = fmt.iso(d.d); f.show('time'); } }),
     el(`<p class="sum"><b>${fmt.hours(total * 3600)}</b> this week${w.goal ? ` of ${w.goal * 7} h` : ''}${value ? `, about <b>${cash(value)}</b> by the hour` : ''}.</p>`),
-    head('Money', iconButton('info', 'How this is worked out', () => toast('Fixed prices as agreed, hours × rate, Robux × your DevEx rate. An estimate until it is paid.'))),
+    ...(streak() > 1 ? [el(`<p class="streak-line">${icon('star')}<b>${streak()} days</b> in a row at your goal</p>`)] : []),
+    el('<div class="wk-acts"></div>'),
+    notes(), head('Money', iconButton('info', 'How this is worked out', () => toast('Fixed prices as agreed, hours × rate, Robux × your DevEx rate. An estimate until it is paid.'))),
     el(`<div class="facts">${[['Owed to you', m.owed, 'delivered, not paid yet'], ['Expected', m.expected, 'accepted and in progress'], ['Paid this month', m.earned, '']].map(([k, v, n]) => `<div><span>${k}${n ? `<small>${n}</small>` : ''}</span><b class="num">${cash(v)}</b></div>`).join('')}</div>`), comingUp());
+  $('.wk-acts', right).append(button('Copy the week', copyWeek, { quiet: true, ic: 'copy', tip: 'A short report you can paste anywhere' }), button('Set a day\'s total', () => setTotal(fmt.iso()), { quiet: true, ic: 'clock' }));
   body.append(left, right);
 }
+
+// ---- time by hand: "I worked 2 h 30 on this", or "today was 6 hours in all"
+// Accepts 2h30, 2h 30m, 2:30, 2.5, 150m, 90 (minutes when over 12).
+export function duration(text) {
+  const s = String(text || '').trim().toLowerCase().replace(',', '.'); if (!s) return 0; let m;
+  if ((m = s.match(/^(\d+):(\d{1,2})$/))) return (+m[1] * 60 + +m[2]) * 60;
+  if ((m = s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/)) && (m[1] || m[2])) return Math.round(((+m[1] || 0) * 60 + (+m[2] || 0)) * 60);
+  if ((m = s.match(/^(\d+)\s*h\s*(\d+)$/))) return (+m[1] * 60 + +m[2]) * 60;
+  if ((m = s.match(/^\d+(?:\.\d+)?$/))) { const v = +s; return Math.round((v > 12 ? v : v * 60) * 60); }
+  return 0;
+}
+async function logTime(iso) {
+  const w = W(), d0 = iso || fmt.iso(), today0 = d0 === fmt.iso(), endAt = today0 ? new Date() : new Date(d0 + 'T18:00');
+  const v = await question({ title: 'Log time', text: 'How long you worked, without the timer. It is added to that day like any other hours.', two: true, ok: 'Add it', fields: [
+    { key: 'len', label: 'How long', hint: '2h 30m, 1:45 or 1.5', need: true, auto: true },
+    { key: 'day', label: 'Which day', type: 'date', value: d0 },
+    { key: 'end', label: 'Finished at', type: 'time', value: `${String(endAt.getHours()).padStart(2, '0')}:${String(endAt.getMinutes()).padStart(2, '0')}` },
+    { key: 'task', label: 'Task', type: 'select', options: [['', 'None'], ...w.tasks.filter((x) => x.status !== 'done').map((x) => [x.id, x.title])] },
+    { key: 'project', label: 'Project', type: 'select', options: [['', 'None'], ...w.projects.map((x) => [x.id, x.name])] },
+    { key: 'note', label: 'What for', full: true }] });
+  if (!v) return; const s = duration(v.len); if (!s) return toast('Say how long, like 2h 30m or 1.5', 'bad'); if (s > 24 * 3600) return toast('That is more than a day.', 'bad');
+  let end = new Date(`${v.day || d0}T${v.end || '18:00'}`).getTime(); if (!(end > 0)) end = Date.now(); end = Math.min(end, Date.now() + 60e3);
+  const tk = find('tasks', v.task), e = { id: M.id(), start: end - s * 1000, end, task: v.task || '', project: v.project || tk?.project || '', client: tk?.client || '', commission: tk?.commission || '', note: v.note || (v.task ? '' : 'Added by hand'), hand: true };
+  w.time.push(e); M.saveWork(); sound.play('confirm'); toast(`${fmt.hours(s)} added to ${fmt.day(fmt.iso(end))}`, 'good', { label: 'Undo', run: () => { w.time = w.time.filter((x) => x !== e); M.saveWork(); } });
+}
+// Makes a day add up to what you say: adds the missing time, or trims the latest hours of that day.
+async function setTotal(iso) {
+  const w = W(), a = new Date(iso + 'T00:00').getTime(), b = M.shiftDay(a, 1), now0 = M.seconds(M.entries(a, b), a, b);
+  const v = await question({ title: `Hours on ${fmt.day(iso)}`, text: `Counted now: ${fmt.hours(now0)}. Say what it really was.`, ok: 'Set it', fields: [{ key: 'len', label: 'In all', hint: '6h, 5:30 or 7.5', value: now0 ? fmt.hours(now0) : '', need: true, auto: true }] });
+  if (!v) return; const want = duration(v.len); if (!want && v.len.trim() !== '0') return toast('Say how long, like 6h or 5:30', 'bad'); if (want > 24 * 3600) return toast('That is more than a day.', 'bad');
+  const before = w.time.map((x) => ({ ...x })), undo = () => { w.time = before; M.saveWork(); };
+  if (want > now0) {
+    const len = (want - now0) * 1000, start0 = Math.max(a, Math.min(b - 60e3, Date.now()) - len);
+    w.time.push({ id: M.id(), start: start0, end: Math.min(b, start0 + len), task: '', project: '', client: '', commission: '', note: 'Added by hand', hand: true });
+  } else {
+    let cut = (now0 - want) * 1000; const l = w.time.filter((x) => x.end > a && x.start < b).sort((p, q) => q.end - p.end);
+    for (const x of l) { if (cut <= 0) break; const inDay = Math.min(x.end, b) - Math.max(x.start, a); if (inDay <= cut) { if (x.start >= a && x.end <= b) w.time = w.time.filter((y) => y !== x); else x.end = Math.max(x.start, x.end - inDay); cut -= inDay; } else { x.end -= cut; cut = 0; } }
+  }
+  M.saveWork(); sound.play('confirm'); toast(`${fmt.day(iso)} is now ${fmt.hours(want)}`, 'good', { label: 'Undo', run: undo });
+}
+
+// ---- focus: a set length with the timer on, then a nudge to take a break (from the tray too, if the page is asleep)
+function focusMenu(b) {
+  const w = W(), len = w.focusLen || 25;
+  menu(b, [{ head: 'Focus for' }, ...[...new Set([len, 25, 50, 90])].map((m) => ({ label: `${m} minutes`, run: () => startFocus(m) })), { label: 'Another length…', run: async () => { const v = await question({ title: 'Focus for how long?', fields: [{ key: 'm', label: 'Minutes', type: 'number', value: len }] }); if (v && +v.m > 0) startFocus(Math.min(600, +v.m)); } }]);
+}
+function startFocus(min) {
+  const w = W(); if (!w.timer) M.startTimer(); w.focusLen = min; w.focus = { end: Date.now() + min * 60e3, len: min }; M.saveWork();
+  send('focusAlarm', { at: w.focus.end, title: 'Focus done', text: `${min} minutes in. Take a ${w.breakLen || 5}-minute break.` }); sound.play('confirm'); toast(`Focus: ${min} minutes`, 'good');
+}
+function endFocus(early) {
+  const w = W(); if (!w.focus) return; const len = w.focus.len; w.focus = null; send('focusAlarm', { at: 0 });
+  if (!early) { w.focusDone = (w.focusDone || 0) + 1; toast(`${len} minutes of focus done. Take a ${w.breakLen || 5}-minute break.`, 'good'); sound.play('confirm'); if (w.focusStop) M.stopTimer(true); }
+  M.saveWork();
+}
+on('focusDone', () => { const w = W(); if (w && w.focus) endFocus(false); });
+
+// ---- days in a row at the daily goal (today counts once it is reached)
+function streak() { const w = W(); if (!w.goal) return 0; let n = 0, d = Date.now(); if (M.dayHours(d) < w.goal) d = M.shiftDay(d, -1); while (M.dayHours(d) >= w.goal && n < 400) { n++; d = M.shiftDay(d, -1); } return n; }
+
+// ---- a note for the day, kept with the day
+function notes() {
+  const w = W(), iso = fmt.iso(), box = el(`<div class="day-note"><textarea rows="3" placeholder="Notes for today: what you did, what's next…" spellcheck="true"></textarea></div>`), ta = $('textarea', box);
+  ta.value = (w.notes || {})[iso] || ''; ta.oninput = debounce(() => { (w.notes ||= {})[iso] = ta.value; if (!ta.value) delete w.notes[iso]; M.saveWork(); }, 400);
+  const wrap0 = el('<div></div>'); wrap0.append(head('Notes'), box); return wrap0;
+}
+
+// ---- the week as text
+function copyWeek() {
+  const w = W(), ws = M.weekStart(), we = M.shiftDay(ws, 7), l = M.entries(ws, we), days = Array.from({ length: 7 }, (_, i) => M.shiftDay(ws, i)), by = {};
+  for (const e of l) { const k = nameOf('projects', e.project) || M.timerName(e); by[k] = (by[k] || 0) + M.seconds([e], ws, we); }
+  const done = w.tasks.filter((x) => x.status === 'done' && x.done >= ws && x.done < we);
+  const text = [`Week of ${fmt.day(fmt.iso(ws))}: ${fmt.hours(M.seconds(l, ws, we))}`, '', ...days.filter((d) => d <= Date.now()).map((d) => `${new Date(d).toLocaleDateString('en', { weekday: 'short' })}  ${fmt.hours(M.dayHours(d) * 3600)}`), '',
+    ...Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, s]) => `• ${k}: ${fmt.hours(s)}`), ...(done.length ? ['', 'Done:', ...done.map((x) => `✓ ${x.title}`)] : []),
+    ...((w.notes || {})[fmt.iso()] ? ['', 'Notes:', w.notes[fmt.iso()]] : [])].join('\n');
+  send('copyText', { text }); toast('The week is copied', 'good');
+}
+
 function comingUp() {
   const w = W(), l = [...w.commissions.filter((c) => c.due && !['paid', 'cancelled', 'delivered'].includes(c.status)).map((c) => ({ due: c.due, title: c.title, sub: nameOf('clients', c.client), run: () => commission(c) })), ...w.tasks.filter((t) => t.due && t.status !== 'done').map((t) => ({ due: t.due, title: t.title, sub: nameOf('projects', t.project), run: () => M.editTask(t) }))].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 7), box = el('<div></div>'); if (!l.length) return box;
   box.append(head('Coming up'), wrap(l.map((x) => { const r = el(`<button class="row slim"><span class="lead"><span class="grow cut">${esc(x.title)}${x.sub ? `<i class="faint">  ${esc(x.sub)}</i>` : ''}</span></span><span class="ctl ${fmt.until(x.due) < 0 ? 'bad' : fmt.until(x.due) < 2 ? 'warn' : 'dim'}">${fmt.due(x.due)}</span></button>`); r.onclick = x.run; return r; }))); return box;
@@ -175,14 +262,14 @@ function clients() {
 function time(body) {
   const w = W(), now = new Date(); day ||= fmt.iso(); month ||= day.slice(0, 7); const [y, mo] = month.split('-').map(Number), first = new Date(y, mo - 1, 1), n = new Date(y, mo, 0).getDate(), lead = (first.getDay() - (w.week ?? 1) + 7) % 7, hrs = Array.from({ length: n }, (_, i) => M.dayHours(new Date(y, mo - 1, i + 1))), total = hrs.reduce((a, b) => a + b, 0), top = Math.max(w.goal || 4, ...hrs);
   const a = first.getTime(), b = new Date(y, mo, 1).getTime(), value = M.entries(a, b).reduce((s, e) => s + M.worth(e, a, b), 0), L = el('<div class="scroll wk-cal"></div>'), R = el('<div class="scroll wk-r"></div>'), go = (d) => { const x = new Date(y, mo - 1 + d, 1); month = fmt.iso(x).slice(0, 7); f.show('time'); };
-  f.right.append(button('Export', exportCsv, { quiet: true, ic: 'out', tip: 'A CSV file any spreadsheet opens' }), button('Add hours', () => editEntry(null), { ic: 'plus' }));
+  f.right.append(button('Export', exportCsv, { quiet: true, ic: 'out', tip: 'A CSV file any spreadsheet opens' }), button('Log time', () => logTime(day), { quiet: true, ic: 'clock', tip: 'Say how long, without a start and an end' }), button('Add hours', () => editEntry(null), { ic: 'plus' }));
   const h = el(`<div class="cal-h"><h2>${first.toLocaleDateString('en', { month: 'long', year: first.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}</h2><p class="sum"><b>${fmt.hours(total * 3600)}</b>${value ? `, about <b>${cash(value)}</b> by the hour` : ''}</p></div>`); h.prepend(iconButton('back', 'Earlier', () => go(-1)), iconButton('next', 'Later', () => go(1))); const g = el('<div class="cal" role="grid"></div>');
   for (let i = 0; i < 7; i++) g.append(el(`<small>${new Date(2024, 0, 7 + (((w.week ?? 1) + i) % 7)).toLocaleDateString('en', { weekday: 'short' })}</small>`)); for (let i = 0; i < lead; i++) g.append(el('<span></span>'));
   for (let d = 1; d <= n; d++) {
     const iso = `${month}-${String(d).padStart(2, '0')}`, due = [...w.commissions.filter((c) => c.due === iso && !['paid', 'cancelled'].includes(c.status)), ...w.tasks.filter((t) => t.due === iso && t.status !== 'done')], v = hrs[d - 1];
     const c = el(`<button class="day ${iso === day ? 'on' : ''} ${iso === fmt.iso() ? 'now' : ''}" aria-label="${esc(fmt.day(iso))}: ${fmt.hours(v * 3600)}"><b>${d}</b><span class="num">${v ? fmt.hours(v * 3600) : ''}</span>${due.length ? `<em title="${esc(due.map((x) => x.title).join(', '))}">${esc(due[0].title)}${due.length > 1 ? ` +${due.length - 1}` : ''}</em>` : ''}<i style="scale:${Math.min(1, v / top)} 1"></i></button>`); c.onclick = () => { day = iso; f.show('time'); }; g.append(c);
   }
-  L.append(h, g); const d0 = new Date(day + 'T00:00').getTime(), d1 = M.shiftDay(d0, 1), l = M.entries(d0, d1).sort((p, q) => p.start - q.start); R.append(head(fmt.day(day), el(`<i class="dim num">${fmt.hours(M.seconds(l, d0, d1))}</i>`)));
+  L.append(h, g); const d0 = new Date(day + 'T00:00').getTime(), d1 = M.shiftDay(d0, 1), l = M.entries(d0, d1).sort((p, q) => p.start - q.start); R.append(head(fmt.day(day), el(`<i class="dim num">${fmt.hours(M.seconds(l, d0, d1))}</i>`), button('Set total', () => setTotal(day), { quiet: true, tip: 'Make this day add up to what you really worked' })));
   R.append(l.length ? wrap(l.map((e) => { const r = el(`<button class="row slim ${e.running ? 'now' : ''}"><span class="lead"><span class="grow"><b class="cut">${esc(M.timerName(e))}</b><span class="sub cut">${dot(e.project)}${esc([M.context(e), `${fmt.time(e.start)} to ${e.running ? 'now' : fmt.time(e.end)}`].filter(Boolean).join(', '))}</span></span></span><span class="ctl num">${fmt.hours((e.end - e.start) / 1000)}</span></button>`); r.onclick = () => (e.running ? editTimer(w.timer) : editEntry(e)); return r; })) : el('<p class="dim" style="padding:.8rem 0">No hours on this day.</p>')); seen(R, day); body.append(L, R);
 }
 // What the PC saw: the programs you chose, counted only while you were using them.
