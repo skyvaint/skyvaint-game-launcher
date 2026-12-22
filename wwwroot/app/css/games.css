@@ -317,3 +317,13 @@ body.calm .gs-who .who-pick, body.calm .gs-who, body.calm .who-ring, body.calm .
 .gx-card p { color: var(--mist); margin: 0 0 1rem; } .gx-card p i { font-style: normal; margin: 0 .5em; }
 .gx-card .acts2 { display: flex; gap: .8rem; }
 .gx-tip { position: absolute; right: var(--edge); bottom: 3.4rem; max-width: 21rem; display: grid; justify-items: end; gap: .7rem; pointer-events: none; } .gx-tip p { margin: 0; color: var(--faint); font-size: .88rem; text-align: right; } .gx-tip button { pointer-events: auto; }
+
+/* ---- the Roblox page: several at once, any game on Roblox, the news */
+.gs-ask { width: 15rem; }
+.gs-multi { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem 1.1rem; margin-top: 1.1rem; min-height: 2.6rem; }
+.gs-ml { display: grid; gap: .1rem; margin-right: .6rem; } .gs-ml b { font-weight: 500; color: var(--ink); } .gs-ml small { color: var(--mist); font-size: .88rem; } .gs-ml small.on { color: var(--boreal); } .gs-ml small.warn { color: var(--amber); }
+.gs-news > div { display: grid; padding: .4rem 0 1rem; }
+.gs-news button { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 1rem; padding: .78rem 0; text-align: left; border-bottom: 1px solid var(--line-2); color: var(--ink); transition: color .15s, translate .3s var(--out); }
+.gs-news button:hover, .gs-news button:focus-visible { color: var(--ice); translate: .5rem 0; }
+.gs-news time, .gs-news small { color: var(--mist); font-size: .88rem; } .gs-news b { font-weight: 450; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-rb-more { display: flex; flex-wrap: wrap; gap: .6rem; padding: .6rem 0 2.4rem; }

@@ -27,8 +27,10 @@ public sealed partial class MainForm
     {
         // The page's launch screen closed (any kind of launch, Roblox too): the sequence is over.
         if (m["type"]?.ToString() == "launchSequenceEnd") { if (seqActive) { EndSequence(); DesktopPause(running.Count > 0); } return true; }
+        if (m["type"]?.ToString() == "launchEnded") { endingDone?.TrySetResult(); return true; }
         if (m["type"]?.ToString() != "launchSequence") return false;
         seqActive = true;
+        endingWanted = m["ending"]?.GetValue<bool>() == true;
         seqPlain = m["screens"]?.GetValue<bool>() == false;
         long start = m["start"]?.GetValue<long>() ?? DateTimeOffset.Now.ToUnixTimeMilliseconds();
         seqStart = DateTimeOffset.FromUnixTimeMilliseconds(start).LocalDateTime;
@@ -62,6 +64,50 @@ public sealed partial class MainForm
         var until = seqStart.AddMilliseconds(seqTextAt + seqHold);
         int left = Math.Max(0, (int)(until - DateTime.Now).TotalMilliseconds);
         return seqPlain ? Math.Max(settle, left) : left;
+    }
+
+    // ---------- the ending (js/launch.js): more lights come in, everything goes black, the name shows, then the game
+    bool endingWanted;
+    TaskCompletionSource? endingDone;
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    /// <summary>A game that owns the screen by itself (real full screen, not a borderless window).</summary>
+    static bool OwnsScreen(nint game) { try { return CoversScreen(game) && SHQueryUserNotificationState(out int s) == 0 && s == 3; } catch { return false; } }
+
+    /// <summary>Stays above everything for a while; the returned action lets go again.</summary>
+    Action HoldInFront(int ms)
+    {
+        if (mode != "home" || !Visible || !BehaviorFlag("holdFront", fallback: true)) return () => { };
+        bool was = TopMost; int id = ++holdSerial; TopMost = true;
+        void drop() { if (holdSerial == id) { holdSerial++; TopMost = was; } }
+        _ = Task.Delay(ms).ContinueWith(_ => { try { BeginInvoke(drop); } catch { } }, TaskScheduler.Default);
+        return drop;
+    }
+
+    /// <summary>The game is there. The page plays its ending in front of it and the window then fades into the game. A game
+    /// that owns the screen goes in front straight away instead: covering it, even for a moment, can turn it black.</summary>
+    async Task HandOver(nint game, int settle)
+    {
+        bool ending = endingWanted && TopMost && Visible && mode == "home" && !OwnsScreen(game);
+        endingWanted = false;
+        if (!ending)
+        {
+            if (CoversScreen(game)) { holdSerial++; TopMost = false; SetForegroundWindow(game); }
+            Send(new JsonObject { ["type"] = "launchReady" });
+            await Task.Delay(SeqSettle(settle));
+            TopMost = false;
+            SetForegroundWindow(game);
+            return;
+        }
+        holdSerial++; // in front until the ending is over, however long the game took
+        var done = endingDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Send(new JsonObject { ["type"] = "launchReady", ["ending"] = true, ["settle"] = settle });
+        await Task.WhenAny(done.Task, Task.Delay(settle + 14000));
+        endingDone = null;
+        SetForegroundWindow(game);
+        if (!launchSkip) { seqFade = 900; await SeqFadeOut(); }
+        TopMost = false;
+        SetForegroundWindow(game);
     }
 
     /// <summary>The fade into the game: the launcher and the other screens together.</summary>

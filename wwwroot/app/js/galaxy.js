@@ -1,13 +1,13 @@
 // Your games as a galaxy. Each game is a body on a spiral: the arm is where it comes from, the nearer to the middle the
 // later you played it, the bigger the more hours it has. Each shows its icon and nothing else; drag one and it stays where
 // you put it. Drawn on one canvas; fly with the mouse, the arrows or a stick.
-import { thumb, isVideo, hue, PLATFORM } from './library.js';
+import { thumb, isVideo, hue, PLATFORM, timeOf } from './library.js';
 import { store, save } from './store.js';
 import { sound } from './sound.js';
 import { $, el, esc, fmt, clamp, toast } from './ui.js';
 
 const { PI, sin, cos, sqrt, min, max, hypot } = Math, TILT = 0.58, SPAN = 620;
-const TINT = { steam: 205, epic: 268, roblox: 190, emu: 320, ubisoft: 225, ea: 12, gog: 285, custom: 160, app: 45, site: 95 };
+const TINT = { steam: 205, epic: 268, riot: 352, roblox: 190, emu: 320, ubisoft: 225, ea: 12, gog: 285, custom: 160, app: 45, site: 95 };
 const keep = { x: 0, y: 0, z: 0, sel: '' }, pics = new Map();
 const rnd = (n) => { const v = sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const DUST = Array.from({ length: 2600 }, (_, i) => { const r = 40 + rnd(i) ** 0.7 * SPAN * 1.12, arm = Math.floor(rnd(i + 0.3) * 4) * (PI / 2); return { r, a: arm + r * 0.0062 + (rnd(i + 0.6) - 0.5) * (1.5 - r / SPAN), s: 0.5 + rnd(i + 0.9) * 1.5, o: 0.12 + rnd(i + 0.2) * 0.5, c: Math.floor(rnd(i + 0.8) * 3) }; });
@@ -38,7 +38,7 @@ export function galaxy(box, items, { start, more, chosen }) {
   const sx = (x) => W / 2 + (x - cam.x) * cam.z, sy = (y) => H / 2 + (y - cam.y) * TILT * cam.z;
   // Everything glides home, and one click undoes it.
   reset.onclick = () => { const was = store.own.games.galaxy; store.own.games.galaxy = {}; save(); for (const p of out) p.to = [p.hx, p.hy]; tidy(); sound.play('back'); c.focus({ preventScroll: true }); toast('Every planet is back on its arm', '', { label: 'Undo', run: () => { store.own.games.galaxy = was; save(); if (!alive) return; for (const p of out) if (was[p.item.key]) p.to = [...was[p.item.key]]; tidy(); } }); };
-  const show = () => { const p = sel; card.classList.toggle('on', !!p); if (!p) return; const x = p.item; card.innerHTML = `<h2>${esc(x.name)}</h2><p>${[PLATFORM[x.platform] || '', x.seconds ? `${fmt.hours(x.seconds)} played` : x.last ? '' : 'Not played yet', x.last ? (x.seconds ? '' : 'Played ') + fmt.ago(x.last) : ''].filter(Boolean).map(esc).join('<i>\u00b7</i>')}</p><div class="acts2"></div>`; const b = el(`<button class="btn main">${x.on ? 'Return' : 'Start'}</button>`), m = el('<button class="btn quiet">Options</button>'); b.onclick = () => { sound.play('confirm'); start(x); }; m.onclick = () => more(x, m); $('.acts2', card).append(b, m); };
+  const show = () => { const p = sel; card.classList.toggle('on', !!p); if (!p) return; const x = p.item; card.innerHTML = `<h2>${esc(x.name)}</h2><p>${[PLATFORM[x.platform] || '', x.on ? { live: timeOf(x) } : x.seconds ? `${fmt.hours(x.seconds)} played` : x.last ? '' : 'Not played yet', x.last ? (x.seconds ? '' : 'Played ') + fmt.ago(x.last) : ''].filter(Boolean).map((t) => (t.live ? t.live + ' played' : esc(t))).join('<i>\u00b7</i>')}</p><div class="acts2"></div>`; const b = el(`<button class="btn main">${x.on ? 'Return' : 'Start'}</button>`), m = el('<button class="btn quiet">Options</button>'); b.onclick = () => { sound.play('confirm'); start(x); }; m.onclick = () => more(x, m); $('.acts2', card).append(b, m); };
   const choose = (p, fly = true) => { if (!p) return; if (p !== sel) sound.play('nav'); sel = p; keep.sel = p.item.key; chosen(p.item); if (fly) { want.x = p.x; want.y = p.y + 40 / max(0.6, want.z); want.z = max(want.z, fit() * 1.75); } show(); };
   const hit = (x, y) => { let b = null, bd = 1e9; for (const p of out) { const d = hypot(sx(p.x) - x, sy(p.y) - y), r = max(11, p.r * cam.z + 5); if (d < r && d < bd) { b = p; bd = d; } } return b; };
   const zoom = (k, x = W / 2, y = H / 2) => { const z = clamp(want.z * k, fit() * 0.8, 6), wx = want.x + (x - W / 2) / want.z, wy = want.y + (y - H / 2) / want.z / TILT; want.x = wx - (x - W / 2) / z; want.y = wy - (y - H / 2) / z / TILT; want.z = z; };

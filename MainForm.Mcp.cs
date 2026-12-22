@@ -188,6 +188,7 @@ public sealed partial class MainForm
 
     CancellationTokenSource? mcpSigning;
     volatile string mcpSignUrl = ""; // the sign-in page that is waiting for an answer
+    Task? mcpSignTask; string mcpSignName = "";
 
     static void McpBrowse(string url)
     {
@@ -199,27 +200,36 @@ public sealed partial class MainForm
     {
         var reply = new JsonObject { ["type"] = "mcpAuth", ["token"] = token, ["name"] = name, ["ok"] = false };
         var def = McpDef(name) ?? (mcpLive.TryGetValue(name, out var c) ? c.Def : null);
-        mcpSigning?.Cancel(); // a second try replaces the first
-        mcpSigning = null; mcpSignUrl = "";
         CancellationTokenSource? cts = null;
         if (def == null || def.Kind == "stdio" || def.Url == "") { reply["text"] = "This server has no address to sign in to."; McpPost(reply); return; }
         try
         {
-            if (signIn)
+            // Pressed again while the first page still waits (after making an account, say): the same sign-in goes on and its
+            // page opens once more. A new one would close the door that the first tab comes back to.
+            if (signIn && mcpSigning is { IsCancellationRequested: false } && mcpSignTask is { IsCompleted: false } waiting && mcpSignUrl != "" && mcpSignName.Equals(name, StringComparison.OrdinalIgnoreCase))
             {
-                // Long enough to make an account and confirm an e-mail address on the way.
-                cts = mcpSigning = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-                var stop = cts.Token;
-                await Task.Run(() => McpAuth.SignIn(def.Url, url => { if (stop.IsCancellationRequested) return; mcpSignUrl = url; McpBrowse(url); }, stop));
+                McpBrowse(mcpSignUrl);
+                await waiting;
                 reply["text"] = "Signed in";
             }
-            else { await Task.Run(() => McpAuth.SignOut(def.Url)); reply["text"] = "Signed out"; }
+            else if (signIn)
+            {
+                mcpSigning?.Cancel();
+                mcpSignUrl = ""; mcpSignName = name;
+                // Long enough to make an account and confirm an e-mail address on the way.
+                cts = mcpSigning = new CancellationTokenSource(TimeSpan.FromMinutes(60));
+                var stop = cts.Token;
+                StartupGuard.Log("Sign-in to " + name + ": started");
+                await (mcpSignTask = Task.Run(() => McpAuth.SignIn(def.Url, url => { if (stop.IsCancellationRequested) return; mcpSignUrl = url; StartupGuard.Log("Sign-in to " + name + ": its page was opened in the browser"); McpBrowse(url); }, stop)));
+                reply["text"] = "Signed in";
+            }
+            else { mcpSigning?.Cancel(); await Task.Run(() => McpAuth.SignOut(def.Url)); reply["text"] = "Signed out"; }
             reply["ok"] = true;
         }
         catch (OperationCanceledException) { reply["text"] = "The sign-in was not finished in the browser."; reply["cancelled"] = true; }
         catch (Exception ex) { reply["text"] = McpClient.Explain(ex); }
         if (cts != null && ReferenceEquals(mcpSigning, cts)) { mcpSigning = null; mcpSignUrl = ""; }
-        if (signIn) StartupGuard.Log("Sign-in to " + name + ": " + reply["text"]);
+        if (cts != null) StartupGuard.Log("Sign-in to " + name + ": " + reply["text"]);
         reply["signedIn"] = McpAuth.Has(def.Url);
         McpPost(reply);
     }

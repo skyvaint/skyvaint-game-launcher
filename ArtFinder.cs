@@ -119,6 +119,14 @@ internal static class ArtFinder
 		}
 	}
 
+	/// <summary>A game's official picture from its public Microsoft Store page (Riot's games have no Steam page).</summary>
+	public static async Task<string?> StoreArt(string product, string purpose, string size)
+	{
+		JsonNode? page = JsonNode.Parse(await Http.GetStringAsync("https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=" + product + "&market=US&languages=en-US&MS-CV=a.1"));
+		string? url = (page?["Products"]?[0]?["LocalizedProperties"]?[0]?["Images"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault((JsonObject i) => i["ImagePurpose"]?.ToString() == purpose)?["Uri"]?.ToString();
+		return string.IsNullOrEmpty(url) || !url.StartsWith("//store-images.s-microsoft.com/") ? null : "https:" + url + size;
+	}
+
 	public static async Task<bool> Download(IEnumerable<WantedArt> wanted)
 	{
 		bool any = false;

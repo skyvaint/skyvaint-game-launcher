@@ -28,7 +28,7 @@ public sealed partial class MainForm
                     var reply = t.Status == TaskStatus.RanToCompletion ? t.Result : new JsonObject { ["type"] = "notice", ["ok"] = false, ["text"] = t.Exception?.InnerException?.Message ?? "That did not work." };
                     if (reply == null) return;
                     reply["token"] = token;
-                    BeginInvoke(() => Send(reply));
+                    BeginInvoke(() => { Send(reply); if (reply["type"]?.ToString() == "discPlay" && reply["process"]?.ToString() is { Length: > 0 } emu) _ = DiscStarted(emu); });
                 });
                 return true;
 
@@ -46,6 +46,18 @@ public sealed partial class MainForm
         ["ps2"] = ("PlayStation 2", "PCSX2"),
         ["gc"] = ("GameCube and Wii", "Dolphin"),
     };
+
+    /// <summary>The same ending as any other game: stay in front until the emulator's window is there, then step aside.</summary>
+    async Task DiscStarted(string process)
+    {
+        try
+        {
+            if (mode != "home") return;
+            var window = BehaviorFlag("waitForGame", fallback: true) ? await WaitForGame([process], new HashSet<int>(), 1) : IntPtr.Zero;
+            await AfterLaunch(window);
+        }
+        catch (Exception ex) { StartupGuard.Log("Disc start", ex); }
+    }
 
     JsonObject? Discs(JsonObject m)
     {
@@ -89,7 +101,7 @@ public sealed partial class MainForm
                 Detached.Start(psi);
                 Obj("last")[path] = DateTimeOffset.Now.ToUnixTimeMilliseconds();
                 WriteJson(DiscsPath, d);
-                return new JsonObject { ["type"] = "discPlay" };
+                return new JsonObject { ["type"] = "discPlay", ["process"] = Path.GetFileNameWithoutExtension(emu) };
             }
             case "game":
             {

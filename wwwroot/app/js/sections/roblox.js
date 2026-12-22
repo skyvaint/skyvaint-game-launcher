@@ -1,16 +1,20 @@
 // Roblox: what is being played now, everything about one game (and which of its servers to join), the Creator Store with
 // sounds you can hear first, the engine's whole API, and the news. All of it is Roblox's public data (rbx.js).
 import { app } from '../main.js';
+import { NAMES } from '../menu.js';
 import { send } from '../host.js';
 import { store, save, has } from '../store.js';
 import { frame, foot } from '../frame.js';
 import { sound } from '../sound.js';
 import { fx, countUp } from '../fx.js';
 import * as R from '../rbx.js';
+import { start as launch } from '../launch.js';
+import { serverList, privateList, went } from '../servers.js';
+import { avatar } from './avatar.js';
 import { preview, wave, playButton, clock, bands } from '../preview.js';
 import { $, $$, el, esc, fmt, icon, menu, question, toast, button, iconButton, choice, debounce, longList, still } from '../ui.js';
 
-const VIEWS = [['charts', 'Charts'], ['game', 'Game'], ['library', 'Library'], ['api', 'API'], ['news', 'News']];
+const VIEWS = [['charts', 'Charts'], ['game', 'Game'], ['library', 'Library'], ['api', 'API'], ['news', 'News'], ['avatar', 'Avatar'], ['me', 'My account']];
 let f = null, root = null, offs = [], seq = 0;
 const big = (n) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(+n || 0), full = (n) => (+n || 0).toLocaleString('en');
 const copy = (text, what = 'Copied') => { send('copyText', { text }); sound.play('pick'); toast(what); };
@@ -22,23 +26,28 @@ const search = (hint, run, value = '') => { const n = el(`<label class="field rb
 
 const part = {
   get frame() { return f; },
-  open(place, { view, ...args } = {}) { root = place; f = frame(root, { title: 'Roblox', views: VIEWS, home: () => app.home(), onView: paint }); f.show(VIEWS.some((v) => v[0] === view) ? view : R.mine().view || 'charts', args); },
+  open(place, { view, ...args } = {}) { root = place; trail = args.u && app.came && NAMES[app.came.place] ? [app.came] : []; spot = null; f = frame(root, { title: 'Roblox', views: VIEWS, home: () => app.home(), onView: paint }); f.show(VIEWS.some((v) => v[0] === view) ? view : R.mine().view || 'charts', args); },
   close() { leave(); f = null; root = null; preview.stop(); },
   goto(view, args) { f.show(view || f.view, args); },
   action(a) {
     if (a === 'search') { const i = $('.rb-find input', root); if (i) { i.focus(); i.select(); return true; } }
-    if (a === 'space' && preview.item) { preview.toggle(); return true; } return false;
+    if (a === 'space' && preview.item) { preview.toggle(); return true; } if (a === 'back' && onGame()) { goBack(); return true; } return false;
   },
-  hints: () => [['ok', f?.view === 'charts' ? 'Open' : 'Choose'], ['search', 'Search'], preview.item ? ['space', 'Play or pause'] : null, ['back', 'Menu']],
+  hints: () => [['ok', f?.view === 'charts' ? 'Open' : 'Choose'], ['search', 'Search'], preview.item ? ['space', 'Play or pause'] : null, ['back', onGame() ? 'Back' : 'Menu']],
   side: () => [['prev', ''], ['next', 'Views']],
 };
 export default part;
 const leave = () => { offs.forEach((o) => o()); offs = []; seq++; };
-function paint(view, body, _f, args = {}) { leave(); R.mine().view = view; save(); root.dataset.view = view; if (view !== 'library') preview.stop(); ({ charts, game, library, api, news })[view](body, args); foot(); }
+// Where you came from, so Back on a game leads there: the charts, all games, another game, or another place.
+let trail = [], spot = null; const onGame = () => f?.view === 'game' && !!spot?.u;
+const from = () => trail.at(-1), fromName = (x) => (!x ? 'All games' : x.place ? NAMES[x.place] : x.u ? x.name || 'the last game' : x.view === 'game' ? (shown ? 'the results' : 'All games') : VIEWS.find((v) => v[0] === x.view)[1]);
+function goBack() { const x = trail.pop() || { view: 'game' }; sound.play('back'); if (x.place) return app.go(x.place, x.view); current = x.u || null; f.show(x.view, { u: x.u, back: x }); }
+function step(view, args) { const u = view === 'game' ? args.u || current : null; if (!u) trail = []; else if (spot && !args.back && !(spot.view === view && spot.u === u)) trail = [...trail, spot].slice(-20); spot = args.back || { view, u }; }
+function paint(view, body, _f, args = {}) { leave(); step(view, args); R.mine().view = view; save(); root.dataset.view = view; if (view !== 'library') preview.stop(); ({ charts, game, library, api, news, avatar: figure, me: account })[view](body, args); foot(); }
 
 // ================================================================ Charts: a list, and the chosen game filling the rest
 let sorts = null, sort = 'top-playing-now', found = null, foundQ = '', chosen = null;
-async function charts(body) {
+async function charts(body, { back } = {}) {
   const me = seq, box = el('<div class="rb-ch"><div class="rb-l"><div class="rb-tabs"></div><div class="scroll rb-list"></div></div><section class="rb-stage" aria-live="polite"><div class="rb-pic"></div><div class="rb-on"></div></section></div>'), list = $('.rb-list', box), stage = $('.rb-stage', box);
   f.right.append(search('A game, a link or a place id', async (q) => {
     if (q === foundQ) return; foundQ = q; if (!q) { found = null; return show(); } list.replaceChildren(waiting('Searching'));
@@ -51,8 +60,8 @@ async function charts(body) {
     tabs.replaceChildren(found ? el(`<p class="dim">${found.length ? `${fmt.plural(found.length, 'game')} for \u201c${esc(foundQ)}\u201d` : `Nothing for \u201c${esc(foundQ)}\u201d`}</p>`) : choice(sort, (sorts || []).map((s) => [s.id, s.name]), (v) => { sort = v; chosen = null; show(); }, 'Chart'));
     const top = Math.max(1, ...l.map((g) => g.playing)); list.replaceChildren(...l.map((g, i) => {
       const b = el(`<button class="rb-g" data-u="${g.u}" style="--v:${Math.sqrt(g.playing / top).toFixed(3)};--i:${Math.min(i, 16)}"><span class="num rb-n">${i + 1}</span>${pic('')}<span class="grow"><b class="cut">${esc(g.name)}</b><small>${esc([g.genre, g.like !== null ? Math.round(g.like) + '% like it' : ''].filter(Boolean).join(', '))}</small></span><span class="rb-p num">${big(g.playing)}</span></button>`);
-      b.onpointerenter = () => { if (document.body.dataset.input === 'mouse') pick(g); }; b.onfocus = () => pick(g, true); b.onclick = () => { sound.play('confirm'); f.show('game', { u: g.u }); }; return b;
-    })); list.scrollTop = 0; if (!l.length) return; pick(l.find((g) => g.u === chosen?.u) || l[0], true);
+      b.onpointerenter = () => { if (document.body.dataset.input === 'mouse') pick(g); }; b.onfocus = () => pick(g, true); b.onclick = () => { chosen = g; sound.play('confirm'); f.show('game', { u: g.u }); }; return b;
+    })); list.scrollTop = 0; if (!l.length) return; pick(l.find((g) => g.u === chosen?.u) || l[0], true); if (back) { back = null; $('.rb-g.on', list)?.scrollIntoView({ block: 'center' }); }
     const at = await R.icons(l.map((g) => g.u)); if (me !== seq) return; for (const n of $$('.rb-g', list)) { const src = at(n.dataset.u); if (src) $('.rb-ic', n).innerHTML = `<img src="${esc(src)}" alt="" loading="lazy">`; } R.wides(l.slice(0, 12).map((g) => g.u));
   };
   const load = async (fresh) => { if (!sorts) list.replaceChildren(waiting('Reading the charts')); try { sorts ||= await R.charts(fresh); if (me !== seq) return; if (!sorts.some((s) => s.id === sort)) sort = sorts[0]?.id; show(); } catch (e) { if (me === seq) list.replaceChildren(wrong(e, () => load(true))); } };
@@ -66,52 +75,149 @@ async function stageOf(stage, g, me) {
   await new Promise((ok) => setTimeout(ok, 260)); if (!here()) return; try { const d = await R.game(g.u); if (!here()) return; $('[data-v]', on).textContent = big(d.visits); $('.rb-about', on).innerHTML = `<span class="rb-by">by ${esc(d.by)}${d.verified ? icon('check') : ''}, updated ${esc(fmt.ago(d.updated))}</span>${esc(d.about.replace(/\s+/g, ' ').slice(0, 260))}${d.about.length > 260 ? '\u2026' : ''}`; } catch { /* the figures from the chart stay */ }
 }
 const star = (g) => { const b = iconButton(R.isFollowed(g.u) ? 'starOn' : 'star', 'Follow this game', () => { const yes = !R.isFollowed(g.u); R.follow(g, yes); b.innerHTML = icon(yes ? 'starOn' : 'star'); b.classList.toggle('on', yes); sound.play(yes ? 'star' : 'back'); toast(yes ? `Following ${g.name}. Its numbers are in Roblox, Game.` : `No longer following ${g.name}`); }, R.isFollowed(g.u) ? 'on' : ''); return b; };
-function start(g, server) { fx.warp(innerWidth / 2, innerHeight / 2, 0.8); sound.play('launch'); const n = R.join(g, server); toast(server ? 'Joining that server' + (n > 1 ? ` with ${n} accounts` : '') : `Starting ${g.name}${n > 1 ? ` with ${n} accounts` : ''}`, 'good'); }
+// Who plays, with which avatar, and then the game: the same question Games asks (who.js).
+async function start(g, server, own) { sound.play('confirm'); if (server) went(g, server); launch(await R.item(g), { server, own, must: true }); }
 
 // ================================================================ Game: one game, all of it
 let current = null, tab = 'servers';
-async function game(body, { u } = {}) {
+async function game(body, { u, back } = {}) {
   if (u) current = u; const me = seq;
-  f.right.append(search('Another game, a link or a place id', async (q) => { if (q.length < 2) return; try { const id = (await R.resolve(q)) || (await R.search(q))[0]?.u; if (!id) return toast('Roblox found no game called that.', 'bad'); if (me === seq && id !== current) f.show('game', { u: id }); } catch (e) { toast(e.message, 'bad'); } }));
-  if (!current) return followed(body, me);
-  f.right.append(button('Followed games', () => { current = null; f.show('game'); }, { quiet: true, ic: 'star' })); const box = el('<div class="scroll rb-game"></div>'); body.append(box); box.append(waiting());
-  let g; try { g = await R.game(current); } catch (e) { if (me === seq) { box.replaceChildren(wrong(e, () => f.show('game'))); } return; } if (me !== seq) return;
-  const seen = (R.mine().seen ||= []).filter((x) => x.u !== g.u); seen.unshift({ u: g.u, p: g.p, name: g.name }); R.mine().seen = seen.slice(0, 12); save();
-  box.replaceChildren(el(`<header class="rb-top"><div class="rb-pic"><div class="in" style="background-image:url('${esc(g.pics[0] || '')}')"></div></div>${pic(g.icon, 'xl')}<div class="grow"><h2 class="rb-name">${esc(g.name)}</h2><p class="dim">by ${esc(g.by)}${g.verified ? icon('check') : ''}${g.genre ? `, ${esc(g.genre)}` : ''}, up to ${g.max} in a server</p><div class="rb-acts"></div></div></header>`));
-  $('.rb-acts', box).append(button('Play', () => start(g), { main: true, ic: 'play' }), button(R.placed(g.p) ? 'In your games' : 'Add to your games', (b) => { R.addPlace(g); b.textContent = 'In your games'; b.disabled = true; }, { ic: 'plus' }), star(g), iconButton('dots', 'More', (b) => menu(b, [
+  f.right.append(lookup(me));
+  if (!current) return followed(body, me, back?.top);
+  if (fromName(from()) !== 'All games') f.right.append(button('All games', () => { current = null; f.show('game'); }, { quiet: true, ic: 'widget' })); const box = el('<div class="scroll rb-game"></div>'), ret = button(`Back to ${fromName(from())}`, goBack, { quiet: true, ic: 'back' }); ret.classList.add('rb-back'); body.append(box); box.append(ret, waiting());
+  let g; try { g = await R.game(current); } catch (e) { if (me === seq) { box.replaceChildren(ret, wrong(e, () => f.show('game', { u: current, back: spot }))); } return; } if (me !== seq) return;
+  const seen = (R.mine().seen ||= []).filter((x) => x.u !== g.u); seen.unshift({ u: g.u, p: g.p, name: g.name }); R.mine().seen = seen.slice(0, 12); save(); spot.name = g.name;
+  box.replaceChildren(ret, el(`<header class="rb-top"><div class="rb-pic"><div class="in" style="background-image:url('${esc(g.pics[0] || '')}')"></div></div>${pic(g.icon, 'xl')}<div class="grow"><h2 class="rb-name">${esc(g.name)}</h2><p class="dim">by ${esc(g.by)}${g.verified ? icon('check') : ''}${g.genre ? `, ${esc(g.genre)}` : ''}, up to ${g.max} in a server</p><div class="rb-acts"></div></div></header>`));
+  $('.rb-acts', box).append(button('Play', () => start(g), { main: true, ic: 'play' }), button(R.placed(g.p) ? 'In your games' : 'Add to your games', (b) => { R.addPlace(g); b.textContent = 'In your games'; b.disabled = true; }, { ic: 'plus' }), star(g), iconButton('users', 'Play with friends: you host, they join', () => import('./pads.js').then((p) => p.withFriends({ name: g.name, platform: 'roblox' }, () => start(g)))), iconButton('dots', 'More', (b) => menu(b, [
     { icon: 'copy', label: 'Copy the place id', sub: String(g.p), run: () => copy(String(g.p)) }, { icon: 'copy', label: 'Copy the universe id', sub: String(g.u), run: () => copy(String(g.u)) }, { icon: 'link', label: 'Copy its link', run: () => copy(`https://www.roblox.com/games/${g.p}`) }, '-',
     { icon: 'globe', label: 'Open on roblox.com', run: () => web(`https://www.roblox.com/games/${g.p}`) }, { icon: 'reload', label: 'Read the numbers again', run: async () => { await R.game(g.u, true).catch(() => {}); f.show('game'); } }]))); if (R.placed(g.p)) $$('.rb-acts .btn', box)[1].disabled = true;
   const figs = el('<section class="rb-hero"></section>'); for (const [n, k, s, fm] of [[g.playing, 'Playing now', '', full], [g.visits, 'Visits', `since ${new Date(g.made).toLocaleDateString('en', { month: 'long', year: 'numeric' })}`, big], [g.favs, 'Favourites', g.visits ? `${((g.favs / g.visits) * 100).toFixed(2)} for every 100 visits` : '', big], [g.like, 'Like it', `${big(g.up)} up, ${big(g.down)} down`, (v) => v.toFixed(1) + '%']]) { const x = el(`<div><span class="rb-k">${k}</span><b class="num"></b><small>${esc(s)}</small></div>`); if (n === null) $('b', x).textContent = '\u2014'; else countUp($('b', x), n, { format: fm }); figs.append(x); }
   const cols = el(`<div class="rb-cols"><section class="rb-left"><h3 class="rb-h">About</h3><p class="rb-text">${esc(g.about || 'No description.')}</p><p class="faint">Updated ${esc(fmt.ago(g.updated))}</p><div class="rb-shots"></div></section><section class="rb-right"><div class="rb-tabs"></div><div class="rb-tab"></div></section></div>`);
   $('.rb-shots', cols).append(...g.pics.slice(1, 9).map((s) => el(`<img src="${esc(s)}" alt="" loading="lazy">`))); box.append(figs, cols);
-  const pane = $('.rb-tab', cols), show = (v) => { tab = v; pane.replaceChildren(waiting()); ({ servers: serverList, passes: passList, badges: badgeList })[v](pane, g, () => me === seq && tab === v && pane.isConnected).catch((e) => { if (me === seq) pane.replaceChildren(wrong(e, () => show(v))); }); };
-  $('.rb-tabs', cols).append(choice(tab, [['servers', 'Servers'], ['passes', 'Passes'], ['badges', 'Badges']], show, 'About this game')); show(tab);
+  withFriends(g, box, () => me === seq);
+  const pane = $('.rb-tab', cols), show = (v) => { tab = v; pane.replaceChildren(waiting()); ({ servers: (p, x, still) => serverList(p, x, { here: still, join: (s) => start(x, s) }), mine: (p, x, still) => privateList(p, x, { here: still, join: (s) => start(x, null, s) }), passes: shopList, badges: badgeList, parts: partList, events: eventList })[v](pane, g, () => me === seq && tab === v && pane.isConnected).catch((e) => { if (me === seq) pane.replaceChildren(wrong(e, () => show(v))); }); };
+  $('.rb-tabs', cols).append(choice(tab, [['servers', 'Servers'], ['mine', 'Private servers'], ['passes', 'Shop'], ['badges', 'Badges'], ['parts', 'Places'], ['events', 'Events']], show, 'About this game')); show(tab);
 }
-async function followed(body, me) {
-  const box = el('<div class="scroll"></div>'), l = R.follows(), seen = (R.mine().seen || []).filter((x) => !R.isFollowed(x.u)); body.append(box);
-  if (!l.length && !seen.length) { box.append(el('<div class="empty"><b>Look up any game</b>Type a name, paste a link or give a place id at the top right. The star keeps a game here with its numbers.</div>')); return; }
-  const section = (name, items) => { if (!items.length) return; box.append(el(`<h3 class="rb-h">${name}</h3>`)); const g = el('<div class="rb-two"></div>'); box.append(g); for (const x of items) { const b = el(`<button class="rb-g" data-u="${x.u}">${pic('')}<span class="grow"><b class="cut">${esc(x.name)}</b><small>\u2014</small></span><span class="rb-p num"></span></button>`); b.onclick = () => { sound.play('confirm'); f.show('game', { u: x.u }); }; g.append(b); } };
-  section('Followed', l); section('Looked at lately', seen); const all = [...l, ...seen], at = await R.icons(all.map((x) => x.u)).catch(() => () => ''); if (me !== seq) return;
-  for (const n of $$('.rb-g', box)) { const s = at(n.dataset.u); if (s) $('.rb-ic', n).innerHTML = `<img src="${esc(s)}" alt="">`; R.game(+n.dataset.u).then((g) => { if (me !== seq) return; $('.rb-p', n).textContent = big(g.playing); $('small', n).textContent = `${big(g.visits)} visits, updated ${fmt.ago(g.updated)}`; }).catch(() => {}); }
+// The page before a game is chosen: what the last search found, the games you follow, the ones you looked at, and what is
+// popular now. As pictures or as a list, whichever you picked last.
+let shown = null; // { q, l }: a search opened as a whole page
+const looks = () => (R.mine().look === 'list' ? 'list' : 'grid');
+async function followed(body, me, top = 0) {
+  const box = el('<div class="scroll rb-all"></div>'), l = R.follows(), seen = (R.mine().seen || []).filter((x) => !R.isFollowed(x.u)), grid = looks() === 'grid', here = () => me === seq; body.append(box); let went0 = !top; const here0 = spot; box.onscroll = () => { if (went0) here0.top = box.scrollTop; };
+  f.right.append(choice(looks(), [['grid', 'Grid'], ['list', 'List']], (v) => { R.mine().look = v; save(); f.show('game'); }, 'How games are shown'));
+  f.right.append(iconButton('swap', 'Surprise me: any game from the charts', async () => { try { const l = [...new Map((await R.charts()).flatMap((s) => s.games).map((g) => [g.u, g])).values()]; if (here() && l.length) { sound.play('confirm'); f.show('game', { u: l[Math.floor(Math.random() * l.length)].u }); } } catch (e) { toast(e.message, 'bad'); } }));
+  const fig = (g) => [g.playing !== undefined && `${big(g.playing)} playing`, g.like !== null && g.like !== undefined && `${Math.round(g.like)}% like it`].filter(Boolean).join(', ');
+  const card = (x, i) => {
+    const b = grid ? el(`<button class="rb-card" data-u="${x.u}" style="--i:${Math.min(i, 14)}"><span class="rb-shot"></span><b class="cut">${esc(x.name)}</b><small class="cut">${esc(fig(x)) || '\u2014'}</small></button>`)
+      : el(`<button class="rb-g" data-u="${x.u}" style="--i:${Math.min(i, 14)}">${pic('')}<span class="grow"><b class="cut">${esc(x.name)}</b><small class="cut">${esc([x.genre, x.like !== null && x.like !== undefined && `${Math.round(x.like)}% like it`].filter(Boolean).join(', ')) || '\u2014'}</small></span><span class="rb-p num">${x.playing !== undefined ? big(x.playing) : ''}</span></button>`);
+    b.onclick = () => { sound.play('confirm'); f.show('game', { u: x.u }); }; return b;
+  };
+  const section = async (name, items, { ask: own, end } = {}) => {
+    if (!items.length) return; const head = el(`<h3 class="rb-h">${esc(name)}</h3>`), g = el(`<div class="${grid ? 'rb-grid' : 'rb-two'}"></div>`), cards = items.map(card); if (end) head.append(end); g.append(...cards); box.append(head, g);
+    if (own) for (const n of cards) R.game(+n.dataset.u).then((d) => { if (!here()) return; if (grid) $('small', n).textContent = fig(d); else { $('.rb-p', n).textContent = big(d.playing); $('small', n).textContent = `${big(d.visits)} visits, updated ${fmt.ago(d.updated)}`; } }).catch(() => {});
+    const at = await (grid ? R.wides : R.icons)(items.map((x) => x.u)).catch(() => () => ''); if (!here()) return;
+    for (const n of cards) { const s = at(n.dataset.u); if (s) $(grid ? '.rb-shot' : '.rb-ic', n).innerHTML = `<img src="${esc(s)}" alt="" loading="lazy" draggable="false">`; }
+  };
+  if (shown) section(`${fmt.plural(shown.l.length, 'game')} for \u201c${shown.q}\u201d`, shown.l, { end: iconButton('x', 'Close these results', () => { shown = null; f.show('game'); }) });
+  section('Followed', l, { ask: true }); section('Looked at lately', seen, { ask: true });
+  if (!l.length && !seen.length && !shown) box.append(el('<p class="rb-tip">Type a name, paste a link or give a place id at the top right. The star keeps a game here with its numbers.</p>'));
+  const wait = waiting('Reading what is popular'); box.append(wait);
+  try { const s = await R.charts(); if (!here()) return; wait.remove(); for (const c of s.slice(0, 4)) section(c.name, c.games.slice(0, grid ? 12 : 9)); if (!went0) { went0 = true; box.scrollTop = top; } } catch (e) { if (here()) wait.replaceWith(wrong(e, () => f.show('game'))); }
 }
 
-let least = false, order = 'fill';
-async function serverList(pane, g, here) {
-  let next = '', all = []; const head = el('<div class="rb-bar"></div>'), box = el('<div class="rb-sv" role="list"></div>'), more = button('More servers', () => load(), { quiet: true });
-  const sorted = () => [...all].sort(order === 'ping' ? (a, b) => (a.ping ?? 1e4) - (b.ping ?? 1e4) : least ? (a, b) => a.playing - b.playing : (a, b) => b.playing - a.playing);
-  const show = () => { box.replaceChildren(...sorted().map((s, i) => { const r = el(`<div class="rb-s" role="listitem" style="--v:${(s.playing / (s.max || 1)).toFixed(3)};--i:${Math.min(i, 14)}"><span class="rb-fill"><i></i></span><b class="num">${s.playing}<small> of ${s.max}</small></b><span class="num ${s.ping < 120 ? 'good' : s.ping < 220 ? 'warn' : 'bad'}">${s.ping != null ? s.ping + ' ms' : '\u2014'}</span><span class="num dim">${s.fps ? Math.round(s.fps) + ' fps' : '\u2014'}</span></div>`); r.append(button('Join', () => start(g, s), { quiet: true, ic: 'play' })); return r; })); more.hidden = !next; if (!all.length) box.append(el('<p class="empty"><b>No public servers</b>Nobody is playing it in public right now, or Roblox does not list its servers.</p>')); };
-  const load = async (again) => { if (again) { all = []; next = ''; } more.disabled = true; const d = await R.servers(g.p, { cursor: next, least }); if (!here()) return; next = d.next; const ids = new Set(all.map((x) => x.id)); all.push(...d.items.filter((x) => !ids.has(x.id))); more.disabled = false; show(); };
-  head.append(choice(order === 'ping' ? 'ping' : least ? 'least' : 'most', [['most', 'Fullest'], ['least', 'Emptiest'], ['ping', 'Best ping']], (v) => { order = v === 'ping' ? 'ping' : 'fill'; const was = least; least = v === 'least'; if (v !== 'ping' && was !== least) load(true).catch((e) => toast(e.message, 'bad')); else show(); }, 'Order'), iconButton('reload', 'Read the servers again', () => load(true).catch((e) => toast(e.message, 'bad'))));
-  await load(); if (here()) pane.replaceChildren(head, box, more, el('<p class="note">Ping and frames are what Roblox reports for the server, not for your connection. Full servers are left out.</p>'));
+// Looking a game up: what Roblox finds, in a small frame under the search box that scrolls. Arrow keys walk through it.
+function lookup(me) {
+  let turn = 0, asked = ''; const w = el('<div class="rb-look"></div>'), drop = el('<div class="rb-drop" hidden><div class="scroll rb-dl" role="listbox" aria-label="Games found"></div></div>'), list = $('.rb-dl', drop), shut = () => { drop.hidden = true; }, open = (u) => { shut(); if (me === seq) f.show('game', { u }); };
+  const rows = () => $$('button', drop), put = (...n) => { drop.hidden = false; $('.rb-dend', drop)?.remove(); list.replaceChildren(...n); list.scrollTop = 0; };
+  const run = async (q, now) => {
+    if (q.length < 2) { asked = ''; turn++; return shut(); }
+    if (q === asked) { if (drop.hidden && list.childElementCount) drop.hidden = false; else if (now) rows()[0]?.click(); return; }
+    asked = q; const mine = ++turn, here = () => me === seq && mine === turn; put(waiting('Searching'));
+    try {
+      const id = await R.resolve(q); if (!here()) return; if (id) return open(id);
+      const l = [...new Map((await R.search(q)).map((g) => [g.u, g])).values()]; if (!here()) return; if (!l.length) return put(el(`<p class="rb-none"><b>Nothing for \u201c${esc(q)}\u201d</b>Try fewer words, or paste the game\u2019s link.</p>`));
+      put(...l.map((g, i) => { const b = el(`<button class="rb-g" role="option" data-u="${g.u}" style="--i:${Math.min(i, 10)}">${pic('')}<span class="grow"><b class="cut">${esc(g.name)}</b><small class="cut">${esc([g.genre, g.like !== null ? `${Math.round(g.like)}% like it` : ''].filter(Boolean).join(', '))}</small></span><span class="rb-p num">${big(g.playing)}</span></button>`); b.onclick = () => { sound.play('confirm'); open(g.u); }; return b; }));
+      const all = button(`Show all ${l.length} on the page`, () => { shown = { q, l }; current = null; shut(); f.show('game'); }, { quiet: true, ic: 'widget' }); all.classList.add('rb-dend'); drop.append(all);
+      const at = await R.icons(l.map((g) => g.u)); if (!here()) return; for (const n of $$('.rb-g', list)) { const s = at(n.dataset.u); if (s) $('.rb-ic', n).innerHTML = `<img src="${esc(s)}" alt="">`; }
+    } catch (e) { if (here()) { put(wrong(e, () => { asked = ''; run(q); })); } }
+  };
+  const field = search('Another game, a link or a place id', run), i = $('input', field); w.append(field, drop);
+  i.addEventListener('focus', () => { if (asked && i.value.trim() === asked && list.childElementCount) drop.hidden = false; });
+  w.addEventListener('keydown', (e) => {
+    if (drop.hidden) return; const l = [i, ...rows()], k = l.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const n = l[Math.max(0, Math.min(l.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))]; e.preventDefault(); e.stopPropagation(); if (n !== document.activeElement) { sound.play('nav'); n.focus(); n.scrollIntoView({ block: 'nearest' }); } }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); i.focus(); shut(); }
+  });
+  const away = (e) => { if (!w.contains(e.target)) shut(); }; addEventListener('pointerdown', away, true); offs.push(() => removeEventListener('pointerdown', away, true)); return w;
 }
-async function passList(pane, g, here) {
-  const l = await R.passes(g.u); if (!here()) return; if (!l.length) return pane.replaceChildren(el('<p class="empty"><b>No passes</b>This game sells none, or keeps them to itself.</p>'));
-  const sale = l.filter((p) => p.price), sum = sale.reduce((n, p) => n + p.price, 0), sorted = [...l].sort((a, b) => (b.price || 0) - (a.price || 0)), at = await R.passPics(sorted.slice(0, 100).map((p) => p.id)); if (!here()) return;
-  pane.replaceChildren(el(`<p class="rb-sum"><b class="num">${full(sum)} R$</b> for all ${sale.length} on sale. The middle price is <b class="num">${sale.length ? full([...sale].sort((a, b) => a.price - b.price)[sale.length >> 1].price) : 0} R$</b>.</p>`), ...sorted.map((p, i) => el(`<div class="rb-r" style="--i:${Math.min(i, 14)}">${pic(at(p.id))}<span class="grow"><b class="cut">${esc(p.name)}</b><small class="cut">${esc(p.about.replace(/\s+/g, ' ') || ' ')}</small></span><span class="num ${p.price ? '' : 'faint'}">${p.price ? full(p.price) + ' R$' : 'Off sale'}</span></div>`)));
+
+// Friends who are in this game now, under its name, with a way in.
+async function withFriends(g, box, here) {
+  try {
+    const F = await import('./friends.js'), l = await F.friendsIn(g.u); if (!here() || !l.length) return; const n = el(`<p class="rb-fr"><b>${esc(l.slice(0, 3).map((x) => x.say).join(', '))}</b>${l.length > 3 ? ` and ${l.length - 3} more` : ''} ${l.length === 1 ? 'is' : 'are'} in it now</p>`);
+    n.append(button('Join', (b) => (l.length === 1 ? F.joinRoblox(l[0]) : menu(b, l.map((x) => ({ icon: 'user', label: x.say, run: () => F.joinRoblox(x) })))), { quiet: true, ic: 'play' })); $('.rb-top .grow', box)?.append(n);
+  } catch { /* no friends to show */ }
 }
+let shopOf = 'all', shopBy = 'high', bBy = 'rare';
+const rowOf = (img, name, sub, end, i, cls = '') => el(`<div class="rb-r ${cls}" style="--i:${Math.min(i, 14)}">${img}<span class="grow"><b class="cut">${esc(name)}</b><small class="cut">${esc(String(sub || '').replace(/\s+/g, ' ') || ' ')}</small></span>${end}</div>`);
+// Everything it sells: passes (kept for good) and products (bought again and again).
+async function shopList(pane, g, here) {
+  const [p, d] = await Promise.all([R.passes(g.u), R.products(g.u).catch(() => null)]); if (!here()) return; const all = [...p.map((x) => ({ ...x, k: 'pass' })), ...(d || []).map((x) => ({ ...x, k: 'product' }))];
+  if (!all.length) return pane.replaceChildren(el('<p class="empty"><b>Nothing for sale</b>This game sells no passes or products, or keeps them to itself.</p>'));
+  const [a1, a2] = await Promise.all([R.passPics(p.slice(0, 200).map((x) => x.id)), R.assetPics((d || []).slice(0, 200).map((x) => x.img))]); if (!here()) return; const bar = el('<div class="sv-bar"></div>'), box = el('<div></div>');
+  const show = () => {
+    const l = all.filter((x) => (shopOf === 'all' ? true : shopOf === 'sale' ? x.price : x.k === shopOf)).sort((a, b) => (shopBy === 'high' ? (b.price || 0) - (a.price || 0) : shopBy === 'low' ? (a.price || 1e9) - (b.price || 1e9) : b.made - a.made)), sale = p.filter((x) => x.price), sum = sale.reduce((n, x) => n + x.price, 0);
+    box.replaceChildren(el(`<p class="rb-sum">${sale.length ? `<b class="num">${full(sum)} R$</b> for all ${sale.length} passes on sale. The middle price is <b class="num">${full([...sale].sort((a, b) => a.price - b.price)[sale.length >> 1].price)} R$</b>.` : 'No pass is on sale.'}${d === null ? ' Its products could not be read.' : ''}</p>`), ...l.map((x, i) => rowOf(pic(x.k === 'pass' ? a1(x.id) : a2(x.img)), x.name, [x.k === 'pass' ? 'Pass' : 'Product', x.about].filter(Boolean).join('. '), `<span class="num ${x.price ? '' : 'faint'}">${x.price ? full(x.price) + ' R$' : 'Off sale'}</span>`, i)));
+  };
+  bar.append(choice(shopOf, [['all', `All ${all.length}`], ['pass', 'Passes'], ['product', 'Products'], ['sale', 'On sale']], (v) => { shopOf = v; show(); }, 'What'), choice(shopBy, [['high', 'Dearest'], ['low', 'Cheapest'], ['new', 'Newest']], (v) => { shopBy = v; show(); }, 'Order')); pane.replaceChildren(bar, box); show();
+}
+// The badges, and which of them the chosen account has with the day it got them.
 async function badgeList(pane, g, here) {
-  const { items } = await R.badges(g.u); if (!here()) return; if (!items.length) return pane.replaceChildren(el('<p class="empty"><b>No badges</b>This game has none.</p>')); const at = await R.badgePics(items.map((b) => b.id)); if (!here()) return;
-  pane.replaceChildren(...items.sort((a, b) => b.won - a.won).map((b, i) => el(`<div class="rb-r ${b.on ? '' : 'off'}" style="--i:${Math.min(i, 14)}">${pic(at(b.id), 'round')}<span class="grow"><b class="cut">${esc(b.name)}</b><small class="cut">${esc(b.about.replace(/\s+/g, ' ') || ' ')}</small></span><span class="rb-hh"><b class="num">${big(b.won)}</b><small>${b.day ? `${big(b.day)} yesterday` : 'won'}</small></span></div>`)));
+  const items = []; let c = ''; for (let i = 0; i < 4; i++) { const d = await R.badges(g.u, c); items.push(...d.items); c = d.next; if (!c) break; } if (!here()) return; if (!items.length) return pane.replaceChildren(el('<p class="empty"><b>No badges</b>This game has none.</p>'));
+  const at = await R.badgePics(items.map((b) => b.id)); if (!here()) return; const bar = el('<div class="sv-bar"></div>'), say = el('<p class="rb-sum"></p>'), box = el('<div></div>'); let won = null; const who = R.asWho();
+  const show = () => {
+    const l = items.filter((b) => (bBy === 'have' ? won?.[b.id] : bBy === 'miss' ? won && !won[b.id] && b.on : true)).sort((a, b) => (bBy === 'have' ? Date.parse(won[b.id]) - Date.parse(won[a.id]) : bBy === 'many' ? b.won - a.won : a.won - b.won));
+    box.replaceChildren(...l.map((b, i) => rowOf(pic(at(b.id), 'round'), b.name, b.about, `<span class="rb-hh">${won?.[b.id] ? `<b class="ok">${icon('check')}Yours</b><small>${esc(new Date(won[b.id]).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }))}</small>` : `<b class="num">${big(b.won)}</b><small>${b.day ? `${big(b.day)} yesterday` : 'won'}</small>`}</span>`, i, b.on ? '' : 'off'))); if (!l.length) box.append(el(`<p class="empty"><b>${bBy === 'have' ? 'None yet' : 'None missing'}</b></p>`));
+  };
+  const tabs = () => bar.replaceChildren(choice(bBy, [['rare', 'Rarest'], ['many', 'Most won'], ...(won ? [['have', 'Yours'], ['miss', 'Missing']] : [])], (v) => { bBy = v; show(); }, 'Order')); if (['have', 'miss'].includes(bBy)) bBy = 'rare'; tabs(); show(); pane.replaceChildren(bar, say, box);
+  if (!who) { say.textContent = 'Save a Roblox account and the badges you have are marked.'; return; } say.innerHTML = '<i class="spin"></i> Looking at which ones you have';
+  try { won = (await R.own('badges', { badges: items.map((b) => b.id) })).won || {}; if (!here()) return; const n = items.filter((b) => won[b.id]).length; say.innerHTML = `${esc(who.alias || who.displayName || who.username)} has <b class="num">${n}</b> of ${items.length}.`; tabs(); show(); } catch (e) { if (here()) say.textContent = `Which ones you have could not be read: ${e.message}`; }
+}
+async function partList(pane, g, here) {
+  const l = await R.parts(g.u); if (!here()) return; const at = await R.placePics(l.map((x) => x.id)).catch(() => () => ''); if (!here()) return; pane.replaceChildren(el(`<p class="rb-sum">${l.length === 1 ? 'This game is one place.' : `This game is made of <b class="num">${l.length}</b> places. Some let you in only from inside the game.`}</p>`), ...l.map((x, i) => {
+    const n = rowOf(pic(at(x.id)), x.name, x.id === g.p ? 'Where everyone starts' : String(x.id), '', i); n.append(button('Play', () => start({ ...g, p: x.id, name: x.name || g.name }), { quiet: true, ic: 'play' }), iconButton('copy', 'Copy the place id', () => copy(String(x.id)))); return n; }));
+}
+async function eventList(pane, g, here) {
+  const l = await R.events(g.u); if (!here()) return; if (!l.length) return pane.replaceChildren(el('<p class="empty"><b>No events</b>The makers have not announced any on Roblox.</p>')); const at = await R.assetPics(l.map((x) => x.pic)), now = Date.now(); if (!here()) return; const day = (t) => new Date(t).toLocaleString('en', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  pane.replaceChildren(...l.map((x, i) => rowOf(pic(at(x.pic)), x.name, x.sub || x.about, `<span class="rb-hh"><b class="${x.from <= now && now < x.to ? 'ok' : x.from > now ? 'ice' : 'faint'}">${x.from <= now && now < x.to ? 'On now' : x.from > now ? 'Coming' : 'Over'}</b><small>${esc(day(x.from))}</small></span>`, i, x.to < now ? 'off' : '')));
+}
+
+// ================================================================ My account: what Roblox knows about one of yours
+let span = 'month'; const SPANS = [['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
+const SAYS = { salesTotal: 'Sales of passes, products and items', premiumPayoutsTotal: 'Premium payouts', groupPremiumPayoutsTotal: 'Premium payouts from communities', groupPayoutsTotal: 'Paid out by communities', affiliateSalesTotal: 'Affiliate sales', individualToGroupTotal: 'Given to communities', currencyPurchasesTotal: 'Robux bought', premiumStipendsTotal: 'Robux with Premium', tradeSystemEarningsTotal: 'Earned in trades', tradeSystemCostsTotal: 'Paid in trades', purchasesTotal: 'Spent', adSpendTotal: 'Spent on ads', developerExchangeTotal: 'Cashed out', adsRevsharePayoutsTotal: 'Paid for ads in your games', engagementPayoutsTotal: 'Engagement payouts', pendingRobuxTotal: 'Pending' };
+const figure = (body) => { const me = seq; avatar(body, { f, here: () => me === seq, web, waiting, wrong }); };
+async function account(body) {
+  const me = seq, here = () => me === seq, box = el('<div class="scroll rb-me"></div>'), who = R.asWho(); body.append(box);
+  if (!who) { const n = el('<div class="empty"><b>No Roblox account saved</b>Save one and its Robux, limiteds, communities and what you spent in each game are shown here.<br></div>'); n.append(button('Open Accounts', () => app.go('settings', 'accounts'), { ic: 'user' })); return box.append(n); }
+  const nameOf = (a) => a.alias || a.displayName || a.username || 'An account', l = store.cfg.roblox.accounts || []; f.right.append(button(nameOf(who), (b) => menu(b, l.map((a) => ({ label: nameOf(a), sub: a.username ? '@' + a.username : '', on: a.id === who.id, run: () => { R.mine().as = a.id; save(); f.show('me'); } }))), { quiet: true, ic: 'user' }), iconButton('reload', 'Read it again', () => f.show('me')));
+  box.append(waiting('Asking Roblox about this account')); let d; try { d = (await R.own('me')).me; } catch (e) { if (here()) box.replaceChildren(wrong(e, () => f.show('me'))); return; } if (!here()) return;
+  const lim = d.limiteds, figs = el('<section class="rb-hero"></section>'); for (const [n, k, s] of [[d.robux, 'Robux', 'to spend now'], [lim ? lim.rap : null, 'Limiteds', lim ? `${lim.n}${lim.more ? '+' : ''} items, by their recent average price` : 'this inventory could not be read'], [d.groups.filter((g) => g.own).reduce((a, g) => a + (g.funds || 0), 0), 'In your communities', `${fmt.plural(d.groups.filter((g) => g.own).length, 'community', 'communities')} you own`], [d.totals.year ? d.totals.year.pendingRobuxTotal ?? null : null, 'Pending', 'not paid out yet']]) { const x = el(`<div><span class="rb-k">${k}</span><b class="num"></b><small>${esc(s)}</small></div>`); if (n === null || n === undefined) $('b', x).textContent = '\u2014'; else countUp($('b', x), n, { format: full }); figs.append(x); }
+  const cols = el('<div class="rb-cols"><section><h3 class="rb-h">In and out</h3><div data-t></div><h3 class="rb-h">Spent in each game</h3><div data-s></div></section><section><h3 class="rb-h">Your limiteds</h3><div data-l></div><h3 class="rb-h">Communities</h3><div data-g></div></section></div>'); box.replaceChildren(figs, cols);
+  const totals = () => {
+    const t = d.totals[span], at = $('[data-t]', cols), tabs = choice(span, SPANS, (v) => { span = v; totals(); }, 'How far back'); if (!t) return at.replaceChildren(tabs, el('<p class="empty"><b>Roblox gave no figures</b>It may ask for a pause. Read it again in a moment.</p>'));
+    const rows = Object.entries(SAYS).filter(([k]) => t[k] && k !== 'pendingRobuxTotal').map(([k, n]) => [n, t[k]]).sort((a, b) => b[1] - a[1]), made = (t.salesTotal || 0) + (t.premiumPayoutsTotal || 0) + (t.groupPayoutsTotal || 0) + (t.engagementPayoutsTotal || 0);
+    at.replaceChildren(tabs, ...(rows.length ? rows.map(([n, v]) => el(`<div class="rb-line"><span>${esc(n)}</span><b class="num ${v > 0 ? 'ok' : ''}">${v > 0 ? '+' : '\u2212'}${full(Math.abs(v))} R$</b></div>`)) : [el('<p class="rb-sum">Nothing came in or went out.</p>')]), ...(made > 0 ? [el(`<p class="note">What you earned here is about $${(made * 0.0038).toFixed(2)} at the standard cash-out rate of $0.0038 for each Robux. Roblox decides what may be cashed out.</p>`)] : []));
+  }; totals();
+  // Purchases are read a thousand at a time, only when you ask.
+  const at = $('[data-s]', cols), sum = { n: 0, robux: 0, by: new Map(), first: '', next: '' }; let reading = false;
+  const spent = async () => { if (reading) return; reading = true; const w = waiting('Adding up your purchases'); $('.btn', at)?.replaceWith(w); try { const m = await R.own('spent', { cursor: sum.next }); if (!here()) return; sum.n += m.n; sum.robux += m.robux; sum.first = m.first || sum.first; sum.next = m.next || ''; for (const g of m.games) { const o = sum.by.get(g.u) || { ...g, robux: 0, n: 0 }; o.robux += g.robux; o.n += g.n; o.name ||= g.name; sum.by.set(g.u, o); } list(m.slow); } catch (e) { if (here()) { w.replaceWith(wrong(e, () => { at.replaceChildren(button('Add it up', spent, { ic: 'play' })); spent(); })); } } finally { reading = false; } };
+  const list = async (slow) => {
+    const l = [...sum.by.values()].sort((a, b) => b.robux - a.robux), ic = await R.icons(l.map((g) => g.u)).catch(() => () => ''); if (!here()) return;
+    at.replaceChildren(el(`<p class="rb-sum"><b class="num">${full(sum.robux)} R$</b> in ${fmt.plural(sum.n, 'purchase')}${sum.first ? ` since ${esc(new Date(sum.first).toLocaleDateString('en', { month: 'long', year: 'numeric' }))}` : ''}.${slow ? ' Roblox asked for a pause, so this is not all of it yet.' : ''}</p>`), ...l.slice(0, 40).map((g, i) => { const n = rowOf(pic(g.u ? ic(g.u) : ''), g.u ? g.name || 'A game' : 'Avatar items and everything else', fmt.plural(g.n, 'purchase'), `<b class="num">${full(g.robux)} R$</b>`, i); if (g.u) { n.classList.add('pick'); n.tabIndex = 0; n.setAttribute('role', 'button'); n.onclick = () => f.show('game', { u: g.u }); n.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); n.onclick(); } }; } return n; }));
+    if (sum.next) at.append(button('Go further back', spent, { ic: 'down' }));
+  }; at.append(el('<p class="rb-sum">Reads your purchases from Roblox and adds them up by game.</p>'), button('Add it up', spent, { ic: 'play' }));
+  const la = $('[data-l]', cols); if (!lim) la.append(el('<p class="rb-sum">Roblox did not let this account\u2019s inventory be read.</p>')); else if (!lim.top.length) la.append(el('<p class="rb-sum">No limiteds.</p>')); else { const p = await R.assetPics(lim.top.map((x) => x.id)).catch(() => () => ''); if (!here()) return; la.append(...lim.top.map((x, i) => { const n = rowOf(pic(p(x.id)), x.name, x.serial ? `Number ${full(x.serial)}` : 'Limited', `<b class="num">${full(x.rap)} R$</b>`, i, 'pick'); n.onclick = () => web(`https://www.roblox.com/catalog/${x.id}`); return n; })); }
+  $('[data-g]', cols).append(...(d.groups.length ? [...d.groups].sort((a, b) => b.own - a.own || b.members - a.members).slice(0, 30).map((g, i) => { const n = rowOf('', g.name, `${g.role}, ${big(g.members)} members`, g.own ? `<b class="num">${g.funds === null ? '\u2014' : full(g.funds) + ' R$'}</b>` : '', i, 'pick'); n.onclick = () => web(`https://www.roblox.com/communities/${g.id}`); return n; }) : [el('<p class="rb-sum">In none.</p>')]));
 }
 
 // ================================================================ Library: the Creator Store, heard and seen before you use it

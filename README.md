@@ -1,6 +1,6 @@
-# SKYVAINT Game Launcher
+# skyvaint utility
 
-A console-style game launcher for Windows: one fullscreen HOME for your Steam, Epic, Roblox and PC games, with account switching, clips, quests and a desktop dock.
+A console-style utility launcher for Windows: one fullscreen HOME for your Steam, Epic, Roblox and PC games, with account switching, clips, quests and a desktop dock.
 
 ## Install
 
@@ -26,12 +26,23 @@ Your settings and accounts are saved in `%APPDATA%\SkyvaintGameLauncher` on your
   - Daily and weekly quests that track themselves from your playtime and clips.
   - In-game challenges, lifetime milestones, and quests you write yourself.
   - XP and ranks.
+- **Classes:** 94 lessons in four levels: Basics, UI (with the whole way from Figma to Studio), Advanced and Elite. Code you can edit and run right there, UI that appears on a pretend computer, tablet or phone, small tasks that check themselves, a playground, a word list and resources. A teacher form writes the prompt for your own AI when you want a lesson about something else.
+- **Lab:** 36 small tools: particles, springs, noise terrain, rich text, UI scale, level curves, data store limits, a Luau check, tweens, gradients, aim trainer, typing test and more, most with the Luau to copy.
 - **Discover:** free Epic games, Steam top sellers and deals, trending Roblox games.
 - **Details:** any game opens a details screen with your playtime plus the store's or Roblox's description, stats and screenshots.
 - **Rows under HOME:** scroll down for what you played last, your Roblox friends (online status, the game they're in, JOIN), your Roblox games, Studio projects, upcoming releases, Roblox Studio news and Discord commission requests (needs your own bot).
 - **Light on memory:** a while after it goes to the tray the launcher closes its page, which takes it to about 50 MB; opening it takes a second or two. Settings → PERFORMANCE can turn this off.
 - **My data:** see what is inside your settings or any backup (main profile, main menu, videos, NEXUS bars, accounts) before loading it.
 - **Set up and updates:** on first start it lists what's missing (Bloxstrap when there's no Roblox, Medal, Steam, Epic, Discord) with links to get them. Settings → UPDATES checks for new versions, updates in one click, keeps Roblox updated through Bloxstrap and manages backups of your settings.
+- **Avatar:** your Roblox avatar in a big view, outfits, everything you own to try on, body and skin, for each account
+- **Friends:** Roblox, Steam and Riot friends in one list, requests, and adding somebody
+- **Play with friends:** from any game, you host and friends join through Parsec with their own controller
+- **Controllers:** every button live, and custom bindings for skyvaint, PCSX2 and Dolphin
+- **Hear yourself:** your microphone played back to you, off until you switch it on
+- **Codex:** beside Claude wherever a brief is handed to an AI
+- **Wallpaper studio:** design the live wallpaper behind your desktop icons: flowing colours, pictures, GIFs, videos or slides, 20 moving scenes, a ringed planet, a clock or your own words, filters, a look for each screen, and 18 ready ones. Stands still while you play.
+- **Your browser for every link:** Settings → Browser registers skyvaint utility with Windows, so a link clicked in Discord or anywhere else opens here, fullscreen. You choose it on Windows' own page.
+- **MCP servers and prompts in Code:** pick servers and tools beside your script, and it writes the prompt for the job (change, fix, explain, check, test) with the right file or selection, ready for Claude Code.
 - **NEXUS bar:** a see-through desktop dock with just the logos of the apps, games and sites you pick.
 - **Desktop widgets:**
   - Clock (digital, stacked, minimal, analog), music player, performance (graphs, bars, rings, text), network, calendar, your own text with live values, picture, app grid, desktop icon, date, note and countdown.

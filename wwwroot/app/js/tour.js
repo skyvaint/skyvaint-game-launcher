@@ -1,6 +1,6 @@
 // The tour: you learn skyvaint by doing it. Each step waits for you to really turn the ring, open a place or find
 // something, and only then goes on; steps that only explain have a Next. Offered once on a fresh install, and always there
-// in Extras, Guide. It never takes the page over: everything stays usable, and Skip ends it at any step.
+// in Extras, Help. It never takes the page over: everything stays usable, and Skip ends it at any step.
 import { app } from './main.js';
 import { store, save, has } from './store.js';
 import { send } from './host.js';
@@ -16,9 +16,9 @@ const viewOn = () => $('#place .view.on')?.dataset.v || '';
 
 // title, text (may hold key caps), at: what to light up, before: set the scene, start + done: what you have to do.
 const STEPS = [
-  { title: () => (orbit() ? 'Turn the ring' : 'Choose a place'), text: () => (orbit() ? `Every place in skyvaint circles the planet. Turn it with ${cap('side')}, the mouse wheel, or a click on a word.` : `Move through the places with ${cap('move')} or the mouse.`),
+  { title: () => (orbit() ? 'Turn the ring' : 'Choose a place'), text: () => (orbit() ? `Every place in skyvaint circles the planet. Turn it with ${cap('side')} or the mouse wheel. A click on any word opens it straight away.` : `Move through the places with ${cap('move')} or the mouse.`),
     todo: 'Bring another place to the front', before: () => (app.place ? app.home() : null), start: () => menu.chosen, done: (was) => !app.place && menu.chosen !== was },
-  { title: () => 'Dive in', text: () => `The word in front is the chosen one. Bring <b>Games</b> to the front, then press ${cap('ok')} or click it.`, todo: 'Open Games', done: () => app.place === 'games' },
+  { title: () => 'Dive in', text: () => `The word in front is the chosen one: ${cap('ok')} opens it. Or click the word you want. Open <b>Games</b> now.`, todo: 'Open Games', done: () => app.place === 'games' },
   { title: () => ($('.start') ? 'One button to play' : 'Your games'), at: () => $('.start') || $('#place .bar .right'), before: () => (app.place !== 'games' ? app.go('games') : null),
     text: () => ($('.start') ? '<b>START</b> plays the chosen game. The picture on its left is who will play: click it to change the account. The dots hold everything else, from pictures to options.' : 'skyvaint looks for what Steam, Epic, Roblox and others have installed. The plus adds anything it did not find.') },
   { title: () => 'Look around a place', at: () => $('#place .views'), text: () => `Every place has its views along the top. ${cap('next')} goes to the next one, ${cap('prev')} to the one before.`, todo: 'Go to another view', before: () => (app.place ? null : app.go('games')), start: viewOn, done: (was) => !!app.place && viewOn() !== was },
@@ -27,7 +27,7 @@ const STEPS = [
   { title: () => 'Try it', text: () => `Type a game, or something like <b>theme</b>. ${cap('ok')} opens the first result, ${cap('back')} closes the finder.`, todo: 'Pick something, or close it', done: () => !$('.finder') },
   { title: () => 'Make it yours', at: () => $('#place .gin .words') || $('#place .gmain'), before: async () => { await app.go('settings', 'look'); $('#place .gin .words')?.scrollIntoView({ block: 'center' }); }, text: () => 'Themes change every colour, the planet included. Everything here applies at once and is saved by itself; a dot beside a setting puts the usual value back.' },
   { title: () => 'And for making games', text: () => '<b>Roblox</b> has charts, servers and the API, <b>Media</b> plays your sounds and videos before you use them, and the <b>Lab</b> holds twenty-two small tools. Work has a page for <b>Roblox AI</b>.', before: () => (app.place ? app.home() : null) },
-  { title: () => 'That is all you need', text: () => `skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and a guide to every place are in Extras, Guide.`, before: () => (app.place ? app.home() : null), last: true },
+  { title: () => 'That is all you need', text: () => `skyvaint waits in the tray when you close it: <b>${store.cfg.behavior.hotkeyShow || 'the tray icon'}</b> brings it back. This tour and tutorials for everything are in Extras, Help.`, before: () => (app.place ? app.home() : null), last: true },
 ];
 
 let now = null;
@@ -42,7 +42,7 @@ export function stop() {
 // Asked once, on a fresh install.
 export async function invite() {
   if (store.own.tour?.done) return; store.own.tour = { done: true }; save();
-  if (await confirm('Welcome to skyvaint utility', 'Want a quick look around? It takes about a minute, and you learn it by using it. You can also start it later from Extras, Guide.', 'Show me around', false)) start();
+  if (await confirm('Welcome to skyvaint utility', 'Want a quick look around? It takes about a minute, and you learn it by using it. You can also start it later from Extras, Help.', 'Show me around', false)) start();
 }
 
 const waits = () => now && now.i >= 0 && !!STEPS[now.i].done;
@@ -58,7 +58,7 @@ async function step(i) {
   $('h3', card).textContent = s.title(); $('.tr-text', card).innerHTML = s.text(); const todo = $('.tr-todo', card); todo.hidden = !s.done; todo.innerHTML = s.done ? `${icon('next')}<span>${s.todo}</span>` : ''; todo.classList.remove('ok');
   [...$('.tr-dots', card).children].forEach((d, k) => { d.classList.toggle('was', k < i); d.classList.toggle('on', k === i); });
   const acts = $('.tr-acts', card); acts.replaceChildren(); const b = (label, run, cls) => { const x = el(`<button class="btn ${cls}">${label}</button>`); x.onclick = run; acts.append(x); return x; };
-  if (s.last) { b('Done', next, 'main'); b('Open the guide', () => { stop(); app.go('extras', 'guide'); }, 'quiet'); if (LINKS.discord) b('Join the Discord', () => send('openUrl', { url: LINKS.discord }), 'quiet'); }
+  if (s.last) { b('Done', next, 'main'); b('Open the help', () => { stop(); app.go('extras', 'help'); }, 'quiet'); if (LINKS.discord) b('Join the Discord', () => send('openUrl', { url: LINKS.discord }), 'quiet'); }
   else { if (!s.done) b('Next', next, 'main'); else b('Skip this step', next, 'quiet'); b('End the tour', stop, 'quiet'); }
   me.was = s.start?.(); me.busy = false; place(); card.classList.add('in'); sound.play('toggle');
   me.timer = setInterval(() => {

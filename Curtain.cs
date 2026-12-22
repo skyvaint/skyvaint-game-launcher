@@ -25,6 +25,9 @@ sealed class Curtain
     readonly Thread thread;
     readonly System.Diagnostics.Stopwatch clock = new();
     volatile bool done;
+    readonly bool quick; // coming back from the tray: short, and the planet only when it has to wait
+    /// <summary>The screen is fully black: whatever is behind may change now.</summary>
+    public volatile bool Black;
     Action? onLeave;
 
     /// <summary>Opens it, unless the startup or movement is switched off. A problem here never stops the program.</summary>
@@ -39,6 +42,19 @@ sealed class Curtain
             Current = new Curtain(Where(config, state), accent, extra);
         }
         catch (Exception ex) { StartupGuard.Log("Curtain", ex); Current = null; }
+    }
+
+    /// <summary>The same black for coming back: null when movement is switched off or it could not open.</summary>
+    public static Curtain? Return(Screen screen, JsonObject? config)
+    {
+        try
+        {
+            var motion = config?["skyvaint"]?["look"]?["motion"]?.ToString();
+            if (Current != null || motion == "off" || (motion == "auto" && !SystemInformation.UIEffectsEnabled)) return null;
+            var (accent, extra) = Colours(config);
+            return Current = new Curtain(screen, accent, extra, true);
+        }
+        catch (Exception ex) { StartupGuard.Log("Curtain", ex); return null; }
     }
 
     /// <summary>The page is ready: let the planet go and lift the black. <paramref name="leaving"/> runs on this
@@ -67,9 +83,9 @@ sealed class Curtain
         try { return ColorTranslator.FromHtml(from?.ToString() is { Length: 7 } s && s[0] == '#' ? s : otherwise); } catch { return ColorTranslator.FromHtml(otherwise); }
     }
 
-    Curtain(Screen screen, Color accent, Color extra)
+    Curtain(Screen screen, Color accent, Color extra, bool quick = false)
     {
-        this.screen = screen; this.accent = accent; this.extra = extra;
+        this.quick = quick; this.screen = screen; this.accent = accent; this.extra = extra;
         thread = new Thread(Run) { IsBackground = true, Name = "Curtain" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -83,7 +99,8 @@ sealed class Curtain
             using var black = new Sheet { BackColor = Color.Black, Bounds = b, Opacity = 0 };
             int h = Math.Min(900, (int)(b.Height * 0.62)), w = Math.Min(b.Width, (int)(h * 1.7));
             using var art = new Layer(w, h, new Point(b.Left + (b.Width - w) / 2, b.Top + (b.Height - h) / 2));
-            using var saturn = new Saturn(w, h, accent, extra);
+            using var saturn = new Saturn(w, h, accent, extra) { Word = !quick };
+            int fade = quick ? 380 : Fade, shortest = quick ? 440 : Shortest, longest = quick ? 9000 : Longest, leave = quick ? 560 : Leave;
             black.Show(); black.Bounds = b; art.Show(black);
             clock.Start();
             double leaveAt = -1;
@@ -93,16 +110,18 @@ sealed class Curtain
                 double t = clock.Elapsed.TotalMilliseconds;
                 try
                 {
-                    if (leaveAt < 0 && ((done && t > Shortest) || t > Longest))
+                    if (leaveAt < 0 && ((done && t > shortest) || t > longest))
                     {
                         leaveAt = t;
                         try { onLeave?.Invoke(); } catch (Exception ex) { StartupGuard.Log("Curtain", ex); }
                     }
-                    double k = leaveAt < 0 ? 0 : Math.Min(1, (t - leaveAt) / Leave);
+                    double k = leaveAt < 0 ? 0 : Math.Min(1, (t - leaveAt) / leave);
                     if (k >= 1) { tick.Stop(); Application.ExitThread(); return; }
-                    double f = Math.Min(1, t / Fade); f = f * f * (3 - 2 * f);
+                    double f = Math.Min(1, t / fade); f = f * f * (3 - 2 * f);
+                    if (t > fade + 30) Black = true;
                     black.Opacity = f * (1 - Math.Clamp((k - 0.25) / 0.75, 0, 1));
-                    art.Repaint((g, px) => saturn.Draw(g, px, t / 1000, k));
+                    if (!quick) art.Repaint((g, px) => saturn.Draw(g, px, t / 1000, k));
+                    else if (t > 900 && (leaveAt < 0 || leaveAt > 900)) art.Repaint((g, px) => saturn.Draw(g, px, (t - 700) / 1000, k));
                 }
                 catch (Exception ex) { StartupGuard.Log("Curtain", ex); tick.Stop(); Application.ExitThread(); }
             };
@@ -114,7 +133,8 @@ sealed class Curtain
         {
             if (Current == this) Current = null;
             // Lifted by an error before the page was told: tell it now, so it does not wait.
-            if (done && clock.Elapsed.TotalMilliseconds < Shortest) try { onLeave?.Invoke(); } catch { }
+            Black = true;
+            if (!quick && done && clock.Elapsed.TotalMilliseconds < Shortest) try { onLeave?.Invoke(); } catch { }
         }
     }
 

@@ -23,11 +23,12 @@ export const fx = {
       if (now - at < 16) return; at = now; worker.postMessage({ t: 'pointer', x: e.clientX, y: e.clientY });
     }, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => { glow.classList.remove('on'); worker.postMessage({ t: 'leave' }); });
-    addEventListener('pointerdown', (e) => { if (e.button === 0 && level !== 'off') fx.spark(e.clientX, e.clientY, !!e.target.closest('.word, .btn, button')); }, { passive: true });
+    addEventListener('pointerdown', (e) => { if (e.button === 0 && level !== 'off' && (document.body.dataset.click || 'wave') === 'wave') fx.spark(e.clientX, e.clientY, !!e.target.closest('.word, .btn, button')); }, { passive: true });
     document.addEventListener('visibilitychange', () => fx.hold('hidden', document.hidden));
     this.hold('hidden', document.hidden);
   },
-  configure({ colors, level: lv, calm }) { level = calm ? 'off' : lv || 'full'; this.hold('off', level === 'off'); mark(); worker?.postMessage({ t: 'cfg', cfg: { colors, level, calm } }); },
+  colours(colors) { worker?.postMessage({ t: 'cfg', cfg: { colors } }); },
+  configure({ colors, level: lv, calm, world = {} }) { level = calm ? 'off' : lv || 'full'; this.hold('off', level === 'off'); mark(); worker?.postMessage({ t: 'cfg', cfg: { colors, level, calm, ...world } }); },
   place(name) { worker?.postMessage({ t: 'cfg', cfg: { place: name || 'menu' } }); },
   spark(x, y, big = false) { worker?.postMessage({ t: 'click', x, y, big }); },
   // The planet the field turns round, and how far its ring has turned (radians).
@@ -38,7 +39,9 @@ export const fx = {
   // Streaks of light out of a point, while one place gives way to another.
   warp(x, y, a = 1) { if (level !== 'off') worker?.postMessage({ t: 'warp', x, y, a }); },
   // A game starts: Saturn at x, y with radius r, then the lights. launchEnd when that screen goes away.
-  launch(x, y, r) { worker?.postMessage({ t: 'launch', x, y, r }); },
+  launch(x, y, r, { streaks = false, rate = 1 } = {}) { worker?.postMessage({ t: 'launch', x, y, r, streaks, rate }); },
+  // The game is there: many more lights come in from beyond the edges.
+  launchOut() { worker?.postMessage({ t: 'launchOut' }); },
   launchEnd() { worker?.postMessage({ t: 'launchEnd' }); },
   // The ring is running by itself (spin.js): 0 to 1.
   charge(v) { worker?.postMessage({ t: 'charge', v }); },

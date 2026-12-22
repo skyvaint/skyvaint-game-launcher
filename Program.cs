@@ -14,6 +14,11 @@ internal static class Program
 	[STAThread]
 	private static void Main(string[] args)
 	{
+		// --open <address>: a link clicked in another program, when Windows sends links here (MainForm.Links.cs). It is the
+		// last thing on the line, and whatever follows belongs to the address: a crafted link must not become switches.
+		int opens = Array.IndexOf(args, "--open");
+		string? link = opens >= 0 ? WebDefault.Clean(string.Join(" ", args.Skip(opens + 1))) : null;
+		if (opens >= 0) args = args.Take(opens).ToArray();
 		int dump = Array.IndexOf(args, "--dump");
 		if (dump >= 0 && dump + 1 < args.Length)
 		{
@@ -58,6 +63,7 @@ internal static class Program
 			using EventWaitHandle quit = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, "SkyvaintGameLauncher.Quit" + inst);
 			if (!first)
 			{
+				if (link != null) { WebDefault.Leave(link); WebDefault.LetForward(); }
 				if (args.Contains("--quit")) quit.Set(); else wake.Set();
 				return;
 			}
@@ -83,6 +89,7 @@ internal static class Program
 			var again = FirstStart.PrepareAgain();
 			if (FirstStart.Needed()) { if (!FirstStart.Run()) return; if (again != null) FirstStart.CarryOver(again); }
 			else FirstStart.MarkNothing();
+			if (link != null) WebDefault.Leave(link);
 			int port = Array.IndexOf(args, "--debug-port");
 			MainForm.DebugPort = ((port >= 0 && port + 1 < args.Length && int.TryParse(args[port + 1], out var n)) ? n : 0);
 			// The screen goes black with a small Saturn while the rest starts; not when Windows starts it into the tray.

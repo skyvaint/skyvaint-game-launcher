@@ -240,8 +240,10 @@ const PLACES = {
   menu:     { fa: 1,   ox: -0.42, oy: 0.03, dist: 5.3, dim: 1,    pitch: 0.16, yaw: 0,     orbs: 1,   field: 0 },
   games:    { fa: 0,   ox: -0.62, oy: 0.10, dist: 5.4, dim: 0.62, pitch: 0.30, yaw: 0.22,  orbs: 0,   field: 0 },
   roblox:   { fa: 0,   ox: 0.4,   oy: 0.1,  dist: 5.6, dim: 0.5,  pitch: 0.26, yaw: 0.3,   orbs: 0,   field: 0 },
+  friends:  { fa: 0,   ox: 0.4,   oy: 0.05, dist: 5.6, dim: 0.5,  pitch: 0.24, yaw: 0.1,   orbs: 0,   field: 0 },
   media:    { fa: 0,   ox: 0.2,   oy: 0.1,  dist: 5.4, dim: 0.6,  pitch: 0.22, yaw: -0.2,  orbs: 0,   field: 0 },
   lab:      { fa: 0,   ox: 0.4,   oy: 0.0,  dist: 5.6, dim: 0.6,  pitch: 0.2,  yaw: 0.5,   orbs: 0,   field: 0 },
+  classes:  { fa: 0,   ox: 0.4,   oy: 0.05, dist: 5.6, dim: 0.75, pitch: 0.2,  yaw: 0.35,  orbs: 0,   field: 0 },
   browser:  { fa: 0.0, ox: 0.45,  oy: 0.05, dist: 6.2, dim: 0.85, pitch: 0.24, yaw: -0.25, orbs: 0,   field: 0 },
   work:     { fa: 0.34, ox: 0.10, oy: -0.42, dist: 3.4, dim: 0.34, pitch: 0.36, yaw: 0.4,  orbs: 0,   field: 0, form: 3 },
   console:  { fa: 0,   ox: 0.0,   oy: 0.0,  dist: 5.6, dim: 1.5,  pitch: 0.05, yaw: -0.4,  orbs: 0,   field: 1, sky: 'console' },
@@ -494,7 +496,7 @@ function drawSky(t, w) {
 function frame(now) {
   raf = 0; if (!on || lost) return;
   raf = requestAnimationFrame(frame);
-  const gap = now - last; if (cfg.fps && gap < 1000 / cfg.fps - 1.5) return;
+  const gap = now - last; if (gap < 1000 / (cfg.fps || 120) - 1.5) return; // 0: by itself, at most 120
   const dt = min(0.05, max(0.001, gap / 1000)); last = now; frameNo++;
   const sp = cfg.reduce ? 0.25 : cfg.speed; T += dt * sp; govern(gap);
 
@@ -594,7 +596,7 @@ function govern(gap) {
   if (now - secAt > 1000) { postMessage({ t: 'fps', fps: Math.round(secN * 1000 / (now - secAt)), step, w: W, h: H, q }); secAt = now; secN = 0; }
   if (cfg.quality !== 'auto' || boot) return;
   if (gap < 60) best = min(best * 1.0005, max(4, gap));
-  const late = gap > max(best * 1.6, 1000 / (cfg.fps || 240) * 1.6) && gap < 200;
+  const late = gap > max(best * 1.6, 1000 / (cfg.fps || 120) * 1.6) && gap < 200;
   slow = late ? slow + 1 : max(0, slow - 0.25); fine = late ? 0 : fine + 1;
   if (slow > 22 && step < STEPS.length - 1) { setStep(step + 1); slow = 0; fine = 0; best = 16; } else if (fine > 3600 && step > 0) { setStep(step - 1); fine = 0; }
 }

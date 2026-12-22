@@ -7,6 +7,7 @@ import { tokens, langOf, langName, outline, commentOf } from '../highlight.js';
 import * as M from '../work-model.js';
 import { store, save } from '../store.js';
 import { sound } from '../sound.js';
+import * as ai from './code-ai.js';
 import { $, $$, el, esc, fmt, icon, menu, toast, iconButton, button, debounce, layer, rem, question, confirm } from '../ui.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ const ENC = { utf8: 'UTF-8', utf8bom: 'UTF-8 with BOM', utf16le: 'UTF-16 LE', ut
 // ---------------------------------------------------------------------------------------------------------------
 // The view. work.js calls open(body, frame, args), close(), raw(e), action(a), hints().
 const code = {
-  async open(body, frame, { path, line } = {}) {
+  async open(body, frame, { path, line, panel } = {}) {
     if (!$('link[href="css/code.css"]')) document.head.append(el('<link rel="stylesheet" href="css/code.css">'));
     f = frame; outlineOn = st().outline !== false;
     box = el(`<div class="ce">
@@ -50,9 +51,9 @@ const code = {
         </div>
         <div class="ce-status"></div>
       </section>
-      <aside class="ce-out" aria-label="Outline"></aside></div>`);
+      <aside class="ce-out" aria-label="Outline"></aside><aside class="ce-ai" aria-label="MCP and prompts" hidden></aside></div>`);
     body.append(box);
-    ui = { side: $('.ce-side', box), sh: $('.ce-sh', box), tree: $('.ce-tree', box), tabs: $('.ce-tabs', box), find: $('.ce-find', box), pane: $('.ce-pane', box), gut: $('.ce-gut', box), gl: $('.ce-gl', box), view: $('.ce-view', box), curl: $('.ce-curl', box), hl: $('.ce-hl', box), tas: $('.ce-tas', box), welcome: $('.ce-welcome', box), status: $('.ce-status', box), out: $('.ce-out', box) };
+    ui = { side: $('.ce-side', box), sh: $('.ce-sh', box), tree: $('.ce-tree', box), tabs: $('.ce-tabs', box), find: $('.ce-find', box), pane: $('.ce-pane', box), gut: $('.ce-gut', box), gl: $('.ce-gl', box), view: $('.ce-view', box), curl: $('.ce-curl', box), hl: $('.ce-hl', box), tas: $('.ce-tas', box), welcome: $('.ce-welcome', box), status: $('.ce-status', box), out: $('.ce-out', box), ai: $('.ce-ai', box) };
     ui.sh.append(
       iconButton('plus', 'New file (Ctrl+N)', (b) => newMenu(b)),
       iconButton('folder', 'New folder', () => create(where(), 'folder')),
@@ -61,10 +62,11 @@ const code = {
     );
     f.right.append(
       button('New', (b) => newMenu(b), { quiet: true, ic: 'plus', tip: 'Ctrl+N' }),
-      button('Go to file', () => quickOpen(), { quiet: true, ic: 'search', tip: 'Ctrl+P' }),
-      button('Search', inFiles, { quiet: true, ic: 'list', tip: 'Ctrl+Shift+F' }),
-      button('Open in VS Code', inCode, { quiet: true, ic: 'out', tip: 'Ctrl+E' }),
-      button('Add folder', addFolder, { ic: 'folder' }),
+      iconButton('search', 'Go to a file (Ctrl+P)', () => quickOpen()),
+      iconButton('list', 'Search every file (Ctrl+Shift+F)', inFiles),
+      iconButton('out', 'Open in VS Code (Ctrl+E)', inCode),
+      button('Add folder', addFolder, { quiet: true, ic: 'folder' }),
+      button('MCP and prompts', togglePanel, { ic: 'plug', tip: 'Ctrl+Shift+M' }),
     );
     measure(); new ResizeObserver(() => { if (box?.isConnected) { measure(); paint(true); } }).observe(ui.pane);
     ui.gut.addEventListener('wheel', (e) => { if (cur) { cur.ta.scrollTop += e.deltaY; cur.ta.scrollLeft += e.deltaX; } }, { passive: true });
@@ -75,11 +77,12 @@ const code = {
     if (!restored) { restored = true; await restore(); }
     if (!box) return;
     if (path) await openFile(path, line || 0); else if (cur && tabs.includes(cur)) show(cur); else if (tabs.length) show(tabs.find((x) => same(x.path, st().cur || '')) || tabs[0]); else welcome();
+    if (st().ai?.open || panel) { st().ai ||= {}; st().ai.open = false; togglePanel(true); }
     poll = setInterval(() => { if (!document.hidden && cur) checkDisk([cur]); }, 4000);
     const back = () => { if (box && tabs.length) checkDisk(tabs); }; addEventListener('focus', back); focusOff = () => removeEventListener('focus', back);
   },
   close() {
-    clearInterval(poll); focusOff?.(); focusOff = null; if (cur) keepView(cur); keepDrafts();
+    clearInterval(poll); focusOff?.(); focusOff = null; ai.close(); if (cur) keepView(cur); keepDrafts();
     const n = tabs.filter(dirty).length; if (n) toast(`${fmt.plural(n, 'file')} not saved yet. ${n > 1 ? 'They stay' : 'It stays'} open in Code until you save.`);
     box = null; ui = {};
   },
@@ -88,6 +91,7 @@ const code = {
     if (k && c === 'KeyS') return go(() => (e.shiftKey ? saveAll() : cur && saveFile(cur)));
     if (k && c === 'KeyN') return go(() => (e.shiftKey ? create(where(), 'folder') : create(where(), 'file')));
     if (k && e.shiftKey && c === 'KeyF') return go(inFiles);
+    if (k && e.shiftKey && c === 'KeyM') return go(togglePanel);
     if (k && c === 'KeyF') return go(() => openFind(false));
     if (k && c === 'KeyH') return go(() => openFind(true));
     if (k && c === 'KeyP') return go(() => quickOpen());
@@ -194,9 +198,17 @@ async function addFolder() {
   const m = await ask('code', { op: 'pickFolder', start: roots()[0] || '' }, { reply: 'codeDone', wait: 0 }).catch((e) => ({ error: e.message }));
   if (m.error) return toast(m.error, 'bad'); if (!m.path) return;
   if (roots().some((r) => same(r, m.path))) return toast(`${base(m.path)} is already in the list`);
-  const w = M.W(); (w.folders ||= []).push(m.path); M.saveWork(); send('workSave', { work: store.work });
+  await useFolder(m.path); if (!cur) welcome();
+}
+async function useFolder(path) {
+  const m = { path }, w = M.W(); (w.folders ||= []).push(m.path); M.saveWork(); send('workSave', { work: store.work });
   st().open.push(m.path.toLowerCase()); (st().seen ||= []).push(m.path.toLowerCase()); save(); fresh = m.path.toLowerCase();
-  sound.play('confirm'); await drawTree(); if (!cur) welcome();
+  sound.play('confirm'); await drawTree();
+}
+// Nothing set up, just write: the shell makes an empty page in Documents, skyvaint code.
+async function startWriting() {
+  const m = await ask('code', { op: 'scratch' }, { reply: 'codeDone', wait: 15000 }).catch((e) => ({ error: e.message })); if (m.error) return toast(m.error, 'bad');
+  if (!roots().some((r) => under(m.file, r))) await useFolder(m.path); else { forget(m.path); reveal(m.file); await drawTree(); } await openFile(m.file); cur?.ta.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -321,11 +333,11 @@ function drawTabs() {
 async function closeMany(list) { const un = list.filter(dirty); if (un.length && !(await saveSome(un, 'Save before closing?'))) return; for (const x of list) dropTab(x); drawTree(); }
 
 function welcome() {
-  if (!box) return; cur = null; ui.view.hidden = ui.gut.hidden = true; ui.welcome.hidden = false; ui.out.replaceChildren(); ui.out.hidden = true; status();
-  if (!roots().length) { ui.welcome.replaceChildren(el(`<div class="ce-wel"><h2>Code</h2><p>Open the folder of a game and write it here: Luau, JSON, TOML, Markdown, JavaScript, C# and Python, with colours, tabs, find and replace. Saving writes the file where it is, so Rojo picks it up at once.</p></div>`)); $('.ce-wel', ui.welcome).append(button('Add a folder', addFolder, { main: true, ic: 'folder' })); return; }
+  if (!box) return; cur = null; told(); ui.view.hidden = ui.gut.hidden = true; ui.welcome.hidden = false; ui.out.replaceChildren(); ui.out.hidden = true; status();
+  if (!roots().length) { ui.welcome.replaceChildren(el(`<div class="ce-wel"><h2>Code</h2><p>Open the folder of a game and write it here: Luau, JSON, TOML, Markdown, JavaScript, C# and Python, with colours, tabs, find and replace. Saving writes the file where it is, so Rojo picks it up at once.</p><div class="acts2"></div><p class="faint ce-tip">No project yet? Start writing makes a folder called skyvaint code in your Documents, with an empty page in it.</p></div>`)); $('.acts2', ui.welcome).append(button('Start writing', startWriting, { main: true, ic: 'plus' }), button('Add a folder', addFolder, { ic: 'folder' })); return; }
   const d = where(), act = (ic, t, sub, k, run) => { const b = el(`<button class="ce-act">${icon(ic)}<span class="grow"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${k ? `<kbd>${esc(k)}</kbd>` : ''}</button>`); b.onclick = run; return b; };
   const w = el(`<div class="ce-wel"><h2>Code</h2><p class="dim">In ${esc(rel(d))}</p><div class="ce-acts"></div><p class="faint ce-tip">Ctrl+S saves, Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a line, Ctrl+/ comments lines, Alt+Up and Down move them.</p></div>`);
-  $('.ce-acts', w).append(act('roblox', 'New Script', 'Server code, .server.luau', '', () => create(d, 'server')), act('roblox', 'New LocalScript', 'Player code, .client.luau', '', () => create(d, 'client')), act('roblox', 'New ModuleScript', 'Shared code, .luau', '', () => create(d, 'module')), act('plus', 'New file', 'Any kind', 'Ctrl+N', () => create(d, 'file')), act('search', 'Go to file', 'By its name', 'Ctrl+P', () => quickOpen()), act('list', 'Search every file', 'In all your folders', 'Ctrl+Shift+F', inFiles));
+  $('.ce-acts', w).append(act('edit', 'Start writing', 'An empty page, in Documents, skyvaint code', '', startWriting), act('roblox', 'New Script', 'Server code, .server.luau', '', () => create(d, 'server')), act('roblox', 'New LocalScript', 'Player code, .client.luau', '', () => create(d, 'client')), act('roblox', 'New ModuleScript', 'Shared code, .luau', '', () => create(d, 'module')), act('plus', 'New file', 'Any kind', 'Ctrl+N', () => create(d, 'file')), act('search', 'Go to file', 'By its name', 'Ctrl+P', () => quickOpen()), act('list', 'Search every file', 'In all your folders', 'Ctrl+Shift+F', inFiles));
   ui.welcome.replaceChildren(w);
 }
 
@@ -562,7 +574,18 @@ function caret(x) {
   const br = brackets(x, ta.selectionStart === ta.selectionEnd ? p : -1), brKey = br ? br.join() : '', moved = line !== x.line;
   x.line = line; x.col = col; if (brKey !== (x.brackets || []).join()) { x.brackets = br; x.pv = -1; }
   if (moved && x.pv !== -1) { const k = line - x.a, kids = ui.gl.children; for (const c of $$('.on', ui.gl)) c.classList.remove('on'); kids[k]?.classList.add('on'); }
-  paint(); status();
+  paint(); status(); told();
+}
+// The panel beside the text follows the file and the selection.
+const told = debounce(() => { if (!ui.ai?.hidden) ai.moved(); }, 160);
+const API = {
+  st, save, folder: () => (cur ? rootOf(cur.path) : where() && rootOf(where())) || roots()[0] || '', close: () => togglePanel(), go: (v, a) => import('../main.js').then((m) => m.app.go('work', v, a)),
+  file() { const x = cur; if (!x) return null; const a = Math.min(x.ta.selectionStart, x.ta.selectionEnd), b = Math.max(x.ta.selectionStart, x.ta.selectionEnd), sel = x.ta.value.slice(a, b).trim() ? x.ta.value.slice(a, b) : ''; return { name: base(x.path), path: x.path, lang: x.lang === 'text' ? '' : x.lang, text: x.ta.value, sel, from: lineAt(x, a) + 1, to: lineAt(x, sel.endsWith('\n') ? b - 1 : b) + 1 }; },
+  // Claude Code reads the files on disk, so what is not saved yet would be missing.
+  async saved() { const l = tabs.filter(dirty); return !l.length || saveSome(l, 'Save before Claude starts?'); },
+};
+function togglePanel(quiet) {
+  if (!box) return; const o = (st().ai ||= {}); o.open = !o.open; ui.ai.hidden = !o.open; box.classList.toggle('with-ai', o.open); if (o.open) ai.open(ui.ai, API); else ai.close(); shape(); save(); if (quiet !== true) sound.play(o.open ? 'open' : 'back');
 }
 // The bracket next to the caret and its partner (strings and comments are not skipped: a quick guide, not a parser).
 function brackets(x, p) {
@@ -614,7 +637,7 @@ function changedMeta(x) { const d = dirty(x); if (d !== x.wasDirty) { x.wasDirty
 const shapeSoon = debounce(() => shape(), 500);
 function toggleOutline() { outlineOn = !outlineOn; st().outline = outlineOn; save(); shape(); status(); sound.play('toggle'); }
 function shape() {
-  if (!box || !cur) return; const l = outlineOn ? outline(cur.lines, cur.lang) : []; ui.out.hidden = !l.length;
+  if (!box || !cur) return; const l = outlineOn ? outline(cur.lines, cur.lang) : []; ui.out.hidden = !l.length || !ui.ai.hidden;
   if (!l.length) { ui.out.replaceChildren(); return; }
   const head = el(`<div class="ce-sh"><span class="grow">Outline</span><span class="faint num">${l.length}</span></div>`), list = el('<div class="ce-ol"></div>');
   list.append(...l.slice(0, 1500).map((o) => { const b = el(`<button class="ce-o" style="--d:${o.deep}" data-l="${o.line}"><i class="t-${o.k}"></i><span class="cut">${esc(o.name)}</span></button>`); b.onclick = () => { goLine(cur, o.line, 0); cur.ta.focus({ preventScroll: true }); }; return b; }));

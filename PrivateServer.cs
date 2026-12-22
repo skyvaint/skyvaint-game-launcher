@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Skyvaint;
 
-internal sealed record PrivateServer(string? Code, string? ShareUrl)
+internal sealed record PrivateServer(string? Code, string? ShareUrl, string? Access = null)
 {
 	public static PrivateServer? From(JsonNode? node)
 	{

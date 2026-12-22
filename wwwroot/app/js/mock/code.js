@@ -48,6 +48,7 @@ export default function answer(m, r, say) {
   const e = m.path ? fs.get(k(m.path)) : null;
   switch (m.op) {
     case 'pickFolder': { const p = 'C:\\Code\\tools'; roots.push(p); if (!fs.has(k(p))) put(p + '\\notes.md', '# Notes\n\nA folder added with Add folder.\n'); okk(r, m, { path: p }, 400); return true; }
+    case 'scratch': { const d = 'C:\\Users\\you\\Documents\\skyvaint code'; if (!roots.includes(d)) roots.push(d); let i = 1; while (fs.has(k(`${d}\\page ${i}.luau`))) i++; put(`${d}\\page ${i}.luau`, ''); okk(r, m, { path: d, file: `${d}\\page ${i}.luau` }); return true; }
     case 'read': if (!inside(m.path)) return err(r, m, `${m.path} is not in a folder Work may use.`), true; if (!e || e.dir) return err(r, m, 'It is not there any more.'), true; okk(r, m, { path: m.path, text: e.text.replace(/\r\n/g, '\n'), size: e.text.length, mtime: e.mtime, enc: 'utf8', eol: eolOf(e.text), truncated: false, readonly: false }); return true;
     case 'write': {
       if (!inside(m.path)) return err(r, m, 'Not in a folder Work may use.'), true;

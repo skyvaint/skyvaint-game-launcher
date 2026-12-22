@@ -342,7 +342,7 @@ public sealed partial class MainForm
 
     static string? OnPath(string exe)
     {
-        foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+        foreach (var d in McpLaunch.FullPath().Split(';'))
         {
             try { var p = Path.Combine(d.Trim(), exe); if (File.Exists(p)) return p; } catch { }
         }

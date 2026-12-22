@@ -7,7 +7,7 @@ import { store, save, watch, loadWork, has } from '../store.js';
 import { frame } from '../frame.js';
 import { sound } from '../sound.js';
 import { sky } from '../sky.js';
-import { library, PLATFORM, thumb, hue } from '../library.js';
+import { library, PLATFORM, thumb, hue, timeOf } from '../library.js';
 import { start as launch } from '../launch.js';
 import * as M from '../work-model.js';
 import * as T from '../trophies.js';
@@ -289,7 +289,7 @@ function overview(s) {
   const band = el('<section class="st-band"></section>'); s.append(band);
   const live = el('<div class="st-col"></div>'); live.append(head('Right now')); band.append(live);
   const running = played().filter((x) => x.on), t = w.timer, st = streak();
-  for (const x of running) { const r = el(`<button class="st-r st-glow" data-k="run-${esc(x.key)}">${fx()}${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b><small>Running now, ${esc(fmt.hours(x.seconds))} in all</small></span><i class="st-live"></i></button>`); r.onclick = () => app.go('games'); live.append(r); }
+  for (const x of running) { const r = el(`<button class="st-r st-glow" data-k="run-${esc(x.key)}">${fx()}${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b><small>Running now, ${timeOf(x)} in all</small></span><i class="st-live"></i></button>`); r.onclick = () => app.go('games'); live.append(r); }
   if (t) { const r = el(`<button class="st-r st-glow" data-k="timer">${fx()}<span class="st-lg tm">◷</span><span class="grow"><b class="cut">${esc(M.timerName(t))}</b><small>The timer is running${M.context(t) ? ', ' + esc(M.context(t)) : ''}</small></span><b class="num st-clock">${fmt.clock((Date.now() - t.start) / 1000)}</b></button>`); r.onclick = () => app.go('work'); live.append(r); const c = $('.st-clock', r); timers.push(setInterval(() => { if (!document.hidden && c.isConnected) c.textContent = fmt.clock((Date.now() - t.start) / 1000); }, 1000)); }
   if (!running.length && !t) live.append(el('<p class="st-none">No game is running and the work timer is off.</p>'));
   live.append(el(`<div class="st-pair"><span><small>Work streak</small><b class="num">${st.n}</b> ${st.n === 1 ? 'day' : 'days'}</span><span><small>Today</small><b class="num">${esc(fmt.hours(hoursIn(midnight(), now) * 3600))}</b> worked</span></div>`), el(`<p class="st-note">${st.n ? (st.today ? 'Today counts already.' : 'Nothing logged today yet. Yesterday kept the streak.') : 'A streak is the days in a row with logged hours or five minutes in your work programs.'}</p>`));
@@ -301,7 +301,7 @@ function overview(s) {
   const mp = el('<div class="st-col"></div>'); mp.append(head('Most played')); band.append(mp);
   const most = played().filter((x) => x.seconds).sort((a, b) => b.seconds - a.seconds).slice(0, 5), mx = most[0]?.seconds || 1;
   if (!most.length) mp.append(el('<p class="st-none">No playtime yet. It is counted while a game started from skyvaint utility runs.</p>'));
-  most.forEach((x, i) => { const r = el(`<button class="st-r st-glow" data-k="mp-${esc(x.key)}">${fx()}${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b>${meter(x.seconds / mx, '', i)}</span><b class="num">${h1(x.seconds)}<em> h</em></b></button>`); r.onclick = () => launch(x, { go: app.go }); mp.append(r); });
+  most.forEach((x, i) => { const r = el(`<button class="st-r st-glow" data-k="mp-${esc(x.key)}">${fx()}${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b>${meter(x.seconds / mx, '', i)}</span><b class="num">${x.on ? timeOf(x) : `${h1(x.seconds)}<em> h</em>`}</b></button>`); r.onclick = () => launch(x, { go: app.go }); mp.append(r); });
 }
 
 // ================================================================== Roblox games
@@ -355,7 +355,7 @@ function play(s) {
   const band = el('<section class="st-band two"></section>'); s.append(band);
   const left = el('<div class="st-col wide"></div>'); left.append(head('Most played', wk ? `<em>${wk.exact ? 'this week' : 'since the first look this week'} on the right</em>` : '')); band.append(left);
   const most = withTime.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 14), mx = most[0].seconds;
-  most.forEach((x, i) => { const w = wk?.by.get(x.key) || 0, r = el(`<button class="st-r st-glow big" data-k="p-${esc(x.key)}" style="--i:${i}" aria-label="${esc(x.name)}, ${esc(fmt.hours(x.seconds))} in all. Press to play.">${fx()}<span class="st-rk num">${i + 1}</span>${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b><small>${esc(x.kind === 'place' ? 'Roblox place' : PLATFORM[x.platform] || x.platform)}, ${x.last ? 'last played ' + esc(fmt.ago(x.last)) : 'not started from here yet'}</small>${meter(x.seconds / mx, '', i)}</span><span class="st-hh"><b class="num">${h1(x.seconds)}<em> h</em></b><small class="${w ? 'good' : 'faint'}">${wk ? (w ? '+' + esc(fmt.hours(w)) : 'none') : DASH}</small></span></button>`); r.onclick = () => launch(x, { go: app.go }); left.append(r); });
+  most.forEach((x, i) => { const w = wk?.by.get(x.key) || 0, r = el(`<button class="st-r st-glow big" data-k="p-${esc(x.key)}" style="--i:${i}" aria-label="${esc(x.name)}, ${esc(fmt.hours(x.seconds))} in all. Press to play.">${fx()}<span class="st-rk num">${i + 1}</span>${logo(x)}<span class="grow"><b class="cut">${esc(x.name)}</b><small>${esc(x.kind === 'place' ? 'Roblox place' : PLATFORM[x.platform] || x.platform)}, ${x.last ? 'last played ' + esc(fmt.ago(x.last)) : 'not started from here yet'}</small>${meter(x.seconds / mx, '', i)}</span><span class="st-hh"><b class="num">${x.on ? timeOf(x) : `${h1(x.seconds)}<em> h</em>`}</b><small class="${w ? 'good' : 'faint'}">${wk ? (w ? '+' + esc(fmt.hours(w)) : 'none') : DASH}</small></span></button>`); r.onclick = () => launch(x, { go: app.go }); left.append(r); });
 
   const right = el('<div class="st-col"></div>'); band.append(right);
   right.append(head('Where you play'));

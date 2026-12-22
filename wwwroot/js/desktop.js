@@ -16,7 +16,7 @@
   let data = null;
 
   // ---------- wallpaper ----------
-  let fx = null; // the running live effect, if any
+  let art = null; // draws it (js/wallart.js)
   let wallKey = '';
   function wallOf(d) {
     const desk = d.desktop || {};
@@ -33,96 +33,8 @@
     const key = JSON.stringify([w, look]);
     if (key === wallKey) return;
     wallKey = key;
-    const box = $('#wp');
-    if (fx) { fx.stop(); fx = null; }
-    box.innerHTML = '';
-    box.style.setProperty('--fit', w.fit || 'cover');
-    box.style.filter = w.blur ? `blur(${w.blur}px)` : '';
-    box.style.inset = w.blur ? `-${w.blur * 2}px` : '0';
-    $('#dim').style.opacity = w.dim || 0;
-    document.body.style.background = w.color || '#000';
-    const kind = w.kind || 'none';
-    if (kind === 'image' && w.src) box.innerHTML = `<img src="${esc(w.src)}" alt="">`;
-    else if (kind === 'video' && w.src) {
-      box.innerHTML = `<video src="${esc(w.src)}" autoplay muted loop playsinline></video>`;
-      const v = $('video', box);
-      v.playbackRate = w.speed || 1;
-    } else if (kind === 'vfx') {
-      const c = document.createElement('canvas');
-      box.append(c);
-      fx = startFx(c, w.vfx || 'aurora', w.colorA || look.accent || '#ff1f1f', w.colorB || look.accent2 || '#8b3dff', w.speed || 1, w.fps || 30);
-    }
-  }
-
-  // Live effects: plain 2D canvas, capped frame rate, drawn at a lower resolution and scaled up (they're soft anyway).
-  function startFx(canvas, name, a, b, speed, fps) {
-    const g = canvas.getContext('2d');
-    // Any CSS colour → #rrggbb, so an alpha can be added to it ('#ff1f1f' + '88').
-    const hex = (c) => { g.fillStyle = '#000'; g.fillStyle = c; const v = g.fillStyle; if (/^#[0-9a-f]{6}$/i.test(v)) return v; const m = v.match(/\d+(\.\d+)?/g) || [0, 0, 0]; return '#' + m.slice(0, 3).map((n) => (+n | 0).toString(16).padStart(2, '0')).join(''); };
-    a = hex(a); b = hex(b);
-    const k = name === 'lines' || name === 'grid' ? 1 : 0.5; // sharp effects at full size, soft ones at half
-    let W = 0, H = 0, raf = 0, last = 0, t = 0, dead = false;
-    const size = () => { W = canvas.width = Math.round(innerWidth * k); H = canvas.height = Math.round(innerHeight * k); };
-    size();
-    addEventListener('resize', size);
-    const rnd = (n) => Math.random() * n;
-    const stars = Array.from({ length: 220 }, () => ({ x: rnd(1), y: rnd(1), z: rnd(1) }));
-    const lines = Array.from({ length: 14 }, (_, i) => ({ y: rnd(1), sp: 0.3 + rnd(1), w: 1 + rnd(2), hue: i % 2 }));
-    let seen = performance.now();
-    const step = (now) => {
-      if (dead) return;
-      seen = performance.now();
-      raf = requestAnimationFrame(step);
-      if (now - last < 1000 / fps) return;
-      const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-      last = now; t += dt * speed;
-      if (name === 'aurora' || name === 'storm') {
-        g.fillStyle = '#05040a'; g.fillRect(0, 0, W, H);
-        g.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < (name === 'storm' ? 9 : 4); i++) {
-          const x = W * (0.5 + 0.4 * Math.sin(t * 0.13 + i * 1.7)), y = H * (0.5 + 0.35 * Math.cos(t * 0.11 + i * 2.3));
-          const r = Math.max(W, H) * (0.35 + 0.1 * Math.sin(t * 0.2 + i));
-          const gr = g.createRadialGradient(x, y, 0, x, y, r);
-          gr.addColorStop(0, (i % 2 ? a : b) + '88'); gr.addColorStop(1, '#0000');
-          g.fillStyle = gr; g.fillRect(0, 0, W, H);
-        }
-        g.globalCompositeOperation = 'source-over';
-      } else if (name === 'stars') {
-        g.fillStyle = '#020205'; g.fillRect(0, 0, W, H);
-        for (const s of stars) {
-          s.z -= dt * 0.08 * speed; if (s.z <= 0.01) { s.z = 1; s.x = rnd(1); s.y = rnd(1); }
-          const px = W / 2 + (s.x - 0.5) * W / s.z, py = H / 2 + (s.y - 0.5) * H / s.z;
-          const r = Math.max(0.5, (1 - s.z) * 2.4);
-          g.fillStyle = s.z < 0.3 ? a : '#ffffff'; g.globalAlpha = 1 - s.z;
-          g.beginPath(); g.arc(px, py, r, 0, 7); g.fill();
-        }
-        g.globalAlpha = 1;
-      } else if (name === 'grid') {
-        g.fillStyle = '#04030a'; g.fillRect(0, 0, W, H);
-        const hz = H * 0.55; g.strokeStyle = a; g.lineWidth = 1.2;
-        const sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, '#000'); sky.addColorStop(1, b + '66');
-        g.fillStyle = sky; g.fillRect(0, 0, W, hz);
-        for (let i = -20; i <= 20; i++) { g.globalAlpha = 0.6; g.beginPath(); g.moveTo(W / 2 + i * 12, hz); g.lineTo(W / 2 + i * W / 6, H); g.stroke(); }
-        for (let j = 0; j < 14; j++) { const p = ((j + (t * 0.6) % 1) / 14) ** 2; const y = hz + p * (H - hz); g.globalAlpha = p; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-        g.globalAlpha = 1;
-      } else if (name === 'lines') {
-        g.fillStyle = 'rgba(3,3,6,.35)'; g.fillRect(0, 0, W, H);
-        for (const l of lines) {
-          const x = ((t * 140 * l.sp + l.y * 9999) % (W + 600)) - 300;
-          const gr = g.createLinearGradient(x - 300, 0, x, 0); gr.addColorStop(0, '#0000'); gr.addColorStop(1, l.hue ? a : b);
-          g.strokeStyle = gr; g.lineWidth = l.w; g.beginPath(); g.moveTo(x - 300, l.y * H); g.lineTo(x, l.y * H); g.stroke();
-        }
-      } else { // waves
-        g.fillStyle = '#04030a'; g.fillRect(0, 0, W, H);
-        for (let i = 0; i < 5; i++) {
-          g.beginPath(); g.moveTo(0, H);
-          for (let x = 0; x <= W; x += 8) g.lineTo(x, H * (0.55 + i * 0.07) + Math.sin(x / W * 6 + t * (0.6 + i * 0.2) + i) * H * 0.05);
-          g.lineTo(W, H); g.closePath(); g.fillStyle = (i % 2 ? a : b) + '33'; g.fill();
-        }
-      }
-    };
-    raf = requestAnimationFrame(step);
-    return { stop() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); }, age: () => performance.now() - seen };
+    if (!art) art = window.SVArt.mount($('#wp'));
+    art.set(w, look);
   }
 
   // ---------- widgets ----------
@@ -262,16 +174,14 @@
   function pause(on) {
     if (on === paused) return;
     paused = on;
-    const v = $('#wp video');
-    if (on) { if (fx) { fx.stop(); fx = null; } if (v) v.pause(); }
-    else { wallKey = ''; if (data && layer === 'wall') drawWall(data); }
+    art?.pause(on);
   }
   // The wallpaper must never freeze. If the effect stopped getting frames (Windows said the desktop was covered and
   // never said it was back) or the video stopped by itself, start them again. Checked every 2 seconds.
   if (layer === 'wall') {
     const revive = () => {
       if (paused || !data) return;
-      if (fx && fx.age() > 2500 && !document.hidden) { fx.stop(); fx = null; wallKey = ''; drawWall(data); }
+      if (art && art.age() > 4000 && !document.hidden) { art.stop(); art = null; wallKey = ''; drawWall(data); }
       const v = $('#wp video');
       if (v && v.paused && !v.ended && !document.hidden) v.play().catch(() => {});
     };

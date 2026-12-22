@@ -39,7 +39,7 @@ public sealed partial class MainForm
     /// <summary>What the shell can do for the page. A place or view whose shell side is not built yet stays out of
     /// the menu, the finder and Settings: no dead buttons (docs/MASTER_PROMPT.md, rule 8). Add a name here when its
     /// messages are answered: "browser" (part 6), "console" (part 8), "work.code", "work.agents", "work.games" (part 7).</summary>
-    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc", "roblox", "media", "lab", "work.ai"];
+    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc", "roblox", "friends", "media", "lab", "classes", "work.ai"];
 
     bool OnSkyvaintMessage(JsonObject m)
     {
@@ -47,6 +47,8 @@ public sealed partial class MainForm
         switch (Str("type"))
         {
             case "menuShown":
+                menuUp = true;
+                ShowLinks();
                 DeskReady();
                 return true;
 
@@ -188,6 +190,12 @@ public sealed partial class MainForm
                 audioWatch?.Cancel();
                 audioWatch = null;
                 if (On()) { audioWatch = new CancellationTokenSource(); _ = WatchAudio(audioWatch.Token); }
+                return;
+            // Your own microphone, played back to you (HearMe.cs). Only while it is on; the page asks how it goes.
+            case "hear":
+                if (m["level"] is JsonValue hl && hl.TryGetValue<double>(out var loud)) HearMe.Level = (float)loud;
+                if (m["on"] is JsonValue) { if (On()) HearMe.Start(m["id"]?.ToString() ?? ""); else HearMe.Stop(); }
+                Send(new JsonObject { ["type"] = "hear", ["on"] = HearMe.On, ["error"] = HearMe.Error, ["mic"] = HearMe.Mic });
                 return;
             case "meter":
                 meterWatch?.Cancel();

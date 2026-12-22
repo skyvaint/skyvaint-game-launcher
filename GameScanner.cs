@@ -32,6 +32,13 @@ internal static class GameScanner
 		}
 		try
 		{
+			ScanRiot(found, mediaDir, mediaHost, wanted);
+		}
+		catch
+		{
+		}
+		try
+		{
 			ScanRoblox(found, mediaDir, mediaHost, wanted);
 			ScanBudokai(found, mediaDir, mediaHost);
 		}
@@ -116,6 +123,94 @@ internal static class GameScanner
 						Remote(game, key, $"epic_{Safe(app)}_{key}_{tag}", mediaDir, mediaHost, wanted, () => Task.FromResult(url));
 					}
 				}
+			}
+			catch
+			{
+			}
+		}
+	}
+
+	private static readonly string RiotData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Riot Games");
+
+	/// <summary>The Riot Client's program, from the list Riot keeps for its own shortcuts.</summary>
+	public static string? RiotClient()
+	{
+		try
+		{
+			JsonNode? list = JsonNode.Parse(File.ReadAllText(Path.Combine(RiotData, "RiotClientInstalls.json")));
+			return new[] { "rc_default", "rc_live" }.Select(k => list?[k]?.ToString()?.Replace('/', '\\')).FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	// Riot's own names for its games: what it is called, what runs while you play, and its page in the Microsoft Store
+	// (the same games, with the official box art).
+	private static readonly Dictionary<string, (string Name, string Process, string Store)> RiotGames = new()
+	{
+		["valorant"] = ("VALORANT", "VALORANT-Win64-Shipping", "9NKCCHCFTHV2"),
+		["league_of_legends"] = ("League of Legends", "LeagueClientUx,League of Legends", "9PB301R051CQ"),
+		["bacon"] = ("Legends of Runeterra", "LoR", "9P9XGNFNF11R"),
+		["lion"] = ("2XKO", "Lion-Win64-Shipping", "9PNWBQ5561CK"),
+	};
+
+	private static void ScanRiot(JsonArray found, string mediaDir, string mediaHost, List<WantedArt> wanted)
+	{
+		string? client = RiotClient();
+		string dir = Path.Combine(RiotData, "Metadata");
+		if (client == null || !Directory.Exists(dir))
+		{
+			return;
+		}
+		foreach (string folder in Directory.GetDirectories(dir))
+		{
+			// One folder for each installed game: <product>.<patchline>, for example valorant.live.
+			string key = Path.GetFileName(folder);
+			int dot = key.LastIndexOf('.');
+			string settings = Path.Combine(folder, key + ".product_settings.yaml");
+			if (dot <= 0 || !Regex.IsMatch(key, @"^[\w.-]+$") || !File.Exists(settings))
+			{
+				continue;
+			}
+			try
+			{
+				string yaml = File.ReadAllText(settings), product = key.Substring(0, dot), line = key.Substring(dot + 1);
+				string One(string name) => Regex.Match(yaml, "^" + name + @":\s*""?([^""\r\n]+)", RegexOptions.Multiline).Groups[1].Value.Trim();
+				string install = One("product_install_full_path").Replace('/', '\\');
+				if (install == "" || !Directory.Exists(install))
+				{
+					continue;
+				}
+				(string Name, string Process, string Store) known = RiotGames.GetValueOrDefault(product);
+				string name = known.Name ?? Path.GetFileNameWithoutExtension(One("shortcut_name"));
+				if (string.IsNullOrWhiteSpace(name))
+				{
+					name = product;
+				}
+				JsonObject game = new JsonObject
+				{
+					["scanId"] = "riot_" + key,
+					["name"] = line == "live" ? name : name + " " + line.ToUpperInvariant(),
+					["platform"] = "riot",
+					["target"] = client,
+					["args"] = $"--launch-product={product} --launch-patchline={line}",
+					["process"] = known.Process ?? "",
+					["dir"] = install,
+					["installed"] = true
+				};
+				string ico = Path.Combine(folder, key + ".ico");
+				if (File.Exists(ico))
+				{
+					game["icon"] = ShellImage.SaveIcon(ico, mediaDir, mediaHost, "icon_riot_" + Safe(key));
+				}
+				if (known.Store != null)
+				{
+					Remote(game, "cover", $"riot_{Safe(product)}_cover", mediaDir, mediaHost, wanted, () => ArtFinder.StoreArt(known.Store, "Poster", "?w=600&h=900"));
+					Remote(game, "hero", $"riot_{Safe(product)}_hero", mediaDir, mediaHost, wanted, () => ArtFinder.StoreArt(known.Store, "SuperHeroArt", "?w=1920&h=1080"));
+				}
+				found.Add(game);
 			}
 			catch
 			{

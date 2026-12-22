@@ -1,6 +1,9 @@
 // Themes: every colour of the page in one set, and the sky that goes with it. After choosing one, any colour can still
 // be changed by itself (Settings → Look → Every colour); those changes sit on top of the theme.
 
+import { grow } from './colour.js';
+import { store } from './store.js';
+
 // [key, name, what it colours, CSS variable]
 export const COLOURS = [
   ['accent', 'Accent', 'Buttons, the chosen item, links and focus', '--ice'],
@@ -103,9 +106,61 @@ export const THEMES = {
   graphite: T('Graphite', 'mono', { accent: '#ffffff', heading: '#ffffff', ink: '#f2f2f2', mist: '#9a9a9a', faint: '#5c5c5c', keys: '#e0e0e0', extra: '#b0b0b0', lines: '#c8c8c8', panel: '#0c0c0c', bg: '#000000' }),
 };
 
+// ---- 4.3: more of them, each from a few colours: name, accent, titles, second accent, the sky (low, middle, top), and changes.
+const Q = (name, accent, heading, extra, sky, c = {}) => ({ name, accent, heading, extra, sky, c });
+const NEW = {
+  space: {
+    andromeda: Q('Andromeda', '#a88bff', '#ffe0f5', '#ff7ac8', ['#ff7ac8', '#7a5aff', '#2a3aff']), pulsar: Q('Pulsar', '#5ad8ff', '#ffffff', '#ff5a8a', ['#5ad8ff', '#4a5aff', '#ff5a8a']), quasar: Q('Quasar', '#ffb84a', '#fff4d8', '#4a7aff', ['#ffe08a', '#ff8a3d', '#4a5aff']),
+    supernova: Q('Supernova', '#ff8a6a', '#fff2e0', '#6ab0ff', ['#fff0c0', '#ff6a4a', '#5a6aff']), eventhorizon: Q('Event horizon', '#ffa24a', '#ffe8cc', '#ff5a2a', ['#ffc06a', '#a03a10', '#1a0a06'], { bg: '#000000' }), neptune: Q('Neptune', '#5a9aff', '#d8ecff', '#4af0e0', ['#6ac8ff', '#2a5aff', '#1a1a8a']),
+    mars: Q('Mars', '#ff8050', '#ffdcc4', '#ffc46a', ['#ffb080', '#c84a20', '#5a1a14']), europa: Q('Europa', '#b8e0f0', '#ffffff', '#d89a7a', ['#e8f8ff', '#8ab8d8', '#a8684a']), titan: Q('Titan', '#f0c060', '#fff0c8', '#c07a3a', ['#ffe09a', '#d08a30', '#4a2a1a']), stardust: Q('Stardust', '#e0c8ff', '#ffffff', '#8ae0ff', ['#fff0ff', '#b89aff', '#6ac0ff']),
+  },
+  neon: {
+    tokyo: Q('Tokyo rain', '#ff4a9a', '#8af0ff', '#4a8aff', ['#ff4a9a', '#6a3aff', '#4ae0ff']), arcade: Q('Arcade', '#ffe03d', '#ff5af0', '#3df0ff', ['#ffe03d', '#ff3da0', '#3d6aff']), laser: Q('Laser', '#ff3d6a', '#ffd0dc', '#3dffe0', ['#ff3d6a', '#ff3dd0', '#3dffe0']), acid: Q('Acid', '#a8ff3d', '#e8ffc8', '#ff3dd8', ['#d8ff3d', '#3dff8a', '#ff3dd8']),
+    electric: Q('Electric', '#3d7aff', '#c8dcff', '#c8ff3d', ['#3df0ff', '#3d5aff', '#a03dff']), plasma: Q('Plasma', '#e05aff', '#ffe0ff', '#ff8a3d', ['#ff8a5a', '#e03dff', '#5a3dff']), club: Q('Night club', '#c84aff', '#ffc8f8', '#4affc0', ['#ff4ac8', '#7a2aff', '#2affc0']), hologram: Q('Hologram', '#8af8f0', '#ffe0fa', '#c8a0ff', ['#a0fff0', '#a0b0ff', '#ffa0e8']),
+    circuit: Q('Circuit', '#2af0b0', '#d0fff0', '#ffd03d', ['#2af0b0', '#1a9a8a', '#ffd03d']), signal: Q('Signal', '#ff6a3d', '#ffffff', '#3dc8ff', ['#ff8a3d', '#ff3d5a', '#3dc8ff']),
+  },
+  nature: {
+    jungle: Q('Jungle', '#5ae06a', '#e8ffc0', '#ffb03d', ['#b0ff5a', '#2aa84a', '#0a5a4a']), moss: Q('Moss', '#a8c86a', '#f0f8d8', '#6aa88a', ['#d0e88a', '#6a9a4a', '#2a4a3a']), lagoon: Q('Lagoon', '#3df0e8', '#e0fffc', '#ffd88a', ['#8affe8', '#1ab8d0', '#1a5aa8']), reef: Q('Coral reef', '#ff8a7a', '#d0fff8', '#3dd8d0', ['#ffa08a', '#ff6a8a', '#2ac8d0']),
+    bamboo: Q('Bamboo', '#b8e08a', '#fbffe8', '#d8b06a', ['#d8f0a0', '#7ab86a', '#3a6a5a']), autumn: Q('Autumn', '#f0963d', '#ffe8c0', '#c84a3a', ['#ffc85a', '#e0602a', '#7a2a2a']), wheat: Q('Wheat', '#e8cc7a', '#fffae0', '#9ab86a', ['#fff0a8', '#d8a84a', '#7a8a4a']), orchid: Q('Orchid', '#d88af0', '#ffeaff', '#8ad8a0', ['#f0b0ff', '#a85ae0', '#4a8a6a']),
+    storm: Q('Thunderstorm', '#8ab0d8', '#eef6ff', '#ffe86a', ['#a8c0e0', '#4a5a8a', '#1a2040']), tundra: Q('Tundra', '#a8d0c8', '#f4fffc', '#c8a88a', ['#d8f0e8', '#7aa8a8', '#4a5a6a']),
+  },
+  sweet: {
+    bubblegum: Q('Bubblegum', '#ff8ad0', '#fff0fa', '#8ac8ff', ['#ffb0e0', '#ff7ac0', '#8ab8ff']), cotton: Q('Cotton candy', '#a8d8ff', '#ffe0f4', '#ffa8e0', ['#ffc0e8', '#c8b0ff', '#a0e0ff']), strawberry: Q('Strawberry', '#ff6a80', '#fff0e8', '#a8e08a', ['#ff9aa8', '#ff4a6a', '#a8304a']), blueberry: Q('Blueberry', '#7a8aff', '#e4e8ff', '#e08aff', ['#a0a8ff', '#5a4ae0', '#2a1a6a']),
+    grape: Q('Grape', '#a86af0', '#f0e0ff', '#6af0a8', ['#d09aff', '#7a3ad0', '#2a1050']), melon: Q('Melon', '#ff8a7a', '#e0ffd0', '#7ae08a', ['#ffa890', '#ff6a7a', '#5ac87a']), lemon: Q('Lemonade', '#fff06a', '#ffffff', '#ffa86a', ['#fff8a0', '#ffd84a', '#ff9a6a']), caramel: Q('Caramel', '#e0a060', '#fff0dc', '#c86a5a', ['#ffd0a0', '#c87a3a', '#5a2a1a']),
+    unicorn: Q('Unicorn', '#f0a8ff', '#ffffff', '#8affe8', ['#ffb0e0', '#b0a0ff', '#90ffe8']), matcha: Q('Matcha', '#b0d880', '#fffbea', '#e8a8a0', ['#d8f0a8', '#8ab860', '#4a6a4a']),
+  },
+  calm: {
+    coffee: Q('Coffee', '#d8a878', '#fff4e4', '#a87a5a', ['#f0d0a8', '#a87a50', '#3a2418'], { bg: '#060403', panel: '#14100c' }), linen: Q('Linen', '#e0d0b8', '#ffffff', '#a8b8a0', ['#fff4e0', '#c8b8a0', '#6a6a60']), slate: Q('Slate', '#8ab4d8', '#f0f6fc', '#a0a8d8', ['#b0c8e0', '#5a7a9a', '#2a3a4a']), nordic: Q('Nordic', '#88c0d0', '#eceff4', '#b48ead', ['#a3e0d8', '#5e81ac', '#b48ead'], { good: '#a3be8c', warn: '#ebcb8b', bad: '#e07a84' }),
+    sage: Q('Sage', '#a0c8a8', '#f4fff4', '#d0b890', ['#c8e8c8', '#7aa888', '#4a5a5a']), dusty: Q('Dusty rose', '#d8a0a8', '#fff0f0', '#a0a8c8', ['#f0c8c8', '#b07a8a', '#5a4a6a']), ash: Q('Ash', '#c0c4cc', '#ffffff', '#ff8a6a', ['#e0e4ec', '#8a8e98', '#3a3c44']), midnight: Q('Midnight', '#6a8aff', '#dce4ff', '#8a6aff', ['#6a8aff', '#2a3a9a', '#0a0a2a'], { bg: '#00000a' }),
+    seaglass: Q('Sea glass', '#90e0d0', '#f0fffc', '#90b0e0', ['#c0fff0', '#6ac0b8', '#4a7aa0']), candle: Q('Candlelight', '#ffc080', '#fff4e0', '#d07a4a', ['#ffe0a0', '#e08a3a', '#4a1a0a'], { bg: '#050200' }),
+  },
+  retro: {
+    amber: Q('Amber screen', '#ffb000', '#ffd880', '#ff7a00', ['#ffc83d', '#c87800', '#3a1a00'], { ink: '#ffe0a0', mist: '#c8923a', faint: '#8a6424', lines: '#d89a30', bg: '#040200', panel: '#0e0800' }), handheld: Q('Pocket green', '#a8c84a', '#e0f0a0', '#6a9a3a', ['#c8e06a', '#6a8a2a', '#1a3a1a'], { ink: '#dcec9c', mist: '#94b050', faint: '#647c38', panel: '#0a1006', bg: '#040702' }), cassette: Q('Cassette', '#ff7a4a', '#ffe8b0', '#4ac8b8', ['#ffc84a', '#ff5a4a', '#2a8a8a']), vhs: Q('VHS', '#5affe8', '#ffffff', '#ff4a6a', ['#ff4a6a', '#5a5aff', '#5affe8']),
+    disco: Q('Disco', '#ff9ad8', '#fff0a0', '#8a7aff', ['#ffd84a', '#ff5ab0', '#6a4aff']), polaroid: Q('Polaroid', '#f0c8a0', '#fffaf0', '#7ab8c8', ['#ffe0c0', '#e09a8a', '#5a9ab0']), terminalblue: Q('Blue screen', '#7ab8ff', '#ffffff', '#ffffff', ['#8ac8ff', '#2a5ad8', '#0a1a6a'], { bg: '#000614', panel: '#040e28' }), diner: Q('Diner', '#ff6a7a', '#e0fff8', '#5ae0d0', ['#ff8a90', '#ff4a6a', '#4ad0c8']),
+  },
+  bold: {
+    hazard: Q('Hazard', '#ffd800', '#ffffff', '#ff5a00', ['#ffe83d', '#ffa000', '#3a2a00'], { bg: '#000000', panel: '#0c0b06' }), rally: Q('Rally red', '#ff3a3a', '#ffffff', '#ffffff', ['#ff5a4a', '#c01a2a', '#2a0a10'], { bad: '#ffa03d' }), royal: Q('Royal blue', '#5a7aff', '#ffe8a0', '#ffd05a', ['#8aa0ff', '#3a4ae0', '#ffd05a']), jade: Q('Jade', '#2ad8a0', '#fff4d0', '#d8b04a', ['#6af0c0', '#1a9a78', '#d8b04a']),
+    copper: Q('Copper', '#e88a5a', '#ffe8dc', '#5ac0b0', ['#ffb890', '#c05a2a', '#2a8a80']), venom: Q('Venom', '#8aff5a', '#f0ffe0', '#a03dff', ['#a8ff6a', '#3ac83a', '#7a1ad8']), phantom: Q('Phantom', '#ffffff', '#ffffff', '#ff3a4a', ['#ffffff', '#6a6a74', '#a01a2a'], { bg: '#000000', panel: '#0a0a0b' }), oilslick: Q('Oil slick', '#8ae8c8', '#ffe0f0', '#c88aff', ['#8affc0', '#6a8aff', '#ff8ac0'], { bg: '#000000' }),
+  },
+};
+for (const l of Object.values(NEW)) for (const [k, q] of Object.entries(l)) {
+  const made = grow(q.accent, { depth: 0.18 }).c; MORE_PALETTES[k] = { name: q.name, colors: q.sky, ice: q.accent };
+  THEMES[k] = { name: q.name, sky: k, c: { ...made, accent: q.accent, heading: q.heading, keys: q.heading, extra: q.extra, ...q.c } };
+}
+// Where each belongs in the gallery.
+export const FAMILIES = [['all', 'All'], ['fav', 'Favourites'], ['mine', 'Mine'], ['space', 'Space'], ['ice', 'Ice and sea'], ['neon', 'Neon'], ['nature', 'Nature'], ['fire', 'Fire and gold'], ['sweet', 'Sweet'], ['calm', 'Calm'], ['retro', 'Retro'], ['bold', 'Bold']];
+const OLDER = { space: 'aurora polar nebula saturn obsidian deepspace ultraviolet cosmos halo moon', ice: 'glacier ocean arctic abyss blackice teal mint', neon: 'synth cyber vapor toxic', nature: 'green forest emerald sakura', fire: 'classic solar sunset gold lava blood ruby', sweet: 'rose candy peach lavender', calm: 'dusk paper graphite', retro: 'matrix ps2', bold: 'crimson' };
+const FAMILY = {}; for (const [f, l] of Object.entries(OLDER)) for (const k of l.split(' ')) FAMILY[k] = f; for (const [f, l] of Object.entries(NEW)) for (const k in l) FAMILY[k] = f; for (const k of ['neptune', 'europa', 'lagoon', 'tundra', 'seaglass']) FAMILY[k] = 'ice'; for (const k of ['mars', 'autumn', 'candle', 'quasar', 'supernova', 'eventhorizon', 'copper']) FAMILY[k] = 'fire';
+export const familyOf = (k) => FAMILY[k] || 'space';
+
+// Themes you made (kept in the settings as { id, name, c, sky }) are found under "my:<id>".
+export const mine = () => store.own?.themes?.mine || [];
+export const themeOf = (k) => { if (String(k).startsWith('my:')) { const t = mine().find((x) => 'my:' + x.id === k); return t && { name: t.name, sky: 'theme', own: t, colors: t.sky, c: { ...base, ...t.c } }; } return THEMES[k]; };
+export const allThemes = () => [...mine().map((t) => ['my:' + t.id, themeOf('my:' + t.id)]), ...Object.entries(THEMES)];
+
 // The colours in use now: the theme, then your own changes on top.
 export function colours(look) {
-  const t = THEMES[look.theme] || THEMES.aurora;
+  const t = themeOf(look.theme) || THEMES.aurora;
   return { ...t.c, ...(look.colors || {}) };
 }
 

@@ -13,22 +13,28 @@ import { $, $$, el, esc, fmt, icon, menu, question, confirm, sheet, toast, row, 
 import { cap } from '../input.js';
 import { order, NAMES } from '../menu.js';
 import { LINKS, PEOPLE } from '../links.js';
+import { helpView } from './help.js';
+import { installView } from './tools.js';
+import { timeView } from './time.js';
+import { studio, mini, desk } from './wall.js';
 import { of, flip, pick, range, colour, words, go, own, file, sections } from '../settings-parts.js';
 
 let f = null, root = null, offs = [];
 // What the shell last said, kept while skyvaint runs so going back and forth does not ask again.
-let rel = null, fix = null, clipList = null, medal = false, leds = null, discordState = '', rm = null, setup = null, screens = [], filter = 'all', busy = '';
+let rel = null, fix = null, clipList = null, medal = false, leds = null, discordState = '', rm = null, screens = [], filter = 'all', busy = '';
 // How the next drawing behaves: still (a redraw after news from the shell), and where the focus goes.
 let still = false, navFocus = false, first = true, lastView = '', more = null;
-const VIEWS = [['fix', 'Fix'], ['clips', 'Clips'], ['desktop', 'Desktop'], ['lights', 'Lights'], ['discord', 'Discord'], ['tools', 'Tools'], ['guide', 'Guide'], ['credits', 'Credits']];
+const VIEWS = [['help', 'Help'], ['install', 'Install tools'], ['time', 'Time'], ['fix', 'Fix'], ['clips', 'Clips'], ['desktop', 'Desktop'], ['lights', 'Lights'], ['discord', 'Discord'], ['tools', 'Skins'], ['credits', 'Credits']];
 const INFO = {
+  help: ['info', 'Help', 'Tutorials, where things are, keys'],
+  install: ['download', 'Install tools', 'Everything Claude and your games need'],
+  time: ['clock', 'Time', 'Timers, alarms, a stopwatch and clocks'],
   fix: ['shield', 'Fix application', 'Versions, repairs and backups'],
   clips: ['film', 'Clips', 'Your recordings, newest first'],
   desktop: ['image', 'Desktop', 'A live wallpaper behind your icons'],
   lights: ['bulb', 'Lights', 'Keyboard, mouse and case colours'],
   discord: ['chat', 'Discord', 'What friends see while you play'],
-  tools: ['widget', 'Tools', 'Skins, programs, the classic launcher'],
-  guide: ['info', 'Guide', 'The tour, every place, every key'],
+  tools: ['widget', 'Skins', 'Desktop skins, the classic launcher'],
   credits: ['heart', 'Credits', 'Who makes this'],
 };
 
@@ -40,7 +46,6 @@ on('clipFailed', (m) => toast(m.error || 'That clip could not be removed', 'bad'
 on('ledStatus', (m) => { leds = m; redraw('lights'); });
 on('discordStatus', (m) => { discordState = m.status || ''; const s = $('.xs-dstate', root || document); if (s) s.textContent = discordWords(); });
 on('rmList', (m) => { rm = m; redraw('tools'); });
-on('setupCheck', (m) => { setup = m.items || []; redraw('tools'); });
 on('screens', (m) => { screens = m.screens || []; redraw('desktop'); });
 
 // Draw the view again in place: same scroll, same focus, no entrance.
@@ -54,7 +59,7 @@ const part = {
   get frame() { return f; },
   open(place, { view, ...args } = {}) {
     root = place; first = true; lastView = ''; f = frame(root, { title: 'Extras', views: VIEWS, home: () => app.home(), onView: paint });
-    f.show(VIEWS.some((v) => v[0] === view) ? view : store.own.extras.view || 'fix', args);
+    if (view === 'guide') view = 'help'; f.show(VIEWS.some((v) => v[0] === view) ? view : store.own.extras.view === 'guide' ? 'help' : store.own.extras.view || 'help', args);
   },
   close() { offs.forEach((o) => o()); offs = []; f = null; root = null; more = null; },
   goto(view, args) { f.show(view || f.view, args); },
@@ -80,7 +85,7 @@ function paint(view, body, _f, args = {}) {
   }
   const box = el('<div class="scroll xs"></div>'), inner = el('<div class="xs-in"></div>'); box.append(inner); body.append(nav, box);
   const again = () => redraw(view);
-  ({ fix: fixView, clips: clipsView, desktop: desktopView, lights: lightsView, discord: discordView, tools: toolsView, guide: guideView, credits: creditsView })[view](inner, again, args);
+  ({ fix: fixView, clips: clipsView, desktop: (b, a, g) => desktopView(b, a, g), lights: lightsView, discord: discordView, tools: toolsView, credits: creditsView, help: (b, a, g) => helpView(b, header, a, g), install: (b, a) => installView(b, header, a), time: (b, a, g) => timeView(b, header, g) })[view](inner, again, args);
   if (!still) [...inner.children].forEach((c, k) => { c.classList.add('xs-arrive'); c.style.setProperty('--i', Math.min(k, 12)); });
   if (navFocus) { $(`.xs-v[data-k="v-${view}"]`, nav)?.focus({ preventScroll: true }); navFocus = false; }
   still = false; first = false; lastView = view; foot();
@@ -194,31 +199,21 @@ function recorderSheet(again) {
 }
 
 // ---------------------------------------------------------------- Desktop
-const D = () => (store.cfg.desktop ||= { enabled: false, sameOnAll: true, all: { kind: 'vfx', vfx: 'aurora' }, screens: {} });
-function desktopView(box, again) {
-  const d = D(), keep = () => { save(); changed('desktop'); }; if (!screens.length) send('screens');
-  const look = (o, name) => {
-    const kind = o.kind || 'vfx';
-    return [
-      pick(of(o, 'kind', 'vfx', keep), name ? `What ${name} shows` : 'What it shows', '', [['vfx', 'Moving light'], ['image', 'A picture'], ['video', 'A video'], ['color', 'One colour'], ['none', 'Nothing']], { re: true }),
-      ...(kind === 'vfx' ? [pick(of(o, 'vfx', 'aurora', keep), 'Which light', '', [['aurora', 'Aurora'], ['stars', 'Stars'], ['grid', 'Grid'], ['lines', 'Lines'], ['waves', 'Waves']]), colour(of(o, 'colorA', '', keep), 'First colour', 'Empty follows the theme.'), colour(of(o, 'colorB', '', keep), 'Second colour'), range(of(o, 'speed', 1, keep), 'Speed', '', [0.1, 3, 0.05], (v) => `${v.toFixed(2)}×`), pick(of(o, 'fps', 30, keep), 'Frames a second', 'Fewer cost less.', [[15, '15'], [20, '20'], [30, '30'], [60, '60']])] : []),
-      ...(kind === 'image' || kind === 'video' ? [file(of(o, 'src', '', keep), kind === 'video' ? 'The video' : 'The picture', '', kind === 'video' ? 'video' : 'image'), pick(of(o, 'fit', 'cover', keep), 'Fit', '', [['cover', 'Fill the screen'], ['contain', 'Whole picture'], ['fill', 'Stretch']])] : []),
-      ...(kind === 'color' ? [colour(of(o, 'color', '#020307', keep), 'The colour')] : []),
-      ...(kind !== 'none' ? [range(of(o, 'dim', 0, keep), 'Darker', '', [0, 0.9, 0.05], (v) => `${Math.round(v * 100)}%`), range(of(o, 'blur', 0, keep), 'Blur', '', [0, 30, 1], (v) => (v ? `${v} px` : 'None'))] : []),
-    ];
-  };
-  const windowsWall = async () => { const p = await ask('pickFile', { kind: 'image' }, { reply: 'filePicked', wait: 0 }); if (p.url) { send('setWindowsWallpaperFrom', { src: p.url }); toast('Windows uses that picture now', 'good'); } };
+// What it looks like is made in the wallpaper studio (wall.js); this page shows it and turns it on and off.
+function desktopView(box, again, args = {}) {
+  const d = desk(), keep = () => { save(); changed('desktop'); }, open = () => studio(screens, again); if (!screens.length) send('screens');
+  const windowsWall = async () => { const p = await ask('pickFile', { kind: 'image' }, { reply: 'filePicked', wait: 0 }); if (p.url) send('setWindowsWallpaperFrom', { src: p.url }); };
   header(box, 'desktop', {
-    state: d.enabled ? `On${screens.length > 1 ? (d.sameOnAll ? `, the same on all ${screens.length} screens` : `, one look for each of ${screens.length} screens`) : ''}. Each screen with a wallpaper runs a small page engine, which counts in Settings, Memory.` : 'Off. Windows shows its own wallpaper.',
-    main: onOff(d.enabled, (v) => { d.enabled = v; keep(); again(); }, 'the live wallpaper'),
-    items: [{ icon: 'image', label: 'Set the Windows wallpaper', sub: 'A picture Windows keeps when skyvaint is closed', run: windowsWall }],
+    state: d.enabled ? `On${screens.length > 1 ? (d.sameOnAll !== false ? `, the same on all ${screens.length} screens` : `, one look for each of ${screens.length} screens`) : ''}. Each screen with a wallpaper runs a small page engine, which counts in Settings, Memory.` : 'Off. Windows shows its own wallpaper.',
+    main: button('Open the studio', open, { main: true, ic: 'wand' }),
+    items: [{ icon: 'power', label: d.enabled ? 'Turn it off' : 'Turn it on', run: () => { d.enabled = !d.enabled; keep(); again(); } }, { icon: 'image', label: 'Set the Windows wallpaper', sub: 'A picture Windows keeps when skyvaint is closed', run: windowsWall }],
   });
-  if (!d.enabled) { box.append(el('<p class="empty"><b>Your desktop, alive</b>skyvaint can draw moving light, a picture, a video or a colour behind your desktop icons, and stand still while you play.</p>')); return; }
-  const per = !d.sameOnAll && screens.length > 1;
-  sections([
-    ['Screens', [flip(of(d, 'sameOnAll', true, keep), 'The same on every screen', screens.length > 1 ? `${screens.length} screens.` : 'One screen found.', { re: true }), flip(of(d, 'gameAuroras', true, keep), 'Stand still while a game runs', 'Leaves the graphics card to the game.')]],
-    ...(per ? screens.map((s) => [s.label || s.name, look((d.screens ||= {})[s.name] ||= { ...structuredClone(d.all || {}) }, s.label || s.name)]) : [['How it looks', look(d.all ||= { kind: 'vfx', vfx: 'aurora' })]]),
-  ], box, again);
+  const now = el(`<button class="xs-wall" aria-label="Open the wallpaper studio"><span>${icon('wand')}Change it in the studio</span></button>`); now.onclick = open; box.append(now); mini(now, (d.sameOnAll === false && d.screens?.[screens[0]?.name]) || d.all || {}).catch(() => now.remove());
+  sections([['On your desktop', [
+    flip(of(d, 'enabled', false, keep), 'Live wallpaper', 'Behind your desktop icons, for as long as skyvaint utility runs.', { re: true }),
+    ...(d.enabled ? [flip(of(d, 'sameOnAll', true, keep), 'The same on every screen', screens.length > 1 ? `${screens.length} screens. Off, each has a look of its own in the studio.` : 'One screen found.', { re: true }), flip(of(d, 'gameAuroras', true, keep), 'Aurora on the other screens while a game runs', 'The screen you play on always stands still, to leave the graphics card to the game.')] : []),
+  ]]], box, again);
+  if (args.studio) { args.studio = false; setTimeout(open, 60); }
 }
 
 // ---------------------------------------------------------------- Lights
@@ -302,7 +297,7 @@ function perGame(at, o, again) {
 
 // ---------------------------------------------------------------- Tools
 function toolsView(box, again) {
-  if (!rm) send('rmList'); if (!setup) send('setupCheck');
+  if (!rm) send('rmList');
   const addSkin = async () => { const p = await ask('pickFile', { kind: 'rmskin' }, { reply: 'filePicked', wait: 0 }); if (p.path) { send('rmImport', { path: p.path }); toast('Adding the skin'); } };
   const toggleSkin = (s, file, on) => { send('rmToggle', { config: s.config, file, on }); sound.play(on ? 'confirm' : 'back'); setTimeout(() => send('rmList'), 400); };
   header(box, 'tools', {
@@ -313,42 +308,12 @@ function toolsView(box, again) {
   const skins = (rm?.skins || []).map((s) => own(s.config, s.own ? 'Added to skyvaint' : 'From Rainmeter', () => [...((s.files || []).length > 1 ? [button(s.active || 'Choose', (b) => menu(b, s.files.map((x) => ({ label: x, on: x === s.active, run: () => toggleSkin(s, x, true) }))), { quiet: true })] : []), el(`<span class="dim">${s.active ? 'On' : 'Off'}</span>`), iconButton(s.active ? 'eye' : 'plus', s.active ? 'Take it off the desktop' : 'Put it on the desktop', () => toggleSkin(s, s.active || s.files?.[0] || '', !s.active))]));
   sections([
     ['Rainmeter skins', rm ? (skins.length ? skins : [el('<p class="note">No skins yet. Add a .rmskin package with the button at the top: skyvaint runs the skin itself, Rainmeter is not needed, and plug-ins inside packages are never run.</p>')]) : [el('<p class="note">Looking for skins…</p>')]],
-    ['Programs worth having', setup ? setup.map((x) => own(x.name, x.why || '', () => (x.installed ? el('<span class="good xs-ok">Installed</span>') : button('Get it', () => { send('setupGet', { id: x.id }); toast(`Opening the official page for ${x.name}`); }, { quiet: !x.recommended, main: !!x.recommended })))) : [el('<p class="note">Looking at what is installed…</p>')], 'Each one opens its official download page. skyvaint downloads and installs nothing by itself.'],
     ['Elsewhere', [
       own('Desktop widgets', 'Clocks, meters and apps on your desktop.', () => button('Settings, Widgets', () => app.go('settings', 'widgets'), { quiet: true, ic: 'next' })),
       own('Desktop bars', 'Your NEXUS bars, exactly as you set them up.', () => button('Settings, Bars', () => app.go('settings', 'bars'), { quiet: true, ic: 'next' })),
       own('The sky', 'Which aurora, its colours and how it moves.', () => button('Settings, Sky', () => app.go('settings', 'sky'), { quiet: true, ic: 'next' })),
       go('The classic launcher', 'The launcher of version 3, for anything that has no home here yet. A button in its corner brings you back.', 'Open it', () => send('classic', {}), { ic: 'history' }),
     ], 'These have their one home somewhere else; this only takes you there.'],
-  ], box, again);
-}
-
-// ---------------------------------------------------------------- Guide
-const ABOUT = {
-  browser: 'Tabs down the left, pinned sites above them. It brings bookmarks, history and open tabs over from your other browser. Tabs you are not looking at go to sleep to save memory.',
-  games: 'Everything you can play on this PC. Choose one and press START. The picture on the button is the account that will play; the star keeps a favourite on top. Galaxy shows the same games as planets: near the middle is what you played lately, bigger means more hours. Drag one to move it.',
-  roblox: 'What is popular right now, the servers and details of any game, sounds and models to hear and see before you use them, the whole Roblox API, and news from the developer forum.',
-  media: 'Listen to the sounds, watch the videos and look at the pictures in your folders before you use them. The soundboard puts sixteen of them on keys.',
-  lab: 'Small tools that do one thing each: easing curves, gradients, flipbooks, clean picture edges, luck and price tables, and tests for your reactions, mouse and controller.',
-  stats: 'Players in your Roblox games, hours you played and worked, trophies for what you really did, and how busy this PC is right now.',
-  work: 'Tasks, a timer, commissions and what they are worth. Also a code editor, your AI agents with their tools, and Roblox AI: questions for RoTerminal and jobs for Claude Code.',
-  console: 'PlayStation 2, GameCube and Wii discs in the emulator you already have, their memory cards, and a real terminal.',
-  extras: 'Go back to an earlier version, repair, clips, the live wallpaper, lights and what friends see on Discord.',
-  settings: 'Every change applies at once and is saved by itself. A dot beside a setting puts the usual value back.',
-};
-function guideView(box, again) {
-  header(box, 'guide', { state: 'New here? The tour shows you around while you use it. It takes about a minute.', main: button('Take the tour', () => import('../tour.js').then((t) => t.start()), { main: true, ic: 'play' }) });
-  const key = (a, what) => el(`<div class="xs-key"><span>${a.map((x) => (x.length > 2 && /[A-Z+]/.test(x[0]) ? `<kbd>${esc(x)}</kbd>` : cap(x))).join('')}</span><p>${esc(what)}</p></div>`), b = store.cfg.behavior;
-  const keys = el('<div class="xs-keys"></div>'); keys.append(key(['move'], 'Move'), key(['ok'], 'Open, start, do it'), key(['back'], 'One step back; on the menu, leave'), key(['find'], 'Find anything, from anywhere'), key(['prev', 'next'], 'The view before, the next view'), key(['menu'], 'Options for what is chosen'), key(['alt'], 'Change the account of a game'), key(['F11'], 'Full screen or window'));
-  if (b.hotkeyShow) keys.append(key([b.hotkeyShow.toUpperCase()], 'Bring skyvaint back from anywhere in Windows'));
-  sections([
-    ['The places', order().map((p) => own(NAMES[p], ABOUT[p], () => button('Take me there', () => (p === 'extras' ? f.show('fix') : app.go(p)), { quiet: true, ic: 'next' })))],
-    ['Keys and buttons', [keys], 'They change to your controller\u2019s buttons as soon as you use one.'],
-    ['When something is wrong', [
-      own('skyvaint does not look right', 'Turn on safe graphics, or go back to the version before. Your settings stay.', () => button('Fix application', () => f.show('fix'), { quiet: true, ic: 'next' })),
-      own('It does not start at all', 'Right-click the tray icon and choose Fix skyvaint utility, or start Skyvaint.exe with --fix.', () => el('<span></span>')),
-      own('It is too much, or too heavy', 'Settings, Look has softer effects, less movement and the menu as a list.', () => button('Settings, Look', () => app.go('settings', 'look'), { quiet: true, ic: 'next' })),
-    ]],
   ], box, again);
 }
 

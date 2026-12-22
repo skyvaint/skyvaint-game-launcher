@@ -68,6 +68,8 @@ public sealed partial class MainForm
         ledThread.Start();
     }
 
+    string ledSaid = ""; // the last problem written to the log
+
     void LedLoop()
     {
         OpenRgb? rgb = null;
@@ -126,13 +128,14 @@ public sealed partial class MainForm
                     }
                     rgb.SetLeds(d, px);
                 }
+                ledSaid = "";
                 lastKey = key;
                 lastSend = DateTime.Now;
                 Thread.Sleep(animated ? 33 : 200);
             }
             catch (Exception ex)
             {
-                StartupGuard.Log("LED colours: " + ex.Message);
+                if (ex.Message != ledSaid) StartupGuard.Log("LED colours: " + (ledSaid = ex.Message)); // once, not every ten seconds
                 rgb?.Dispose();
                 rgb = null;
                 retryAt = DateTime.Now.AddSeconds(10);

@@ -9,7 +9,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // ---- the bars
 export const BAR = { enabled: true, position: 'bottom', size: 52, backing: 'glass', names: true, autohide: false, magnify: true, hideFullscreen: true, align: 'center', gap: 12, radius: 22, offset: 0, idleOpacity: 100, opacity: 47, magnifyAmount: 145, glow: 100,
-  indicator: 'dot', bounce: true, alwaysNames: false, tagStyle: 'dark', group: true, visibility: 'always', fadeStyle: 'fade', fadeMs: 220, length: 0, hoverStyle: 'magnify', clickMode: 'single', launchMode: 'normal' };
+  screen: 0, freeX: 500, freeY: 500, indicator: 'dot', bounce: true, alwaysNames: false, tagStyle: 'dark', group: true, visibility: 'always', fadeStyle: 'fade', fadeMs: 220, length: 0, hoverStyle: 'magnify', clickMode: 'single', launchMode: 'normal', fx: 'none', fxSize: 1 };
 export const STARTS = {
   desktop: ['Desktop dock', 'Only on the desktop, with big icons', { visibility: 'desktop', position: 'bottom', length: 55, backing: 'glass', size: 60, hoverStyle: 'magnify' }],
   side: ['Side bar', 'On the left, tucked away until you reach for it', { visibility: 'always', position: 'left', backing: 'pill', size: 44, hoverStyle: 'lift', autohide: true }],
@@ -83,7 +83,7 @@ async function wanted() {
 export function ready() { icons(); watch('games', icons); setTimeout(wanted, 4000); }
 
 // ---- the widgets
-export const KINDS = { clock: ['Clock', 'clock'], date: ['Date', 'calendar'], calendar: ['Calendar', 'calendar'], perf: ['Performance', 'cpu'], net: ['Network', 'download'], music: ['Music', 'music'], apps: ['Grid of apps', 'layers'], icon: ['One icon', 'pin'], text: ['My own text', 'edit'], note: ['Note', 'file'], countdown: ['Countdown', 'flag'], picture: ['Picture', 'image'], rainmeter: ['Rainmeter skin', 'widget'], custom: ['My own widget', 'wand'] };
+export const KINDS = { clock: ['Clock', 'clock'], date: ['Date', 'calendar'], calendar: ['Calendar', 'calendar'], perf: ['Performance', 'cpu'], net: ['Network', 'download'], music: ['Music', 'music'], apps: ['Grid of apps', 'layers'], icon: ['One icon', 'pin'], text: ['My own text', 'edit'], note: ['Note', 'file'], countdown: ['Countdown', 'flag'], picture: ['Picture', 'image'], scene: ['My own design', 'wand'], rainmeter: ['Rainmeter skin', 'widget'], custom: ['My own widget', 'wand'] };
 // Everything that is "the look": replaced by a ready-made one, copied by "same look for all".
 export const LOOK = ['style', 'bgColor', 'bgColor2', 'bgAngle', 'bgImage', 'bgAlpha', 'radius', 'border', 'borderColor', 'font', 'weight', 'textCase', 'textSize', 'textColor', 'subColor', 'accentColor', 'textShadow', 'align', 'numFont', 'labelFont', 'labelStyle', 'marker', 'markerColor', 'texture', 'textureStrength',
   'shadow', 'shadowColor', 'shadowX', 'shadowY', 'depth', 'depthAngle', 'depthColor', 'bevel', 'tiltX', 'tiltY', 'hoverTilt', 'glare', 'rotate', 'reflect', 'opacity'];
@@ -100,9 +100,9 @@ export const LOOKS = {
 const W = () => (store.cfg.widgets ||= { items: [], locked: true });
 const moved = () => { widgets.keep(); changed('widgets'); };
 export const widgets = {
-  root: W, told: moved, keep: () => { save(); showWidgets(); }, all: () => W().items, of: (k) => W().items.find((w) => w.id === k), name: (w) => (w.kind === 'rainmeter' ? w.skinName || 'Rainmeter skin' : w.kind === 'icon' && w.apps?.[0] ? w.apps[0].name : (KINDS[w.kind] || [w.kind])[0]),
+  root: W, told: moved, keep: () => { save(); showWidgets(); }, all: () => W().items, of: (k) => W().items.find((w) => w.id === k), name: (w) => (w.kind === 'rainmeter' ? w.skinName || 'Rainmeter skin' : w.kind === 'scene' && w.name ? w.name : w.kind === 'icon' && w.apps?.[0] ? w.apps[0].name : (KINDS[w.kind] || [w.kind])[0]),
   add(kind, more = {}) {
-    const n = W().items.length, w = { id: id(), kind, enabled: true, visibility: kind === 'icon' ? 'always' : 'desktop', style: kind === 'icon' || kind === 'rainmeter' ? 'none' : 'studio', scale: 1, opacity: 1, clock24: store.cfg.behavior.clock24 !== false, apps: [], radius: kind === 'icon' ? 16 : 4, iconSize: 64, showName: true, hover: 'glow',
+    const n = W().items.length, w = { id: id(), kind, enabled: true, visibility: kind === 'icon' ? 'always' : 'desktop', style: ['icon', 'rainmeter', 'scene'].includes(kind) ? 'none' : 'studio', scale: 1, opacity: 1, clock24: store.cfg.behavior.clock24 !== false, apps: [], radius: kind === 'icon' ? 16 : 4, iconSize: 64, showName: true, hover: 'glow',
       x: Math.round(screen.availWidth - 440 - (n % 3) * 30), y: 60 + (n % 6) * 150, ...more }; W().items.push(w); moved(); return w;
   },
   copy(w) { const c = { ...clone(w), id: id(), x: (w.x || 0) + 30, y: (w.y || 0) + 30 }; W().items.push(c); moved(); return c; },

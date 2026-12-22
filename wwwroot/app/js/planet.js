@@ -5,9 +5,10 @@
 import { gather, burst, textPoints } from './orbs.js';
 import { fx } from './fx.js';
 import { sky } from './sky.js';
+import { store } from './store.js';
 
 const { sin, cos, PI, min, max, abs } = Math;
-const TILT = -9 * PI / 180;
+let TILT = -9 * PI / 180, big = 1;
 let box = null, list = [], chosen = 0, turn = 0, want = 0, raf = 0, last = 0, t = 0, geo = null, points = new WeakMap(), on = false, free = false;
 
 function build(home) {
@@ -20,11 +21,12 @@ function build(home) {
 }
 
 function measure() {
+  const own = store.own.planet; TILT = (own.tilt ?? -9) * PI / 180; big = own.size || 1;
   const W = innerWidth, H = innerHeight, r = min(H * 0.2, W * 0.118), cx = W * 0.5, cy = H * 0.485;
   geo = { cx, cy, r, wx: min(r * 2.95, W * 0.36), wy: r * 1.52, rx: r * 2.3 };
-  const s = box.style; s.setProperty('--cx', cx + 'px'); s.setProperty('--cy', cy + 'px'); s.setProperty('--r', r + 'px'); s.setProperty('--rx', geo.rx + 'px'); s.setProperty('--tilt', TILT + 'rad');
+  const s = box.style; s.setProperty('--cx', cx + 'px'); s.setProperty('--cy', cy + 'px'); s.setProperty('--r', r * big + 'px'); s.setProperty('--rx', geo.rx + 'px'); s.setProperty('--tilt', TILT + 'rad');
   for (const w of list) w._w = w.offsetWidth;
-  fx.planet({ on: true, cx, cy, r, tilt: TILT, turn: angle() });
+  fx.planet({ on: true, cx, cy, r: r * big, tilt: TILT, turn: angle() });
 }
 
 // How far the ring has turned.
@@ -36,15 +38,15 @@ function spot(i) {
   const a = PI / 2 - d * step + drift * min(1, abs(d)), x = geo.wx * cos(a), y = geo.wy * sin(a), depth = sin(a);
   // The tilt alone would carry the front word off to the right; it is brought back under the middle of the planet.
   const k = (depth + 1) / 2, X = geo.cx + x * cos(TILT) - y * sin(TILT) + geo.wy * sin(TILT) * k, Y = geo.cy + x * sin(TILT) + y * cos(TILT);
-  return { x: X, y: Y, s: (0.5 + 0.5 * k ** 1.25) * (i === chosen ? 1.1 : 1), depth, k };
+  return { x: X, y: Y, s: (0.74 + 0.26 * k ** 1.25) * (i === chosen ? 1.1 : 1), depth, k };
 }
 
 function place() {
   for (let i = 0; i < list.length; i++) {
     const w = list[i], p = spot(i);
     w.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) scale(${p.s.toFixed(3)}) translate(-50%, -.62em)`;
-    w.style.opacity = w.classList.contains('forming') ? 0 : (0.16 + 0.84 * p.k ** 1.7).toFixed(3);
-    w.style.zIndex = p.depth > -0.12 ? 6 : 1; const b = Math.round((0.6 - p.depth) * 1.3 * 4) / 4, f = b > 0 && i !== chosen ? `blur(${b}px)` : ''; if (w.style.filter !== f) w.style.filter = f;
+    w.style.opacity = w.classList.contains('forming') ? 0 : (0.46 + 0.54 * p.k ** 1.7).toFixed(3);
+    w.style.zIndex = p.depth > -0.12 ? 6 : 1; const b = Math.round((0.2 - p.depth) * 0.7 * 4) / 4, f = b > 0 && i !== chosen ? `blur(${b}px)` : ''; if (w.style.filter !== f) w.style.filter = f;
   }
   const rad = angle(); if (abs(rad - (box._rad ?? 99)) > 0.002) { box._rad = rad; fx.turn(rad); }
   if (fx.gpu) return; // the graphics card draws the planet; the rest is for the plain one
@@ -52,7 +54,9 @@ function place() {
 }
 
 function frame(now) {
-  raf = 0; if (!on) return; const dt = min(0.05, (now - last) / 1000); last = now; t += dt;
+  raf = 0; if (!on) return;
+  // 120 a second is as smooth as it gets for words; a 240 Hz screen would only do the work twice.
+  if (now - last < 6.8) { raf = requestAnimationFrame(frame); return; } const dt = min(0.05, (now - last) / 1000); last = now; t += dt;
   // Critically damped toward the chosen word, so a quick change of mind never jumps.
   if (free) { place(); raf = requestAnimationFrame(frame); return; } // spin.js turns it
   const n = list.length; let d = want - turn; d = ((d % n) + n * 1.5) % n - n / 2; turn += d * min(1, dt * 7.5); if (abs(d) < 0.0005) turn = want;
@@ -60,7 +64,7 @@ function frame(now) {
 }
 
 const where = (w) => () => { const i = list.indexOf(w); return i < 0 ? { x: -999, y: -999, s: 1 } : (({ x, y, s }) => ({ x, y: y + (w._lift || 0) * s, s }))(spot(i)); };
-function pts(w) { let p = points.get(w); if (!p) { const label = w.firstChild?.textContent || ''; p = textPoints(w, label); points.set(w, p); w._lift = 0; } return p; }
+function pts(w) { let p = points.get(w); if (!p) { const said = w.firstChild?.textContent || '', label = document.body.classList.contains('upper') ? said.toUpperCase() : said; p = textPoints(w, label); points.set(w, p); w._lift = 0; } return p; }
 
 export const planet = {
   get on() { return on; },

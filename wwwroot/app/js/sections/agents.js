@@ -1,6 +1,7 @@
 // Agents: who does the work, and with which tools. A preset is an assistant, a model, how hard it thinks, a folder, tools
 // and your standing instructions. An MCP server is a set of tools you can run yourself, from a form built from each
 // tool's own description. Servers come from Claude, Claude Code, VS Code and Cursor, or are added here by hand.
+import { setup, missing, connectClaude } from '../wizard.js';
 import { send, on } from '../host.js';
 import * as M from '../work-model.js';
 import { $, $$, el, esc, fmt, icon, menu, question, confirm, toast, button, iconButton, picker, debounce, choice, toggle } from '../ui.js';
@@ -9,7 +10,7 @@ import { sound } from '../sound.js';
 
 if (!document.querySelector('link[data-agents-css]')) document.head.append(el(`<link rel="stylesheet" data-agents-css href="${new URL('../../css/agents.css', import.meta.url).href}">`));
 
-export const AGENTS = [['claude-code', 'Claude Code', 'In a terminal, in your folder'], ['claude-app', 'Claude app', 'Your brief is copied, ready to paste'], ['vscode', 'VS Code', 'Opens the folder, with the brief copied'], ['studio', 'Roblox Studio', 'Opens Studio, with the brief copied'], ['command', 'Another program', 'Any command you type']];
+export const AGENTS = [['claude-code', 'Claude Code', 'In a terminal, in your folder'], ['codex', 'Codex', 'OpenAI\u2019s agent, in a terminal, in your folder'], ['claude-app', 'Claude app', 'Your brief is copied, ready to paste'], ['vscode', 'VS Code', 'Opens the folder, with the brief copied'], ['studio', 'Roblox Studio', 'Opens Studio, with the brief copied'], ['command', 'Another program', 'Any command you type']];
 export const MODELS = [['', 'Its own choice'], ['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2']];
 export const EFFORT = [['', 'Its own choice'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Very high'], ['max', 'Max']];
 const label = (l, v) => (l.find((x) => x[0] === v) || [v, v])[1];
@@ -27,6 +28,7 @@ function query(type, data, reply = type, wait = 20000) {
     send(type, { ...data, token });
   });
 }
+const M_servers = async () => (await query('mcp', { op: 'list', mine: mine() }, 'mcp').catch(() => ({}))).servers || servers;
 const mine = () => (M.W().mcpServers ||= []);
 const history = () => (M.W().mcpHistory ||= []);
 const srv = (name) => servers.find((x) => x.name === name);
@@ -36,7 +38,7 @@ const errorOf = (name) => live[name]?.error || srv(name)?.error || '';
 const agents = {
   async open(body, f, { server, preset, task: t } = {}) {
     box = el('<div class="ag mc"><aside class="scroll ag-l"></aside><section class="scroll ag-r"></section></div>'); body.append(box);
-    f.right.append(button('Add a server', () => editServer(null), { quiet: true, ic: 'plug' }), button('New preset', () => edit(null), { ic: 'plus' }));
+    f.right.append(button('Connect Claude', () => connectClaude(), { quiet: true, ic: 'bolt', tip: 'Install it, sign in, give it tools' }), button('Add a server', () => editServer(null), { quiet: true, ic: 'plug' }), button('New preset', () => edit(null), { ic: 'plus' }));
     if (preset) sel = { kind: 'preset', id: preset }; if (t) task = t; if (server !== undefined) sel = { kind: 'mcp', id: server };
     if (sel.kind === 'preset' && !M.find('presets', sel.id)) sel.id = (M.W().presets[0] || {}).id || '';
     left(); right();
@@ -60,6 +62,7 @@ on('mcp', (m) => {
   const was = live[m.server]?.state; live[m.server] = { ...(live[m.server] || {}), ...m, tools: m.state === 'on' ? m.tools || [] : null };
   if (m.state !== 'on') Object.assign(live[m.server], { resources: [], prompts: [] });
   if (m.state === 'on' && !m.error) delete live[m.server].error;
+  const lack = m.state === 'off' && was && was !== 'off' && missing(m.error); if (lack && box && !offered.has(lack.id)) { offered.add(lack.id); install(lack, m.server); }
   const s = srv(m.server); if (s) { s.state = m.state; s.tools = (m.tools || []).length; s.error = m.error || ''; }
   if (was !== m.state) { if (m.state === 'on') sound.play('pick'); else if (m.error && was) sound.play('error'); }
   if (m.state === 'on' && waiting[m.server]) { const w = waiting[m.server]; delete waiting[m.server]; w(); }
@@ -111,7 +114,7 @@ function preset(R) {
   const h = el(`<header class="ag-h"><div class="grow"><h2>${esc(p.name)}</h2><p class="dim">${esc(bits.join(', '))}</p></div></header>`); h.append(button('Edit', () => edit(p), { quiet: true, ic: 'edit' }), iconButton('dots', 'More', (b) => menu(b, [{ icon: 'copy', label: 'Duplicate', run: () => { const n = { ...p, id: M.id(), name: p.name + ' copy' }; w.presets.push(n); M.saveWork(); sel.id = n.id; left(); right(); } }, { icon: 'trash', label: 'Delete', danger: true, run: async () => { if (await confirm(`Delete ${p.name}?`, 'Tasks that use it simply stop using it.', 'Delete')) { w.presets = w.presets.filter((x) => x !== p); M.saveWork(); sel.id = (w.presets[0] || {}).id || ''; left(); right(); } } }], { side: 'left' })));
   const area = el('<div class="field tall brief"><textarea rows="16" spellcheck="true" aria-label="The brief"></textarea></div>'), t = $('textarea', area), fill = () => { t.value = compose(p, M.find('tasks', task)); }; fill();
   const pickTask = picker(task, [['', 'No task, just the instructions'], ...open.map((x) => [x.id, x.title])], (v) => { task = v; fill(); }, 'Task');
-  const go = el('<div class="acts2"></div>'); go.append(button(p.agent === 'claude-code' || p.agent === 'command' ? 'Start it' : p.agent === 'studio' ? 'Open Studio' : 'Copy and open', () => start(p, t.value), { main: true, ic: 'play' }), button('Only copy', () => { send('copyText', { text: t.value }); toast('Copied', 'good'); }, { quiet: true, ic: 'copy' }));
+  const go = el('<div class="acts2"></div>'); go.append(button(p.agent === 'claude-code' || p.agent === 'codex' || p.agent === 'command' ? 'Start it' : p.agent === 'studio' ? 'Open Studio' : 'Copy and open', () => start(p, t.value), { main: true, ic: 'play' }), button('Only copy', () => { send('copyText', { text: t.value }); toast('Copied', 'good'); }, { quiet: true, ic: 'copy' }));
   const tools = (p.mcp || []).map((n) => { const s = srv(n); return `<span class="mc-chip" data-s="${s ? stateOf(n) : 'bad'}"><i class="mc-dot" data-s="${s ? stateOf(n) : 'bad'}"></i>${esc(n)}${s ? '' : ' <i class="faint">not on this PC</i>'}</span>`; }).join('');
   R.append(h, el('<h3 class="sec"><span>Task</span></h3>'), pickTask, el('<h3 class="sec"><span>What it will be told</span></h3>'), area, go, ...(tools ? [el(`<div class="mc-chips"><span class="faint">Its MCP servers:</span>${tools}</div>`)] : []), el('<p class="faint" style="margin-top:.8rem">This is everything that is handed over. Change it here for this once, or edit the preset for good.</p>'));
 }
@@ -121,7 +124,7 @@ function compose(p, t) {
 }
 async function start(p, text) {
   if (task) M.startTimer({ task }); const pr = task && M.find('projects', M.find('tasks', task)?.project), m = await query('agentStart', { agent: p.agent, model: p.model, effort: p.effort, folder: p.folder || pr?.folder || '', mcp: p.mcp || [], command: p.command || '', brief: text, name: p.name }, 'agentStarted', 20000).catch((e) => ({ ok: false, text: e.message }));
-  toast(m.text || (m.ok ? 'Started' : "It didn't start"), m.ok ? 'good' : 'bad');
+  toast(m.text || (m.ok ? 'Started' : "It didn't start"), m.ok ? 'good' : 'bad', m.get ? { label: 'Connect Claude', run: () => connectClaude() } : undefined);
 }
 async function edit(p) {
   const v = await question({ title: p ? p.name : 'New preset', two: true, wide: true, fields: [{ key: 'name', label: 'Name', value: p?.name, need: true, hint: 'Roblox Luau' }, { key: 'agent', label: 'Who', type: 'select', options: AGENTS.map((a) => [a[0], a[1]]), value: p?.agent || 'claude-code' }, { key: 'model', label: 'Model', value: p?.model || '', list: MODELS.slice(1).map((m) => m[0]), hint: 'claude-opus-5-5' }, { key: 'effort', label: 'How hard it thinks', type: 'select', options: EFFORT, value: p?.effort || '' }, { key: 'folder', label: 'Folder', value: p?.folder, pick: async () => (await M.pick('folder')).path }, { key: 'mcp', label: 'Tools it may use (MCP servers, with commas)', value: (p?.mcp || []).join(', '), list: servers.map((s) => s.name) }, { key: 'command', label: 'Command, for another program', value: p?.command, full: true, hint: 'my-agent --file {brief}' }, { key: 'brief', label: 'Standing instructions', type: 'area', rows: 7, value: p?.brief, hint: 'What you would tell them every time' }] });
@@ -135,7 +138,7 @@ function connect(name, restart = false) {
 }
 function disconnect(name) { send('mcp', { op: 'close', name }); live[name] = { ...(live[name] || {}), state: 'off', tools: null, error: '' }; const s = srv(name); if (s) { s.state = 'off'; s.error = ''; } if (box) { left(); right(); } }
 async function sign(name, yes) {
-  if (yes) toast('Say yes in your browser, then come back.', '', { label: 'Open the page again', run: () => send('mcp', { op: 'signInAgain' }) }); const m = await query('mcp', { op: yes ? 'signIn' : 'signOut', name }, 'mcpAuth', yes ? 930000 : 60000).catch((e) => ({ ok: false, text: e.message })); if (m.cancelled) return;
+  if (yes) toast('Say yes in your browser. Made an account first? Then ask again.', '', { label: 'Ask me now', run: () => send('mcp', { op: 'signInAgain' }) }); const m = await query('mcp', { op: yes ? 'signIn' : 'signOut', name }, 'mcpAuth', yes ? 3630000 : 60000).catch((e) => ({ ok: false, text: e.message })); if (m.cancelled) return;
   const s = srv(name); if (s) s.signedIn = !!m.signedIn; if (m.ok) { if (live[name]) live[name].signIn = false; for (const [k, r] of Object.entries(results)) if (k.startsWith(name + '/') && r.signIn) delete results[k]; } toast(m.text, m.ok ? 'good' : 'bad'); sound.play(m.ok ? 'confirm' : 'error');
   if (yes && m.ok && stateOf(name) === 'off') connect(name); else if (box) { left(); right(); }
 }
@@ -143,6 +146,8 @@ function serverMenu(s, at) {
   const st = stateOf(s.name);
   menu(at, [st === 'off' ? { icon: 'power', label: 'Switch on', run: () => connect(s.name) } : { icon: 'stop', label: 'Switch off', run: () => disconnect(s.name) }, { icon: 'reload', label: 'Start again', run: () => connect(s.name, true) }, { icon: 'list', label: 'Its log', run: () => { sel = { kind: 'mcp', id: s.name }; tab = 'about'; tool = ''; showLog(s.name); } }, ...(s.mine ? ['-', { icon: 'edit', label: 'Edit', run: () => editServer(s.name) }, { icon: 'trash', label: 'Remove', danger: true, run: () => removeServer(s.name) }] : [])]);
 }
+// A server that needs a program this PC does not have: the installer comes up, and the server starts after it.
+const offered = new Set(), install = (g, name) => setup([g.id], { title: `${g.name} is missing`, why: `${name} runs on it. After installing, ${name} starts by itself.`, done: `Start ${name}`, then: () => connect(name, true) });
 function server(R) {
   const s = srv(sel.id), l = live[sel.id] || {}, st = stateOf(sel.id), err = errorOf(sel.id);
   if (!s) return R.append(el(`<p class="empty"><b>${listed ? 'No MCP servers on this PC yet' : 'Looking for MCP servers…'}</b>They appear here when you set one up in Claude, Claude Code, VS Code or Cursor. Nothing has to be set up twice. You can also add one here.</p>`), button('Add a server', () => editServer(null), { main: true, ic: 'plug' }));
@@ -153,7 +158,7 @@ function server(R) {
   if (s.problem) R.append(el(`<p class="mc-note warn">${icon('alert')}<span>${esc(s.problem)} Change it where it was set up (${esc(s.from)}).</span></p>`));
   const web = s.kind !== 'stdio' && !(s.headers || []).some((x) => /^authorization$/i.test(x)), want = l.signIn || Object.entries(results).some(([k, r]) => k.startsWith(s.name + '/') && r.signIn);
   if (web && (want || s.signedIn)) { const n = el(`<div class="mc-note ${want ? 'warn' : ''}">${icon(want ? 'lock' : 'user')}<span class="grow">${want ? 'This server wants to know who you are. Your browser opens its own sign-in page.' : 'You are signed in to this server.'}</span></div>`); n.append(want ? button('Sign in', () => sign(s.name, true), { ic: 'user' }) : button('Sign out', () => sign(s.name, false), { quiet: true })); R.append(n); }
-  if (err && st === 'off') { const n = el(`<div class="mc-note bad">${icon('alert')}<span class="grow sel">${esc(err)}</span></div>`); n.append(button('Start again', () => connect(s.name, true), { quiet: true, ic: 'reload' }), button('Its log', () => { tab = 'about'; showLog(s.name); }, { quiet: true, ic: 'list' })); R.append(n); }
+  if (err && st === 'off') { const n = el(`<div class="mc-note bad">${icon('alert')}<span class="grow sel">${esc(err)}</span></div>`), get = missing(err); if (get) n.append(button('Install ' + get.name, () => install(get, s.name), { ic: 'download' })); n.append(button('Start again', () => connect(s.name, true), { quiet: true, ic: 'reload' }), button('Its log', () => { tab = 'about'; showLog(s.name); }, { quiet: true, ic: 'list' })); R.append(n); }
   if (st !== 'on') {
     if (tab === 'about') return about(R, s, l);
     return R.append(el(`<div class="mc-wait">${st === 'starting' ? '<div class="mc-orbit"><i></i><i></i><i></i></div><p>Starting it and asking for its tools…</p><small class="faint">The first start of a server can take a minute while it gets ready.</small>' : `<p class="dim">${err ? 'It is not running.' : 'Switch it on to see its tools. It runs only while you use it, and stops when you leave skyvaint utility.'}</p>`}</div>`), ...(st === 'off' ? [button('Switch on', () => connect(s.name), { main: true, ic: 'power' }), button('About it', () => { tab = 'about'; right(); }, { quiet: true, ic: 'info' })] : []));
@@ -334,7 +339,8 @@ function about(R, s, l) {
 async function showLog(name) { tab = 'about'; const m = await query('mcp', { op: 'log', name }, 'mcpLog', 10000).catch(() => ({ lines: [] })); logText = (m.lines || []).join('\n'); if (box) { left(); right(); } }
 
 // ---- servers you add by hand (kept in Work; the shell gets them with every list)
-async function editServer(name) {
+export async function editServer(name) {
+  if (!box) servers = await M_servers();
   const old = name && mine().find((x) => x.name === name), mask = '••••';
   const pairs = (o, sep) => Object.keys(o || {}).map((k) => `${k}${sep}${mask}`).join('\n');
   const v = await question({ title: old ? `Edit ${old.name}` : 'Add an MCP server', text: 'A program on this PC (like npx, uvx, node or python with its arguments), or a web address. Secrets you put in its settings stay in skyvaint utility and are never shown again.', two: true, wide: true, ok: old ? 'Save' : 'Add it', fields: [
@@ -356,7 +362,7 @@ async function editServer(name) {
   const def = { name: n, type: v.kind, command: v.kind === 'stdio' ? v.command.trim() : '', args: v.kind === 'stdio' ? v.args.trim() : '', cwd: v.cwd.trim(), url: v.kind === 'stdio' ? '' : v.url.trim(), env: parse(v.env, '=', old?.env), headers: parse(v.headers, ':', old?.headers) };
   if (old) { if (stateOf(old.name) !== 'off') send('mcp', { op: 'close', name: old.name }); Object.keys(old).forEach((k) => delete old[k]); Object.assign(old, def); if (name !== n) send('mcp', { op: 'remove', name }); } else mine().push(def);
   M.saveWork(); const m = await query('mcp', { op: 'add', server: def }, 'mcp', 15000).catch(() => null); if (m?.servers) servers = m.servers;
-  sel = { kind: 'mcp', id: n }; tool = ''; tab = 'tools'; delete live[n]; if (box) { left(); right(); } toast(old ? 'Saved' : `${n} added. Switch it on to see its tools.`, 'good');
+  sel = { kind: 'mcp', id: n }; tool = ''; tab = 'tools'; delete live[n]; if (box) { left(); right(); } toast(old ? 'Saved' : box ? `${n} added. Switch it on to see its tools.` : `${n} added`, 'good'); return n;
 }
 async function removeServer(name) {
   if (!(await confirm(`Remove ${name}?`, 'Only from skyvaint utility. One-click calls that use it stay, but cannot run until it is back.', 'Remove'))) return;

@@ -6,6 +6,7 @@ import { library } from '../library.js';
 import { sound } from '../sound.js';
 import { BAR, STARTS, bars, asItem, askSite, askRoblox, widgets, KINDS, LOOKS, FONTS } from '../desk.js';
 import { $, $$, el, esc, fmt, icon, menu, question, confirm, sheet, toast, row, button, iconButton, toggle } from '../ui.js';
+import { FX, edit, newScene, topBar, tryFx } from '../scene.js';
 import { of, flip, pick, range, colour, words, go, own, file } from '../settings-parts.js';
 
 let bar = 'main', wid = '', redraw = () => {}, logo = ''; on('appIcon', (m) => { logo = m.url || logo; });
@@ -17,15 +18,15 @@ export function back(group) { if (group === 'widgets' && wid) { wid = ''; return
 export function barSections(again) {
   redraw = again; const b = bars.of(bar); bar = bars.id(b);
   for (const k in BAR) if (k !== 'enabled') b[k] ??= BAR[k]; const P = (k, std = BAR[k]) => of(b, k, std, bars.keep), tabs = el('<div class="words pickbar"></div>');
-  for (const x of bars.all()) { const t = el(`<button role="radio" aria-checked="${x === b}"><b>${esc(bars.name(x))}</b><small>${x.enabled === false || (x === bars.main() && !x.enabled) ? 'Off' : `${{ bottom: 'Bottom', top: 'Top', left: 'Left', right: 'Right' }[x.position] || 'Bottom'}${{ desktop: ', only on the desktop', apps: ', not on the desktop' }[x.visibility] || ''}`}</small></button>`); t.onclick = () => { bar = bars.id(x); sound.play('toggle'); again(); }; tabs.append(t); }
+  for (const x of bars.all()) { const t = el(`<button role="radio" aria-checked="${x === b}"><b>${esc(bars.name(x))}</b><small>${x.enabled === false || (x === bars.main() && !x.enabled) ? 'Off' : `${spotName(x)}${{ desktop: ', only on the desktop', apps: ', not on the desktop' }[x.visibility] || ''}`}</small></button>`); t.onclick = () => { bar = bars.id(x); sound.play('toggle'); again(); }; tabs.append(t); }
   const plus = el(`<button class="plus"><b>${icon('plus')} Another bar</b><small>With its own apps and look</small></button>`); plus.onclick = () => menu(plus, Object.entries(STARTS).map(([k, [n, say]]) => ({ label: n, sub: say, run: () => { bar = bars.add(k).id; again(); } }))); tabs.append(plus);
   return [
     ['', [tabs, dock(b, again), { title: 'What is on the NEXUS bars', text: 'Add, arrange and change the icons.', words: 'nexus dock apps icons shortcuts', jump: true }]],
     ['Where and when', [
       flip({ get: () => !!b.enabled, set: (v) => { b.enabled = v; bars.keep(); }, std: undefined }, 'Show this bar', '', { re: true, words: 'nexus dock' }),
-      pick(P('position'), 'Edge of the screen', '', [['bottom', 'Bottom'], ['top', 'Top'], ['left', 'Left'], ['right', 'Right']], { re: true }), pick(P('visibility'), 'Shows', 'Only on the desktop: it leaves as soon as a window is in front.', [['always', 'Always'], ['desktop', 'On the desktop'], ['apps', 'Over apps']], { re: true }),
-      flip(P('autohide'), 'Tuck itself away', 'Comes back when the pointer reaches that edge.'), flip(P('hideFullscreen'), 'Step aside for games and videos', 'Hides while something covers the whole screen.'),
-      pick(P('align'), 'Along the edge', '', [['start', 'Start'], ['center', 'Middle'], ['end', 'End']]), flip(P('group'), 'Share the edge', 'Bars on the same edge sit side by side, and shrink together when there is no room.'),
+      own('Where it sits', 'Click a spot, or drag the bar in the little screen to put it anywhere. On the desktop a free bar can be dragged too.', () => spots(b, again), { words: 'edge corner top bottom left right free anywhere position monitor screen', wide: true }), pick(P('visibility'), 'Shows', 'Only on the desktop: it leaves as soon as a window is in front.', [['always', 'Always'], ['desktop', 'On the desktop'], ['apps', 'Over apps']], { re: true }),
+      ...(free(b) ? [] : [flip(P('autohide'), 'Tuck itself away', 'Comes back when the pointer reaches that edge.')]), flip(P('hideFullscreen'), 'Step aside for games and videos', 'Hides while something covers the whole screen.'),
+      ...(screens > 1 ? [pick(P('screen'), 'Which screen', '', [[0, 'Main'], ...Array.from({ length: screens - 1 }, (_, i) => [i + 1, `Screen ${i + 2}`])], { re: true })] : []), flip(P('group'), 'Share the edge', 'Bars on the same edge sit side by side, and shrink together when there is no room.'),
       range(P('length'), 'Length', '', [0, 100, 5], (v) => (v ? `${v}% of the edge` : 'As needed')), range(P('offset'), 'Away from the edge', '', [0, 120, 4], px),
     ]],
     ['Icons', [range(P('size'), 'Size of the icons', '', [32, 96, 4], px), range(P('gap'), 'Room between them', '', [0, 48, 2], px), range(P('radius'), 'Round corners', 'At 50% they are circles. Pictures with a clear background keep their shape.', [0, 50, 2], per), range(P('idleOpacity'), 'Programs that are not open', 'Dimmer, so the open ones stand out.', [20, 100, 5], per)]],
@@ -36,7 +37,7 @@ export function barSections(again) {
     ]],
     ['Clicks', [
       pick(P('clickMode'), 'Opens with', '', [['single', 'One click'], ['double', 'Two clicks']]), pick(P('launchMode'), 'Programs open', 'One icon can have its own: click it above.', [['normal', 'Normally'], ['maximized', 'Maximised'], ['minimized', 'Minimised'], ['focus', 'Or come to the front']], { many: 3 }),
-      flip(P('bounce'), 'The icon jumps when you click it'), pick(P('indicator'), 'An open program has', '', [['dot', 'A dot'], ['bar', 'A line'], ['glow', 'A glow'], ['none', 'Nothing']]), colour(P('dotColor', ''), 'Colour of that mark'),
+      flip(P('bounce'), 'The icon jumps when you click it'), pick(P('fx'), 'An effect when you click', '', FX, { re: true, words: 'gif burst galaxy saturn' }), ...(b.fx && b.fx !== 'none' ? [...(b.fx === 'gif' ? [file(P('fxGif', ''), 'The GIF', 'Played once, over the icon.', 'image')] : []), range(P('fxSize', 1), 'Size of the effect', '', [0.4, 3, 0.1], pct), go('See it', 'It plays where the pointer is.', 'Play', () => tryFx(b), { ic: 'play' })] : []), pick(P('indicator'), 'An open program has', '', [['dot', 'A dot'], ['bar', 'A line'], ['glow', 'A glow'], ['none', 'Nothing']]), colour(P('dotColor', ''), 'Colour of that mark'),
     ]],
     ['Coming and going', [pick(P('fadeStyle'), 'It', '', [['fade', 'Fades'], ['slide', 'Slides'], ['both', 'Does both'], ['none', 'Just appears']]), range(P('fadeMs'), 'In', '', [0, 1500, 50], (v) => `${v} ms`)]],
     ['This bar', [
@@ -44,6 +45,23 @@ export function barSections(again) {
       ...(b === bars.main() ? [] : [go('Remove this bar', 'The programs on it are not touched.', 'Remove', async () => { if (await confirm(`Remove ${bars.name(b)}?`, 'Its icons and settings go with it.', 'Remove it')) { bars.drop(b); bar = 'main'; again(); } }, { danger: true })]),
     ]],
   ];
+}
+
+// Where the bar sits, on a small picture of the screen: twelve spots along the edges, or dragged anywhere.
+let screens = 1; ask('screenList').then((m) => { screens = m.n || 1; }).catch(() => {});
+const free = (b) => b.position === 'free' || b.position === 'freeV', AL = [['start', 'Start'], ['center', 'Middle'], ['end', 'End']];
+const spotName = (b) => (free(b) ? 'Anywhere' : ({ top: { start: 'Top left', end: 'Top right' }, bottom: { start: 'Bottom left', end: 'Bottom right' }, left: { start: 'Left, up', end: 'Left, down' }, right: { start: 'Right, up', end: 'Right, down' } }[b.position] || {})[b.align] || { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }[b.position] || 'Bottom');
+function spots(b, again) {
+  const box = el('<div class="spots"><div class="spots-s"><i class="spots-b"></i></div><div class="spots-a"></div></div>'), s = $('.spots-s', box), me = $('.spots-b', box), keep = () => { bars.keep(); draw(); };
+  for (const p of ['top', 'bottom', 'left', 'right']) for (const [a] of AL) { const n = el(`<button class="spot ${p} ${a}" title="${esc(spotName({ position: p, align: a }))}" aria-label="${esc(spotName({ position: p, align: a }))}"></button>`); n.onclick = () => { b.position = p; b.align = a; sound.play('pick'); keep(); again(); }; s.append(n); }
+  const draw = () => {
+    const up = ['left', 'right', 'freeV'].includes(b.position), long = Math.max(16, Math.min(92, b.length || bars.items(b).length * 4 + 6)), w = up ? 5 : long, h = up ? long : 9, x = free(b) ? b.freeX / 1000 : up ? +(b.position === 'right') : { start: 0, end: 1 }[b.align] ?? 0.5, y = free(b) ? b.freeY / 1000 : up ? { start: 0, end: 1 }[b.align] ?? 0.5 : +(b.position !== 'top');
+    me.style.cssText = `width:${w}%;height:${h}%;left:${3 + x * (94 - w)}%;top:${4 + y * (92 - h)}%`; box.classList.toggle('free', free(b)); $$('.spot', s).forEach((n) => n.classList.toggle('on', !free(b) && n.classList.contains(b.position) && n.classList.contains(b.align || 'center')));
+  };
+  let d = null; me.onpointerdown = (e) => { e.preventDefault(); me.setPointerCapture(e.pointerId); const r = s.getBoundingClientRect(), m = me.getBoundingClientRect(); d = { dx: e.clientX - m.left, dy: e.clientY - m.top, x: e.clientX, y: e.clientY, r, w: m.width, h: m.height, on: false }; };
+  me.onpointermove = (e) => { if (!d) return; if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return; if (!d.on) { d.on = true; if (!free(b)) b.position = ['left', 'right'].includes(b.position) ? 'freeV' : 'free'; } const at = (v) => { v = Math.max(0, Math.min(1, v)); for (const k of [0, 0.5, 1]) if (Math.abs(v - k) < 0.025) v = k; return Math.round(v * 1000); }; b.freeX = at((e.clientX - d.dx - d.r.left) / (d.r.width - d.w)); b.freeY = at((e.clientY - d.dy - d.r.top) / (d.r.height - d.h)); keep(); };
+  me.onpointerup = me.onpointercancel = () => { const moved = d?.on; d = null; if (moved) { sound.play('pick'); again(); } };
+  const a = $('.spots-a', box), one = (label, v) => { const n = el(`<button class="${b.position === v ? 'on' : ''}">${label}</button>`); n.onclick = () => { b.position = v; sound.play('toggle'); keep(); again(); }; return n; }; a.append(el(`<span>${esc(spotName(b))}</span>`), one('Anywhere, lying', 'free'), one('Anywhere, standing', 'freeV')); draw(); return box;
 }
 
 // The bar itself, as it looks, to put things on it: click an icon to change it, drag to move it.
@@ -86,12 +104,13 @@ let skins = null; const skinVars = {}; on('rmList', (m) => { skins = m; }); on('
 export function widgetSections(again) {
   redraw = again; const w = wid && widgets.of(wid); if (w) return editor(w, again); wid = ''; const root = widgets.root(), all = widgets.all();
   const plus = button('Add a widget', (n) => menu(n, Object.entries(KINDS).filter(([k]) => k !== 'custom').map(([k, [name, ic]]) => ({ icon: ic, label: name, run: () => create(k) }))), { ic: 'plus' });
+  const hero = el('<div class="sc-hero"><div class="grow"><h3>Make your own</h3><p>Words, pictures and GIFs from this PC or the web, your apps, shapes and meters. Put them where you like, colour them, make them move, and choose what bursts out when you click.</p></div></div>'); hero.append(button('Open the creator', () => newScene(), { main: true, ic: 'wand' }), button('Put my bar\u2019s apps on the desktop', () => loose(again), { ic: 'pin', tip: 'Each one becomes an icon you can drag anywhere' }));
   const list = el('<div class="list"></div>'); list.append(...all.map((x) => {
     const b = iconButton('dots', 'More', (n) => menu(n, [{ icon: 'copy', label: 'Make another one like it', run: () => { widgets.copy(x); } }, { icon: 'wand', label: 'Give every widget this look', run: () => { widgets.same(x); toast('They all look like this one now', 'good'); } }, '-', { icon: 'trash', label: 'Remove', danger: true, run: () => widgets.drop(x) }], { side: 'left' }));
-    return row({ title: widgets.name(x), text: `${{ desktop: 'On the desktop', always: 'Always, under your windows', notfull: 'Except over games' }[x.visibility] || 'On the desktop'}${x.kind === 'apps' ? `, ${fmt.plural((x.apps || []).length, 'app')}` : ''}`, lead: icon((KINDS[x.kind] || KINDS.custom)[1]), control: [button('Change', () => { wid = x.id; again(); }, { quiet: true }), toggle(x.enabled !== false, (v) => { x.enabled = v; widgets.keep(); }, 'Show it'), b] });
+    return row({ title: widgets.name(x), text: `${{ desktop: 'On the desktop', always: 'Always, under your windows', notfull: 'Except over games' }[x.visibility] || 'On the desktop'}${x.kind === 'apps' ? `, ${fmt.plural((x.apps || []).length, 'app')}` : ''}`, lead: icon((KINDS[x.kind] || KINDS.custom)[1]), control: [button('Change', () => { wid = x.id; again(); }, { quiet: true }), ...(x.kind === 'scene' ? [button('Design', () => edit(x, again), { ic: 'wand' })] : []), toggle(x.enabled !== false, (v) => { x.enabled = v; widgets.keep(); }, 'Show it'), b] });
   }), ...(all.length ? [] : [el('<p class="empty"><b>No widgets yet</b>A clock, how busy the PC is, what is playing, your apps as a grid. They sit on the desktop, under your windows.</p>')]), plus);
   return [
-    ['Your widgets', [list]],
+    ['', [hero]], ['Your widgets', [list]],
     ['On the desktop', [
       flip({ get: () => !root.locked, set: (v) => { root.locked = !v; widgets.keep(); }, std: false }, 'Move them around', 'Drag them anywhere, and drag a corner to resize. Switch it off again when they are right.', { words: 'unlock lock widgets drag' }), range(of(root, 'snap', 0, widgets.keep), 'Line up on a grid', '', [0, 80, 4], off(px)),
       go('Look at the desktop', '', 'Show it', () => send('window', { op: 'min' }), { ic: 'eye' }),
@@ -99,9 +118,14 @@ export function widgetSections(again) {
     ['Keep or share', [own('All of them as a code', 'One line of text with every widget and its look.', () => [button('Copy', () => { send('copyText', { text: widgets.code() }); toast('Copied', 'good'); }, { ic: 'copy' }), button('Paste one', async () => { const v = await question({ title: 'Paste a code', fields: [{ key: 'c', label: 'Code', type: 'area', hint: 'SVW1:…' }], ok: 'Add them' }); if (!v) return; const l = widgets.read(v.c); if (!l) return toast('That is not a widget code', 'bad'); for (const { id: _, ...x } of l) widgets.add(x.kind, x); toast(`${fmt.plural(l.length, 'widget')} added`, 'good'); }, { quiet: true })])]],
   ];
 }
+// Everything on the bars as loose icons, in rows from the top left, ready to be dragged.
+async function loose(again) {
+  const on = new Set(widgets.all().filter((w) => w.kind === 'icon').map((w) => w.apps?.[0]?.target || w.apps?.[0]?.gameId || w.apps?.[0]?.kind)), a = topBar().filter((x) => !on.has(x.target || x.gameId || x.kind)); if (!a.length) return toast('All of them are on the desktop already'); if (!(await confirm(`Put ${fmt.plural(a.length, 'icon')} on the desktop?`, 'They appear in rows at the top left. Drag them where you want, then switch \u201cMove them around\u201d off again.', 'Put them there', false))) return;
+  const down = Math.max(1, Math.floor((screen.availHeight - 80) / 120)); a.forEach((x, i) => widgets.root().items.push({ id: Date.now().toString(36) + i, kind: 'icon', enabled: true, visibility: 'desktop', style: 'none', scale: 1, opacity: 1, apps: [x], radius: 16, iconSize: 56, showName: true, hover: 'glow', fx: 'burst', x: 40 + Math.floor(i / down) * 110, y: 40 + (i % down) * 120 })); widgets.root().locked = false; widgets.told(); sound.play('pick'); toast('Drag them where you want them'); again();
+}
 async function create(k) {
   let more = {};
-  if (k === 'rainmeter') return addSkin();
+  if (k === 'rainmeter') return addSkin(); if (k === 'scene') return newScene();
   if (k === 'text') { const v = await question({ title: 'Your own text', text: 'Words in brackets are filled in: {time} {date} {day} {cpu} {ram} {song} {artist} {down} {up} {uptime} {battery}. A \\n starts a new line.', fields: [{ key: 't', label: 'Text', value: 'Good evening\\n{day}, {time}' }], ok: 'Add it' }); if (!v) return; more.template = v.t; }
   if (k === 'note') { const v = await question({ title: 'Note', fields: [{ key: 't', label: 'Text', type: 'area', hint: 'Ranked tonight' }], ok: 'Add it' }); if (!v) return; more.text = v.t; }
   if (k === 'countdown') { const v = await question({ title: 'Countdown', fields: [{ key: 'label', label: 'To what?', hint: 'Summer trip', need: true }, { key: 'date', label: 'When?', type: 'date', need: true, value: fmt.iso(Date.now() + 30 * 864e5) }], two: true, ok: 'Add it' }); if (!v) return; more = v; }
@@ -158,8 +182,15 @@ function shows(w, K, again) {
     case 'date': return [['What it shows', [words(K('dateFormat', ''), 'How it is written', when.date[1], 'dddd d')]]];
     case 'note': return [['What it shows', [words(K('text', ''), 'Text', '', 'Your note'), words(K('label', ''), 'Small line above', '', 'Note')]]];
     case 'countdown': return [['What it shows', [words(K('label', ''), 'To what', '', 'Summer trip'), words(K('date', ''), 'Date', 'Year, month and day: 2026-12-25', '2026-12-25')]]];
+    case 'icon': case 'apps': { const l = shows2(w, K, again); l.push(['When you click', [pick(K('fx', 'none'), 'Effect', '', FX, { re: true, words: 'gif burst galaxy saturn' }), ...(w.fx === 'gif' ? [file(K('fxGif', ''), 'The GIF', 'Played once, over the icon.', 'image')] : []), ...(w.fx && w.fx !== 'none' ? [range(K('fxSize', 1), 'Size of the effect', '', [0.4, 3, 0.1], pct), go('See it', '', 'Play', () => tryFx(w), { ic: 'play' })] : [])]]); return l; }
+    default: return shows2(w, K, again);
+  }
+}
+function shows2(w, K, again) {
+  switch (w.kind) {
     case 'icon': { const a = (w.apps ||= [])[0]; return [['What it opens', [own(a ? a.name : 'Nothing yet', a ? a.target || 'A game of yours' : '', () => [...(a ? [button('Change it', () => one(w, a, again), { quiet: true })] : []), button(a ? 'Something else' : 'Choose', (n) => adding(n, (x) => { w.apps = [x]; widgets.keep(); again(); }))]), range(K('iconSize', 64), 'Size of the icon', '', [24, 256, 2], px), flip(K('showName', true), 'Name under it'), pick(K('hover', 'glow'), 'Under the pointer it', '', [['glow', 'Glows'], ['lift', 'Lifts'], ['grow', 'Grows'], ['tilt', 'Leans'], ['none', 'Stays']]), pick(K('appDepth', 'flat'), 'Depth of the icon', '', [['flat', 'Flat'], ['shadow', 'Shadow'], ['extrude', 'Solid'], ['reflect', 'Reflection']]), pick(K('tileShape', 'none'), 'Tile behind it', '', [['none', 'None'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['square', 'Square']]), colour(K('tileColor', '#2a2626'), 'Colour of the tile')]]]; }
     case 'apps': return [['What is on it', [grid(w, again), range(K('cols', 6), 'In one line', '', [1, 16, 1], String), range(K('gridIcon', 44), 'Size of the icons', 'Each one can also have its own.', [16, 200, 2], px), range(K('gap', 0), 'Room between them', '', [0, 120, 2], px), flip(K('showName', true), 'Names under them'), colour(K('labelColor', '#f4f1ee'), 'Colour of the names'), pick(K('tileShape', 'none'), 'Tiles behind them', '', [['none', 'None'], ['rounded', 'Rounded'], ['circle', 'Circles'], ['square', 'Squares']]), colour(K('tileColor', '#2a2626'), 'Colour of the tiles'), range(K('tilePad', 8), 'Room inside a tile', '', [0, 60, 1], px), pick(K('appHover', 'grow'), 'Under the pointer they', '', [['grow', 'Grow'], ['lift', 'Lift'], ['glow', 'Glow'], ['tilt', 'Lean'], ['none', 'Stay']]), pick(K('appDepth', 'flat'), 'Depth of the icons', '', [['flat', 'Flat'], ['shadow', 'Shadow'], ['extrude', 'Solid'], ['reflect', 'Reflection']])]]];
+    case 'scene': return [['What it shows', [go(`${fmt.plural((w.layers || []).length, 'layer')}`, 'Text, pictures, apps, shapes and meters, with their colours, motion and clicks.', 'Open the creator', () => edit(w, again), { ic: 'wand' })]]];
     case 'rainmeter': return [skin(w, again)];
     default: return [];
   }

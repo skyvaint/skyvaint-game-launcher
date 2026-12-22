@@ -53,7 +53,7 @@ static class Emulators
     }
 
     // Every PS2 button and the controller input it gets (PCSX2 2.x names).
-    static readonly (string key, string input)[] PadMap =
+    internal static readonly (string key, string input)[] PadMap =
     [
         ("Up", "DPadUp"), ("Right", "DPadRight"), ("Down", "DPadDown"), ("Left", "DPadLeft"),
         ("Triangle", "FaceNorth"), ("Circle", "FaceEast"), ("Cross", "FaceSouth"), ("Square", "FaceWest"),
@@ -97,7 +97,7 @@ static class Emulators
         return dev;
     }
 
-    static List<string> SectionLines(string path, string section)
+    internal static List<string> SectionLines(string path, string section)
     {
         var res = new List<string>();
         if (!File.Exists(path)) return res;
@@ -109,6 +109,24 @@ static class Emulators
             if (inside && l != "") res.Add(l);
         }
         return res;
+    }
+
+    /// <summary>Puts these lines in place of everything in a section; the rest of the file stays as it is.</summary>
+    internal static void WriteSection(string path, string section, List<string> body)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        int start = lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        if (start < 0) { if (lines.Count > 0 && lines[^1].Trim() != "") lines.Add(""); lines.Add($"[{section}]"); start = lines.Count - 1; }
+        int end = lines.FindIndex(start + 1, l => l.TrimStart().StartsWith('['));
+        if (end < 0) end = lines.Count;
+        while (end > start + 1 && lines[end - 1].Trim() == "") end--;
+        lines.RemoveRange(start + 1, end - start - 1);
+        lines.InsertRange(start + 1, body);
+        // Whole or not at all: a half-written file would lose the emulator's settings.
+        var next = path + ".skyvaint.new";
+        File.WriteAllLines(next, lines, new UTF8Encoding(false));
+        File.Move(next, path, true);
     }
 
     static string Norm(string l) { int i = l.IndexOf('='); return i < 0 ? l.Trim() : l[..i].Trim() + " = " + l[(i + 1)..].Trim(); }

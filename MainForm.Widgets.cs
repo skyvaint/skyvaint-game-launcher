@@ -53,8 +53,11 @@ public sealed partial class MainForm
         try
         {
             var kinds = WidgetConfigs().Select(w => w["kind"]?.ToString()).ToHashSet();
-            bool wantStats = kinds.Contains("perf") || kinds.Contains("net") || kinds.Contains("text");
-            bool wantTrack = kinds.Contains("music") || kinds.Contains("text") || kinds.Contains("rainmeter");
+            // A scene asks only for what its layers show.
+            var scenes = kinds.Contains("scene") ? string.Concat(WidgetConfigs().Where(w => w["kind"]?.ToString() == "scene").Select(w => w["layers"]?.ToJsonString() ?? "")) : "";
+            bool sceneStats = scenes.Contains("{cpu}") || scenes.Contains("{ram") || scenes.Contains("\"meter\""), sceneTrack = scenes.Contains("{song}") || scenes.Contains("{artist}");
+            bool wantStats = sceneStats || kinds.Contains("perf") || kinds.Contains("net") || kinds.Contains("text");
+            bool wantTrack = sceneTrack || kinds.Contains("music") || kinds.Contains("text") || kinds.Contains("rainmeter");
             JsonObject? stats = wantStats ? SystemStats.Read() : null;
             JsonObject? track = null;
             if (wantTrack) track = await Task.Run(ReadTrack);
@@ -66,8 +69,8 @@ public sealed partial class MainForm
                 var kind = w["kind"]?.ToString();
                 // A skin keeps its own pace (its Update setting); the others get fresh numbers every second.
                 if (kind == "rainmeter") continue;
-                var d = stats != null && kind is "perf" or "net" or "text" ? (JsonObject)stats.DeepClone() : new JsonObject();
-                if (kind is "music" or "text") { d["track"] = track?.DeepClone(); d["artFile"] = TrackArtFile ?? ""; }
+                var d = stats != null && kind is "perf" or "net" or "text" or "scene" ? (JsonObject)stats.DeepClone() : new JsonObject();
+                if (kind is "music" or "text" or "scene") { d["track"] = track?.DeepClone(); d["artFile"] = TrackArtFile ?? ""; }
                 f.SetData(d);
             }
         }
@@ -93,6 +96,9 @@ public sealed partial class MainForm
                 items.Add(copy);
                 break;
             case "remove": if (w != null) items.Remove(w); break;
+            case "layerMoved" when w != null:
+                if ((w["layers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => x["id"]?.ToString() == m["layer"]?.ToString()) is { } moved) { moved["x"] = m["x"]?.DeepClone(); moved["y"] = m["y"]?.DeepClone(); }
+                break;
             case "lock": root["locked"] = !WidgetsLocked(); break;
             default: return;
         }
@@ -110,6 +116,7 @@ public sealed partial class MainForm
             case "remove":
             case "lock":
             case "scaled":
+            case "layerMoved":
             case "duplicate":
                 // Done and saved here, then the page is told if it is open: it is never woken for this.
                 EditWidget(m["type"]!.ToString(), id, m);
@@ -123,19 +130,49 @@ public sealed partial class MainForm
                 if (action.StartsWith("media:")) _ = Task.Run(async () => { await TrackCommand(action[6..]); await Task.Delay(300); BeginInvoke(() => _ = FeedWidgets()); });
                 else if (action.StartsWith("app:") && int.TryParse(action[4..], out var i))
                 {
-                    var app = (WidgetConfigs().FirstOrDefault(w => w["id"]?.ToString() == id)?["apps"] as JsonArray)?.OfType<JsonObject>().ElementAtOrDefault(i);
-                    var target = app?["target"]?.ToString() ?? "";
-                    try
-                    {
-                        if (app?["sound"]?.ToString() is { Length: > 0 } s) Send(new JsonObject { ["type"] = "playSound", ["url"] = s });
-                        if (app?["kind"]?.ToString() == "game") TrayLaunch(app["gameId"]?.ToString() ?? "");
-                        else if (app?["kind"]?.ToString() == "home") SetMode("home");
-                        else if (target != "") Detached.Start(new ProcessStartInfo(target) { UseShellExecute = true, Arguments = app?["args"]?.ToString() ?? "" });
-                        OpenedFromBar();
-                    }
-                    catch { }
+                    var wc = WidgetConfig(id);
+                    var app = (wc?["apps"] as JsonArray)?.OfType<JsonObject>().ElementAtOrDefault(i);
+                    Burst(app?["fx"]?.ToString() is { Length: > 0 } own ? app : wc);
+                    OpenWidgetApp(app);
+                }
+                else if (action.StartsWith("layer:"))
+                {
+                    var layer = (WidgetConfig(id)?["layers"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(l => l["id"]?.ToString() == action[6..]);
+                    if (layer == null) break;
+                    Burst(layer);
+                    if (layer["sound"]?.ToString() is { Length: > 0 } ls) Send(new JsonObject { ["type"] = "playSound", ["url"] = ls });
+                    var act = layer["do"]?.ToString() ?? "none";
+                    if (act is "prev" or "toggle" or "next") _ = Task.Run(async () => { await TrackCommand(act); await Task.Delay(300); BeginInvoke(() => _ = FeedWidgets()); });
+                    else if (act == "home") SetMode("home");
+                    else if (layer["app"] is JsonObject la) OpenWidgetApp(la);
                 }
                 break;
         }
+    }
+
+    /// <summary>The effect of a click, in the theme's colours unless it has its own.</summary>
+    internal void Burst(JsonObject? of)
+    {
+        var kind = of?["fx"]?.ToString() ?? "none";
+        if (kind is "" or "none") return;
+        Color Of(string key, string theme, Color std) { var h = of?[key]?.ToString() is { Length: 7 } own ? own : config?["theme"]?[theme]?.ToString(); try { return h is { Length: 7 } ? ColorTranslator.FromHtml(h) : std; } catch { return std; } }
+        float size = 1;
+        if (of?["fxSize"] is JsonValue v && v.TryGetValue<double>(out var d)) size = (float)d;
+        var gif = of?["fxGif"]?.ToString() ?? "";
+        ClickFx.Play(kind, Cursor.Position, Of("fxColor", "accent", Color.DeepSkyBlue), Of("fxColor2", "accent2", Color.MediumPurple), size, kind == "gif" ? (File.Exists(gif) ? gif : LocalImageFile(gif)) : null);
+    }
+
+    void OpenWidgetApp(JsonObject? app)
+    {
+        var target = app?["target"]?.ToString() ?? "";
+        try
+        {
+            if (app?["sound"]?.ToString() is { Length: > 0 } s) Send(new JsonObject { ["type"] = "playSound", ["url"] = s });
+            if (app?["kind"]?.ToString() == "game") TrayLaunch(app["gameId"]?.ToString() ?? "");
+            else if (app?["kind"]?.ToString() == "home") SetMode("home");
+            else if (target != "") Detached.Start(new ProcessStartInfo(target) { UseShellExecute = true, Arguments = app?["args"]?.ToString() ?? "" });
+            OpenedFromBar();
+        }
+        catch { }
     }
 }

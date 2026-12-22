@@ -11,10 +11,10 @@ import { planet } from './planet.js';
 import { scramble } from './fx.js';
 import { turning } from './spin.js';
 
-export const NAMES = { browser: 'Browser', games: 'Games', roblox: 'Roblox', media: 'Media', lab: 'Lab', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
-const SHAPE = { browser: 1, games: 2, roblox: 4, media: 3, lab: 1, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
+export const NAMES = { browser: 'Browser', games: 'Games', roblox: 'Roblox', friends: 'Friends', media: 'Media', lab: 'Lab', classes: 'Classes', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
+const SHAPE = { browser: 1, games: 2, roblox: 4, friends: 2, media: 3, lab: 1, classes: 6, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
 const orbit = () => !['list', 'row'].includes(store.own.look.menu), row = () => store.own.look.menu === 'row';
-const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', media: 'film', lab: 'wand', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
+const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', friends: 'users', media: 'film', lab: 'wand', classes: 'cap', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
 // Your own order; a place that is new since you arranged it stands behind the one it follows by default.
 const DEFAULT = Object.keys(NAMES);
 export const order = () => {
@@ -22,6 +22,10 @@ export const order = () => {
   for (const p of DEFAULT) if (!mine.includes(p)) { const before = DEFAULT.slice(0, DEFAULT.indexOf(p)).reverse().find((x) => mine.includes(x)); mine.splice(before ? mine.indexOf(before) + 1 : 0, 0, p); }
   return mine.filter((p) => has(p) && (p === 'settings' || !l.hidden.includes(p)));
 };
+
+// The second half of a double click must not land on whatever the new page has there.
+let opening = 0;
+function once() { clearTimeout(opening); const stop = (e) => { if (e.isTrusted && e.detail > 1) { e.preventDefault(); e.stopImmediatePropagation(); } }; addEventListener('click', stop, true); opening = setTimeout(() => { opening = 0; removeEventListener('click', stop, true); }, 600); }
 
 let chosen = 'games', go = () => {}, clock = 0, web = null, update = '';
 on('web', (m) => { if (m.tabs) web = m.tabs.length; paintLine(); });
@@ -40,8 +44,10 @@ const LINES = {
     return due ? `${fmt.plural(due, 'task')} for today` : open.length ? `${fmt.plural(open.length, 'task')} open` : 'Nothing planned';
   },
   roblox: () => 'Charts, servers, sounds and the whole API',
+  friends: () => 'Who is playing, and Discord',
   media: () => 'Sounds, videos and pictures, before you use them',
   lab: () => 'Small tools for making and playing',
+  classes: () => { const n = Object.keys(store.own.classes?.done || {}).length; return n ? `${fmt.plural(n, 'lesson')} done` : 'Learn Luau, one small step at a time'; },
   stats: () => 'Your games, your play, your work and this PC',
   console: () => 'Discs, memory cards and a terminal',
   extras: () => (update ? `skyvaint utility ${esc(update)} is ready` : 'Fix, clean up, clips and tools'),
@@ -72,11 +78,12 @@ export const menu = {
     const home = $('#home'), list = order(); if (!list.includes(chosen)) chosen = list[0];
     $('#words').replaceChildren(...list.map((p, i) => {
       const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${row() ? `<i class="w-t">${icon(GLYPH[p])}</i>` : ''}${NAMES[p]}<small><span></span></small></button>`);
-      // Round the planet a word under the pointer would move away from it, so there a click turns it to the front.
+      // Round the planet a word under the pointer would move away from it, so passing over one only lights it up.
       b.onpointermove = () => { if (!orbit() && chosen !== p && document.body.dataset.input === 'mouse') pick(p); };
       b.onfocus = () => { if (chosen !== p) pick(p); };
-      b.onmousedown = (e) => { if (orbit()) e.preventDefault(); }; // or the focus alone would already choose it, and the click open it
-      b.onclick = () => { if (orbit() && chosen !== p) { pick(p, false, true); b.focus({ preventScroll: true }); return; } pick(p, true); sound.play('confirm'); if (planet.on) planet.burst(i); go(p); };
+      b.onmousedown = (e) => { if (orbit()) e.preventDefault(); }; // or the focus alone would turn the ring away from under the pointer
+      b.onclick = () => { if (opening) return; once(); pick(p, true); // one click opens the word that was clicked, wherever it stands on the ring
+        sound.play('confirm'); if (planet.on) planet.burst(i); go(p); };
       return b;
     }));
     home.classList.toggle('tiles', row()); $('#lately')?.remove(); if (row()) lately(home);
@@ -88,17 +95,19 @@ export const menu = {
   },
   hide() { clearInterval(clock); planet.hide(); $('#home').hidden = true; },
 
-  action(a) {
+  action(a, e) {
     const l = order(), i = l.indexOf(chosen);
     if (orbit() && (a === 'left' || a === 'right')) a = a === 'right' ? 'down' : 'up';
     if (orbit() && (a === 'up' || a === 'down') && turning(a === 'down' ? 1 : -1, settle)) return true;
     if (row()) { const n = document.activeElement, low = n?.closest?.('#lately'); if (a === 'down' || a === 'up') { const t = a === 'down' ? $('#lately button') : $(`.word[data-p="${chosen}"]`); if (t && !!low !== (a === 'down')) { t.focus({ preventScroll: true }); sound.play('nav'); } return true; } if (low) { if (a === 'left' || a === 'right') { const s = a === 'right' ? n.nextElementSibling : n.previousElementSibling; if (s) { s.focus({ preventScroll: true }); sound.play('nav'); } return true; } if (a === 'ok') { n.click(); return true; } if (a === 'back') { $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; } } if (a === 'left' || a === 'right') a = a === 'right' ? 'down' : 'up'; }
     if (a === 'up' || a === 'down') { pick(l[(i + (a === 'down' ? 1 : -1) + l.length) % l.length]); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return true; }
     if (a === 'ok' || (a === 'right' && !orbit() && !row())) { $(`.word[data-p="${chosen}"]`)?.click(); return true; }
-    if (a === 'back') { leave(); return true; }
+    // Escape puts it in the tray; opening it again comes back here. B on a controller still asks first.
+    if (a === 'back') { if (e?.code === 'Escape' && store.cfg.behavior.escape !== 'ask') { sound.play('back'); send('setMode', { mode: 'hidden' }); } else leave(); return true; }
+    if (a === 'menu') { leave(); return true; }
     return a === 'left';
   },
-  hints: () => [['ok', 'Open'], ['find', 'Find'], ['back', 'Leave']],
+  hints: () => [['ok', 'Open'], ['find', 'Find'], ['back', store.cfg.behavior.escape === 'ask' ? 'Leave' : 'Hide'], ['menu', 'Leave']],
   side: () => [['move', 'Navigate']],
 };
 

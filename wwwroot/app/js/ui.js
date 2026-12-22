@@ -24,6 +24,8 @@ export const fmt = {
   num: (n) => new Intl.NumberFormat('en', { notation: Math.abs(n) >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(+n || 0),
   size: (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; b = +b || 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return `${b < 10 && i ? b.toFixed(1) : Math.round(b)} ${u[i]}`; },
   hours: (s) => { s = Math.round(+s || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h >= 100 ? `${h} h` : h ? `${h} h${m ? ` ${m} min` : ''}` : m ? `${m} min` : s ? 'under a minute' : '0 min'; },
+  // A time that is still running: with the seconds, so you see it count.
+  live: (s) => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ' h ' : ''}${h || m ? m + ' min ' : ''}${s % 60} s`; },
   clock: (s) => { s = Math.max(0, Math.floor(s)); const p = (n) => String(n).padStart(2, '0'); return `${Math.floor(s / 3600)}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`; },
   ago: (t) => {
     if (!t) return 'never';

@@ -7,10 +7,10 @@ const DEFAULTS = {
   profile: { name: 'Player', avatar: '' },
   theme: { accent: '#28c8ff', accent2: '#8f5bff', bg: '#020307' },
   sound: { master: 0.6, pack: 'console2k', events: {}, custom: {}, ambient: 0.35, ambientKind: 'heaven', ambientFile: '', ambientFade: 4, pitch: 0, echo: 0.15, hover: false, haptics: true },
-  behavior: { bootAnim: true, afterLaunch: 'hidden', onGameExit: 'home', closeAction: 'hidden', autostartMode: 'hidden', clock24: true, screen: 'cursor', promptAccount: true, promptOne: true, waitForGame: true, launchWait: 120, launchSettle: 2,
+  behavior: { bootAnim: true, afterLaunch: 'hidden', onGameExit: 'home', closeAction: 'hidden', escape: 'hidden', autostartMode: 'hidden', clock24: true, screen: 'cursor', promptAccount: true, promptOne: true, waitForGame: true, padInGame: false, launchWait: 120, launchSettle: 2,
     hotkeyShow: 'Ctrl+Alt+Home', hotkeyMenu: 'Ctrl+Alt+M', holdFront: true },
-  games: [], art: {}, imported: { steam: false, epic: false, roblox: false, robloxManager: false },
-  epic: { accounts: [], last: {} }, roblox: { accounts: [], selected: [], places: [], placeIdx: 0, multiInstance: true, launchDelay: 5 },
+  games: [], art: {}, imported: { steam: false, epic: false, riot: false, roblox: false, robloxManager: false },
+  epic: { accounts: [], last: {} }, riot: { accounts: [], last: {} }, roblox: { accounts: [], selected: [], places: [], placeIdx: 0, multiInstance: true, launchDelay: 5 },
   perf: { memorySaver: 'max', memoryLimit: 500, sleepHidden: true, uncapped: false, dgpu: false, smooth: true, meter: false },
   updates: { auto: true, notify: true, beta: false, skipped: '', lastSeen: '', roblox: true },
   leds: { enabled: false, mode: 'theme', color: '', color2: '', followTheme: false, brightness: 1, speed: 1, sensitivity: 1.4, whilePlaying: 'keep', playColor: '#ffffff', launchFlash: true, devices: {}, host: '127.0.0.1', port: 6742 },
@@ -20,12 +20,25 @@ const DEFAULTS = {
 const OWN = {
   v: 1,
   sky: { kind: 'boreal', palette: 'boreal', intensity: 1, speed: 1, stars: 1, glow: 1, vignette: 1, react: 0, form: true, quality: 'auto', fps: 0, sharp: false },
-  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, rest: 10, order: ['browser', 'games', 'roblox', 'media', 'lab', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
+  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, rest: 10, face: 'crystal', order: ['browser', 'games', 'roblox', 'media', 'lab', 'classes', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
   tour: { done: false },
-  boot: { kind: 'full', sound: 'built', volume: 0.8 }, start: { window: 'full' },
-  games: { filter: 'all', sort: 'mine', order: [], fav: [], hero: true, size: 1, behind: 'mine', motion: 'full', tilt: true, info: true },
-  browser: { search: 'google', home: '', newTab: 'sky', suggest: true, column: 'open', sleepAfter: 60, restore: true, pins: [], dark: 'site', scale: 1, autoplay: true, popups: 'tab', tracking: 'balanced', passwords: true, autofill: true, downloads: '', askWhere: false },
+  boot: { kind: 'full', sound: 'built', volume: 0.8, words: '', sub: '', style: 'mist' }, start: { window: 'full' },
+  games: { filter: 'all', sort: 'mine', order: [], fav: [], hero: true, size: 1, behind: 'mine', motion: 'full', tilt: true, info: true, sets: [] },
+  browser: { search: 'google', home: '', newTab: 'sky', suggest: true, look: {}, sleepAfter: 60, restore: true, pins: [], dark: 'site', scale: 1, autoplay: true, popups: 'tab', tracking: 'balanced', passwords: true, autofill: true, downloads: '', askWhere: false },
   work: { view: 'today' }, console: { view: 'discs', shell: 'powershell', size: 1 }, extras: { view: 'fix' }, settings: { group: 'look' },
+  // 4.3: the looks, the scenes and the small helpers
+  themes: { mine: [], fav: [], tints: {}, auto: 'off', day: 'glacier', night: 'midnight', dayAt: '07:00', nightAt: '19:00', pool: 'all', slot: '' },
+  back: { kind: 'off', amount: 1, speed: 1, size: 1, light: 1, places: 0.35, file: '', blur: 0, dim: 0.45, fit: 'cover' },
+  planet: { kind: 'net', ring: 'saturn', size: 1, tilt: -9, speed: 1, field: 1, dust: 1, stars: 1, comets: 1, glow: 1, lens: true },
+  mouse: { cursor: 'windows', size: 1, trail: 'off', click: 'wave', amount: 1 },
+  type: { menu: '', text: '', mono: '', weight: 'normal', space: 0, round: 1, glow: true, lines: 1, upper: false, dense: 'normal', contrast: false },
+  eyes: { dim: 0, warm: 0, color: 1, warmAt: 'off', from: '20:00', to: '07:00' },
+  launch: { kind: 'full', ending: true, sign: 'skyvaint', streaks: false, picture: false },
+  mix: { on: false, level: 0.6, sounds: {}, stop: 0 },
+  modes: { now: '', mine: [], before: null }, notes: '',
+  stream: { on: false, auto: true, names: true, money: true, friends: true },
+  alarms: { list: [], zones: ['America/New_York', 'Europe/Paris', 'Asia/Tokyo'], sound: true },
+  keys: {},
   mem: { limit: 650, onPlay: 'close', auto: true, tray: 20, gpu: 'auto' },
 };
 
@@ -41,7 +54,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export const defaults = merge(clone(DEFAULTS), { skyvaint: clone(OWN) });
 export const store = {
   features: null, // what the shell can do; null (the stand-in in a browser) means everything
-  cfg: clone(defaults), stats: {}, scan: [], running: new Set(), epic: {}, steam: {}, autostart: false, version: '', fresh: false,
+  cfg: clone(defaults), stats: {}, scan: [], running: new Set(), epic: {}, riot: {}, steam: {}, autostart: false, version: '', fresh: false,
   work: null, // the Work file, loaded when first needed
   get own() { return this.cfg.skyvaint; },
 };
@@ -70,7 +83,7 @@ export const has = (k) => !store.features || store.features.includes(k);
 
 export function load(m) {
   store.features = Array.isArray(m.features) ? m.features : null;
-  store.fresh = !m.config; store.stats = m.stats || {}; store.scan = m.scan || []; store.epic = m.epic || {}; store.steam = m.steam || {}; store.autostart = !!m.autostart; store.version = m.version || '';
+  store.fresh = !m.config; store.stats = m.stats || {}; store.scan = m.scan || []; store.epic = m.epic || {}; store.riot = m.riot || {}; store.steam = m.steam || {}; store.autostart = !!m.autostart; store.version = m.version || '';
   const cfg = merge(clone(defaults), m.config || {});
   if (m.config) for (const k of ['games']) if (Array.isArray(m.config[k])) cfg[k] = m.config[k];
   store.cfg = cfg; loaded = true;
@@ -88,9 +101,11 @@ function adopt(cfg, old) {
   if (old.fx && old.fx.introSound) o.boot.sound = 'mine';
 }
 
-on('stats', (m) => { Object.assign(store.stats, m.stats || {}); changed('stats'); });
-on('running', (m) => { store.running = new Set(m.ids || []); if (m.stats) Object.assign(store.stats, m.stats); changed('running'); });
+store.statsAt = Date.now(); // when the playtimes below were true: a running game counts on from there (library.js)
+on('stats', (m) => { Object.assign(store.stats, m.stats || {}); store.statsAt = Date.now(); if (!m.quiet) changed('stats'); });
+on('running', (m) => { store.running = new Set(m.ids || []); if (m.stats) { Object.assign(store.stats, m.stats); store.statsAt = Date.now(); } changed('running'); });
 on('scan', (m) => { store.scan = m.scan || []; changed('scan'); });
+on('riotState', (m) => { store.riot = m.riot || store.riot; changed('accounts'); });
 on('epicState', (m) => { store.epic = m.epic || store.epic; changed('accounts'); });
 on('steamState', (m) => { store.steam = m.steam || store.steam; changed('accounts'); });
 

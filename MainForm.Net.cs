@@ -17,13 +17,16 @@ public sealed partial class MainForm
 {
     static readonly (string Host, Regex Path)[] NetAllowed =
     [
-        ("apis.roblox.com", new(@"^/(toolbox-service/v1/(marketplace/\d+|items/details)|explore-api/v1/get-sort(s|-content)|search-api/omni-search|universes/v1/places/\d+/universe|game-passes/v1/universes/\d+/game-passes)$")),
-        ("games.roblox.com", new(@"^/(v1/games(/votes|/\d+/(favorites/count|servers/Public))?|v2/games/\d+/media)$")),
-        ("thumbnails.roblox.com", new(@"^/v1/(assets|games/icons|games/multiget/thumbnails|badges/icons|game-passes|users/avatar-headshot|groups/icons)$")),
-        ("badges.roblox.com", new(@"^/v1/universes/\d+/badges$")),
+        ("apis.roblox.com", new(@"^/(toolbox-service/v1/(marketplace/\d+|items/details)|explore-api/v1/get-sort(s|-content)|search-api/omni-search|universes/v1/places/\d+/universe|game-passes/v1/universes/\d+/game-passes|developer-products/v2/universes/\d+/developerproducts|virtual-events/v1/universes/\d+/virtual-events)$")),
+        ("develop.roblox.com", new(@"^/v1/universes/\d+/places$")),
+        ("games.roblox.com", new(@"^/(v1/games(/votes|/\d+/(favorites/count|servers/Public))?|v2/games/\d+/media|v2/users/\d+/(games|favorite/games))$")),
+        ("thumbnails.roblox.com", new(@"^/v1/(assets|places/gameicons|games/icons|games/multiget/thumbnails|badges/icons|game-passes|users/avatar-headshot|users/avatar|groups/icons)$")),
+        ("badges.roblox.com", new(@"^/v1/(universes|users)/\d+/badges$")),
         ("economy.roblox.com", new(@"^/v2/assets/\d+/details$")),
         ("users.roblox.com", new(@"^/v1/users/\d+$")),
-        ("groups.roblox.com", new(@"^/v1/groups/\d+$")),
+        ("groups.roblox.com", new(@"^/(v1/groups/\d+|v1/users/\d+/groups/roles)$")),
+        ("friends.roblox.com", new(@"^/v1/users/\d+/(friends|followers|followings)/count$")),
+        ("presence.roblox.com", new(@"^/v1/presence/last-online$")),
         ("devforum.roblox.com", new(@"^/(c/[a-z0-9/-]+/\d+\.json|t/\d+\.json)$")),
         ("4277980205320394.hostedstatus.com", new(@"^/1\.0/status/[0-9a-f]{24}$")),
         ("clientsettingscdn.roblox.com", new(@"^/v2/client-version/(WindowsPlayer|WindowsStudio64|MacPlayer|MacStudio)$")),

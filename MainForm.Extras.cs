@@ -45,6 +45,7 @@ public sealed partial class MainForm
 
             case "openUrl":
                 var url = Str("url");
+                if (m["outside"]?.GetValue<bool>() == true && Regex.IsMatch(url, "^https?://", RegexOptions.IgnoreCase)) { try { Detached.Other(url); } catch { } return true; }
                 if (Regex.IsMatch(url, @"^(https?|steam|com\.epicgames\.launcher|roblox|discord|parsec)://", RegexOptions.IgnoreCase))
                     try { Detached.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
                 return true;
@@ -347,6 +348,7 @@ public sealed partial class MainForm
         switch (m["type"]?.ToString())
         {
             case "open":
+                Burst(Bars().FirstOrDefault(b => b.id == (m["bar"]?.ToString() ?? "main")).bar);
                 OpenNexusItem(id, m["bar"]?.ToString() ?? "main");
                 OpenedFromBar();
                 break;
@@ -354,6 +356,22 @@ public sealed partial class MainForm
                 SetMode("home");
                 Send(new JsonObject { ["type"] = "openNexus", ["bar"] = m["bar"]?.ToString() ?? "main" });
                 break;
+            case "place":
+            {
+                // Dragged, or sent somewhere from its menu.
+                var b = Bars().FirstOrDefault(x => x.id == (m["bar"]?.ToString() ?? "main")).bar;
+                if (b == null || config == null) break;
+                b["position"] = m["to"]?.ToString() ?? "bottom";
+                if (m["align"]?.ToString() is { Length: > 0 } al) b["align"] = al;
+                if (m["x"] != null) { b["freeX"] = m["x"]!.GetValue<int>(); b["freeY"] = m["y"]!.GetValue<int>(); }
+                WriteJson(ConfigPath, config);
+                dockSigs.Clear();
+                EnsureDock();
+                PushDock(force: true);
+                LayoutGroups();
+                Send(new JsonObject { ["type"] = "barsChanged", ["nexus"] = config["nexus"]?.DeepClone() });
+                break;
+            }
             case "remove":
             case "move":
                 // Done here and saved here, then the page is told (if it is open): a change on the desktop never
@@ -608,7 +626,7 @@ public sealed partial class MainForm
     void LayoutGroups()
     {
         var sig = new System.Text.StringBuilder();
-        foreach (var edge in docks.Values.Where(d => d.Grouped).GroupBy(d => d.Edge))
+        foreach (var edge in docks.Values.Where(d => d.Grouped && !d.Free).GroupBy(d => d.ScreenName + d.Edge))
         {
             var shown = edge.Where(d => !d.Hidden).ToList();
             foreach (var d in edge.Where(d => d.Hidden)) { d.AlongStart = null; d.SizeFactor = 1; }
@@ -619,10 +637,15 @@ public sealed partial class MainForm
             var lengths = shown.Select(d => d.LengthsAt(1)).ToList();
             float total = lengths.Sum(x => x.visible) + gap * (shown.Count - 1), factor = Math.Min(1f, (span - 40) / Math.Max(1f, total));
             if (factor < 1) { lengths = shown.Select(d => d.LengthsAt(factor)).ToList(); total = lengths.Sum(x => x.visible) + gap * (shown.Count - 1); }
-            int at = (int)((span - total) / 2);
+            // Bars sent to different corners keep to them; the ones in the middle stay clear of both.
+            float Wide(string al) { float w = 0; for (int j = 0; j < shown.Count; j++) if (shown[j].Align == al) w += lengths[j].visible + gap; return w; }
+            float first = Wide("start"), last = Wide("end"), mid = Wide("center");
+            int atStart = 14, atEnd = (int)(span - 14 - last + gap), atMid = (int)Math.Clamp((span - mid + gap) / 2, 14 + first, Math.Max(14 + first, span - 14 - last - mid + gap));
             for (int i = 0; i < shown.Count; i++)
             {
                 var d = shown[i];
+                ref int at = ref atMid;
+                if (d.Align == "start") at = ref atStart; else if (d.Align == "end") at = ref atEnd;
                 int start = at - (lengths[i].window - lengths[i].visible) / 2;
                 sig.Append(d.BarId).Append(':').Append(start).Append(':').Append(factor.ToString("0.000")).Append('|');
                 if (d.AlongStart != start || Math.Abs(d.SizeFactor - factor) > 0.001f) { d.AlongStart = start; d.SizeFactor = factor; d.Relayout(); }
@@ -774,7 +797,7 @@ public sealed partial class MainForm
     {
         var text = template ?? "";
         var gameName = game?["name"]?.ToString() ?? "";
-        var platform = game?["platform"]?.ToString() switch { "epic" => "Epic Games", "steam" => "Steam", "roblox" => "Roblox", null => "", _ => "PC" };
+        var platform = game?["platform"]?.ToString() switch { "epic" => "Epic Games", "riot" => "Riot Games", "steam" => "Steam", "roblox" => "Roblox", null => "", _ => "PC" };
         string account = "";
         if (game?["platform"]?.ToString() == "epic")
             account = (config?["epic"]?["accounts"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(a => a["id"]?.ToString() == EpicCurrent())?["name"]?.ToString() ?? "";

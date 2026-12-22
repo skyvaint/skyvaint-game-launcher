@@ -81,7 +81,7 @@ public sealed partial class MainForm : Form
 
 	private Mutex? singletonMutex;
 
-	private EventWaitHandle? singletonEvent;
+	private Mutex? singletonEvent; // a mutex on purpose, see ApplyMultiInstance
 
 	private Dictionary<string, List<string>> steamOwners = new Dictionary<string, List<string>>();
 
@@ -116,6 +116,8 @@ public sealed partial class MainForm : Form
 	private const string PageUrl = "https://skyvaint.example/app/index.html";
 
 	private const int PollSeconds = 3;
+	private double playedPart;
+	private DateTime lastCount = DateTime.UtcNow;
 
 	// All of these follow DataSafety: the real folders normally, a throw-away folder for a --data test run.
 	private static readonly string DataDir = DataSafety.Roaming;
@@ -254,9 +256,12 @@ public sealed partial class MainForm : Form
 			List<string> ids = (from text in (m["ids"] as JsonArray)?.Select((JsonNode jsonNode) => jsonNode?.ToString() ?? "")
 				where text != ""
 				select text).ToList() ?? new List<string>();
-			RobloxPlay(ids, Long(m["placeId"]), PrivateServer.From(m["server"]), Str("game"), mode == "home", Long(m["followUserId"]), Str("jobId"));
+			RobloxPlay(ids, Long(m["placeId"]), OwnServer(m["server"]) ?? PrivateServer.From(m["server"]), Str("game"), mode == "home", Long(m["followUserId"]), Str("jobId"), m["closeOthers"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
 			return true;
 		}
+		case "robloxMulti":
+			_ = RobloxMulti(Str("op"), m["token"]?.DeepClone());
+			return true;
 		case "robloxCloseClients":
 		{
 			Process[] processesByName = Process.GetProcessesByName("RobloxPlayerBeta");
@@ -902,13 +907,34 @@ public sealed partial class MainForm : Form
 		}
 	}
 
-	private async Task RobloxPlay(List<string> ids, long placeId, PrivateServer? server, string gameId, bool applyAfterLaunch, long followUserId = 0, string jobId = "")
+	private async Task RobloxPlay(List<string> ids, long placeId, PrivateServer? server, string gameId, bool applyAfterLaunch, long followUserId = 0, string jobId = "", bool closeOthers = false)
 	{
+		// Never without an answer: the page is waiting, and a button that does nothing looks broken.
 		if (robloxPlaying || ids.Count == 0 || (placeId <= 0 && followUserId <= 0))
 		{
+			Send(new JsonObject { ["type"] = "robloxPlayDone", ["ok"] = false, ["error"] = robloxPlaying ? "Roblox is still starting. One moment." : ids.Count == 0 ? "Choose an account first." : "This place has no id." });
 			return;
 		}
 		robloxPlaying = true;
+		try
+		{
+			if (!await RoomForRoblox(closeOthers))
+			{
+				Send(new JsonObject { ["type"] = "robloxPlayDone", ["ok"] = false, ["blocked"] = true });
+				return;
+			}
+			await RobloxPlayAll(ids, placeId, server, gameId, applyAfterLaunch, followUserId, jobId);
+		}
+		catch (Exception ex)
+		{
+			StartupGuard.Log("Starting Roblox", ex);
+			Send(new JsonObject { ["type"] = "robloxPlayDone", ["ok"] = false, ["error"] = "Roblox didn't start: " + ex.Message });
+		}
+		finally { robloxPlaying = false; }
+	}
+
+	private async Task RobloxPlayAll(List<string> ids, long placeId, PrivateServer? server, string gameId, bool applyAfterLaunch, long followUserId, string jobId)
+	{
 		bool any = false;
 		int delay = 5;
 		int started = 0;
@@ -966,6 +992,7 @@ public sealed partial class MainForm : Form
 			["type"] = "robloxPlayDone",
 			["ok"] = any
 		});
+		robloxPlaying = false; // from here it only waits for the window, another account may start meanwhile
 		if (any && applyAfterLaunch)
 		{
 			nint window = IntPtr.Zero;
@@ -979,7 +1006,6 @@ public sealed partial class MainForm : Form
 			}
 			await AfterLaunch(window);
 		}
-		robloxPlaying = false;
 	}
 
 	private async Task<nint> WaitForRoblox(DateTime since, int need)
@@ -1002,6 +1028,12 @@ public sealed partial class MainForm : Form
 		}
 		string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs");
 		launchSkip = false;
+		var release = HoldInFront(30000);
+		try { return await WaitForRobloxInner(since, need, limit, settle, logs); } finally { release(); }
+	}
+
+	private async Task<nint> WaitForRobloxInner(DateTime since, int need, int limit, int settle, string logs)
+	{
 		Send(new JsonObject
 		{
 			["type"] = "launchWaiting",
@@ -1063,8 +1095,7 @@ public sealed partial class MainForm : Form
 		}
 		if (joined && window != IntPtr.Zero && !launchSkip)
 		{
-			Send(new JsonObject { ["type"] = "launchReady" });
-			await Task.Delay(SeqSettle(settle));
+			await HandOver(window, settle);
 		}
 		return window;
 	}
@@ -1203,7 +1234,8 @@ public sealed partial class MainForm : Form
 			}
 			long tracker = Random.Shared.NextInt64(100000000000L, 999999999999L);
 			// Joining a friend: straight into their server when Roblox says which one, otherwise follow them in.
-			string request = (code != null) ? $"request=RequestPrivateGame&browserTrackerId={tracker}&placeId={placeId}&accessCode=&linkCode={Uri.EscapeDataString(code)}"
+			string request = (server?.Access != null) ? $"request=RequestPrivateGame&browserTrackerId={tracker}&placeId={placeId}&accessCode={Uri.EscapeDataString(server.Access)}&linkCode="
+				: (code != null) ? $"request=RequestPrivateGame&browserTrackerId={tracker}&placeId={placeId}&accessCode=&linkCode={Uri.EscapeDataString(code)}"
 				: (jobId != "" && placeId > 0) ? $"request=RequestGameJob&browserTrackerId={tracker}&placeId={placeId}&gameId={Uri.EscapeDataString(jobId)}&isPlayTogetherGame=false"
 				: followUserId > 0 ? $"request=RequestFollowUser&browserTrackerId={tracker}&userId={followUserId}"
 				: $"request=RequestGame&browserTrackerId={tracker}&placeId={placeId}&isPlayTogetherGame=false";
@@ -1263,43 +1295,67 @@ public sealed partial class MainForm : Form
 		Send(reply);
 	}
 
-	private void ApplyMultiInstance()
+	// Two Roblox windows at once: a new Roblox tells the one before it to close, through a named event that both open
+	// ("ROBLOX_singletonEvent"). While something else than an event has that name, there is nothing to signal, so both stay.
+	// It has to be taken before the first Roblox starts, also the one that waits in the tray.
+	private bool MultiWanted()
 	{
-		bool want = false;
+		try { return (config?["roblox"]?["multiInstance"]?.GetValue<bool>() ?? true) && ((config?["roblox"]?["accounts"] as JsonArray)?.Count ?? 0) > 1; }
+		catch { return false; }
+	}
+
+	private static Mutex? TakeName(string name)
+	{
 		try
 		{
-			JsonNode roblox = config?["roblox"];
-			want = (roblox?["multiInstance"]?.GetValue<bool>() ?? true) && ((roblox?["accounts"] as JsonArray)?.Count ?? 0) > 1;
+			var m = new Mutex(initiallyOwned: true, name, out bool created);
+			if (created) return m;
+			m.Dispose();
 		}
-		catch
-		{
-		}
-		if (want && singletonMutex == null)
-		{
-			try
-			{
-				singletonMutex = new Mutex(initiallyOwned: true, "ROBLOX_singletonMutex");
-			}
-			catch
-			{
-			}
-			try
-			{
-				singletonEvent = new EventWaitHandle(initialState: false, EventResetMode.ManualReset, "ROBLOX_singletonEvent");
-				return;
-			}
-			catch
-			{
-				return;
-			}
-		}
-		if (!want && (singletonMutex != null || singletonEvent != null))
+		catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException or IOException) { }
+		return null; // a running Roblox has it
+	}
+
+	/// <summary>True when several Roblox windows can stay open together.</summary>
+	private bool ApplyMultiInstance()
+	{
+		if (!MultiWanted())
 		{
 			singletonMutex?.Dispose();
 			singletonEvent?.Dispose();
-			singletonMutex = null;
-			singletonEvent = null;
+			singletonMutex = singletonEvent = null;
+			return false;
 		}
+		singletonMutex ??= TakeName("ROBLOX_singletonMutex");
+		singletonEvent ??= TakeName("ROBLOX_singletonEvent");
+		return singletonEvent != null;
+	}
+
+	/// <summary>Tells the page how several Roblox at once stands. "free" closes the Roblox that is open first (the page asked).</summary>
+	private async Task RobloxMulti(string op, JsonNode? token)
+	{
+		try { if (op == "free") await RoomForRoblox(true); } catch (Exception ex) { StartupGuard.Log("Several Roblox at once", ex); }
+		var open = Process.GetProcessesByName("RobloxPlayerBeta");
+		foreach (var p in open) p.Dispose();
+		Send(new JsonObject { ["type"] = "robloxMulti", ["token"] = token, ["want"] = MultiWanted(), ["ready"] = ApplyMultiInstance(), ["open"] = open.Length });
+	}
+
+	/// <summary>Makes room for one more Roblox. False when a Roblox window from before is in the way and may not be closed.</summary>
+	private async Task<bool> RoomForRoblox(bool closeOthers)
+	{
+		if (!MultiWanted() || ApplyMultiInstance()) return true;
+		var open = Process.GetProcessesByName("RobloxPlayerBeta");
+		try
+		{
+			// Roblox waiting in the tray has no window and no game in it: that one is closed without a question.
+			bool Waiting(Process p) { try { return p.MainWindowHandle == IntPtr.Zero && (DateTime.Now - p.StartTime).TotalSeconds > 60; } catch { return false; } }
+			if (!closeOthers && !open.All(Waiting)) return false;
+			foreach (var p in open) { try { p.Kill(); } catch { } }
+		}
+		finally { foreach (var p in open) p.Dispose(); }
+		for (int i = 0; i < 20 && !ApplyMultiInstance(); i++) await Task.Delay(200);
+		StartupGuard.Log("Several Roblox at once: " + (singletonEvent != null ? "ready, after closing the Roblox that was open" : "not possible, another program holds Roblox's name"));
+		return true;
 	}
 
 	private (string? medal, List<string> folders) ClipSources()
@@ -1572,6 +1628,7 @@ public sealed partial class MainForm : Form
 		{
 			mainForm.PollGames();
 			mainForm.PollEpicSignIn();
+			mainForm.PollRiotSignIn();
 			mainForm.PollSteamSignIn();
 			mainForm.PollExtras();
 		};
@@ -1591,7 +1648,7 @@ public sealed partial class MainForm : Form
 				{
 					mainForm.BeginInvoke(delegate
 					{
-						mainForm.SetMode("home");
+						if (mainForm.TakeLinks()) mainForm.ComeForLinks(); else mainForm.SetMode("home");
 					});
 				}
 			}
@@ -1686,6 +1743,8 @@ public sealed partial class MainForm : Form
 		EnsureDock();
 		RegisterHotkeys();
 		poll.Start();
+		Task.Run(WebDefault.Follow);
+		Detached.Inside = OpenInside;
 		RefreshAutostart();
 		MoveOldShortcuts();
 		ResumeAutoTrack();
@@ -1738,6 +1797,7 @@ public sealed partial class MainForm : Form
 		coreWebView.NewWindowRequested += delegate(object? _, CoreWebView2NewWindowRequestedEventArgs e)
 		{
 			e.Handled = true;
+			OpenInside(e.Uri);
 		};
 		PrepareClips();
 		// A new build: the page files changed, but WebView2 can keep serving its cached copies of them, so an update
@@ -2036,6 +2096,8 @@ public sealed partial class MainForm : Form
 			bool quiet = quietReload;
 			quietReload = false;
 			pageReady = true;
+			menuUp = false;
+			if (!woke && !quiet) TakeLinks();
 			StartupGuard.Reached();
 			// Each part is fetched on its own: one failing (a scan, a store that isn't installed the way we expect on
 			// someone else's PC) must not stop the page from starting, or the screen stays black.
@@ -2046,6 +2108,7 @@ public sealed partial class MainForm : Form
 				["type"] = "init",
 				["config"] = config?.DeepClone(),
 				["fresh"] = startedFresh,
+				["link"] = linksWaiting.Count > 0, // started by a link: straight to it, without the opening
 				["wake"] = woke || quiet, // no opening or profile question: this isn't a new start
 				["curtain"] = curtain != null, // the page's own startup waits for "curtain", sent as it lifts (Curtain.cs)
 				["stats"] = Guarded("stats", () => Stats().DeepClone(), new JsonObject()),
@@ -2054,6 +2117,7 @@ public sealed partial class MainForm : Form
 				["mode"] = mode,
 				["autostart"] = Guarded("autostart", () => IsAutostart(), false),
 				["epic"] = Guarded<JsonNode?>("Epic", () => EpicState(), null),
+				["riot"] = Guarded<JsonNode?>("Riot", () => RiotState(), null),
 				["steam"] = Guarded<JsonNode?>("Steam", () => SteamState(), null),
 				["robloxImport"] = Guarded<JsonNode?>("Roblox import", () => RobloxImport(), null),
 				["safeGraphics"] = StartupGuard.SafeGraphics,
@@ -2080,6 +2144,9 @@ public sealed partial class MainForm : Form
 			Guarded("update checks", () => { OnPageReadyUpdates(); return true; }, false);
 			break;
 		}
+		case "statsNow": // pointed at a game: its playtime as it is now
+			Send(new JsonObject { ["type"] = "stats", ["quiet"] = true, ["stats"] = Stats().DeepClone() });
+			break;
 		case "clientError":
 			StartupGuard.Log("Page error: " + Str("text"));
 			break;
@@ -2149,6 +2216,7 @@ public sealed partial class MainForm : Form
 			break;
 		case "launchSkip":
 			launchSkip = true;
+			endingDone?.TrySetResult();
 			if (launchBusy)
 			{
 				AfterLaunch();
@@ -2171,7 +2239,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnMcpMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnMcpMessage(m) && !OnLinkMessage(m) && !OnFriendMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnRiotMessage(m) && !OnPeopleMessage(m) && !OnAlarmMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}
@@ -2185,6 +2253,7 @@ public sealed partial class MainForm : Form
 
 	private void SetMode(string m, bool notify = true)
 	{
+		bool cold = pageAsleep;
 		mode = m;
 		if (pageAsleep && m != "hidden") _ = WakePage();
 		SideForMode();
@@ -2237,12 +2306,35 @@ public sealed partial class MainForm : Form
 			Show();
 			Activate();
 			web.Focus();
-			if (appearing && FadeOn()) _ = FadeTo(1.0, 260);
+			if (appearing && FadeOn()) ComeBack(screen, cold);
 		}
 	}
 
 	int fadeToken;
 	bool holdOpacity;
+
+	/// <summary>Back from the tray: the screen goes black, the page takes its place behind it, and the black lifts where
+	/// you left off. A page that was asleep gets its time behind the black.</summary>
+	private void ComeBack(Screen screen, bool cold)
+	{
+		var black = Curtain.Return(screen, config);
+		if (black == null) { _ = FadeTo(1.0, 260); return; }
+		int token = ++fadeToken;
+		DateTime ready = DateTime.MaxValue;
+		var look = new System.Windows.Forms.Timer { Interval = 30 };
+		look.Tick += (_, _) =>
+		{
+			bool over = token != fadeToken || quitting || IsDisposed || mode == "hidden";
+			if (!over && !black.Black) return;
+			if (!over && base.Opacity < 1.0) base.Opacity = 1.0;
+			if (pageReady && ready == DateTime.MaxValue) ready = DateTime.Now;
+			if (!over && (ready == DateTime.MaxValue || (cold && (DateTime.Now - ready).TotalMilliseconds < 350)) && Curtain.Current == black) return;
+			look.Stop();
+			look.Dispose();
+			black.Finish(() => { });
+		};
+		look.Start();
+	}
 
 	bool FadeOn()
 	{
@@ -2368,6 +2460,7 @@ public sealed partial class MainForm : Form
 	private void Quit()
 	{
 		quitting = true;
+		HearMe.Stop();
 		QuietOthers(false);
 		CloseWalls(true);
 		Close();
@@ -2453,6 +2546,15 @@ public sealed partial class MainForm : Form
 					return;
 				}
 			}
+			else if (game["platform"]?.ToString() == "riot")
+			{
+				string riotError = await PrepareRiot(account);
+				if (riotError != null)
+				{
+					LaunchFailed(id, riotError, game);
+					return;
+				}
+			}
 			else if (target.StartsWith("steam://", StringComparison.OrdinalIgnoreCase))
 			{
 				string steamId = SteamAccountFor(game, account);
@@ -2524,6 +2626,14 @@ public sealed partial class MainForm : Form
 			{
 				["type"] = "epicState",
 				["epic"] = EpicState()
+			});
+		}
+		else if (game["platform"]?.ToString() == "riot")
+		{
+			Send(new JsonObject
+			{
+				["type"] = "riotState",
+				["riot"] = RiotState()
 			});
 		}
 		if (applyAfterLaunch)
@@ -2710,17 +2820,7 @@ public sealed partial class MainForm : Form
 		if (found != IntPtr.Zero && !launchSkip)
 		{
 			await SettledWindow(found, 10000);
-			// A full-screen game goes in front straight away: covering it (even for a moment) can turn it black.
-			if (CoversScreen(found))
-			{
-				holdSerial++;
-				base.TopMost = false;
-				SetForegroundWindow(found);
-			}
-			Send(new JsonObject { ["type"] = "launchReady" });
-			await Task.Delay(SeqSettle(settle));
-			base.TopMost = false;
-			SetForegroundWindow(found);
+			await HandOver(found, settle);
 		}
 		return found;
 	}
@@ -2747,7 +2847,7 @@ public sealed partial class MainForm : Form
 		string after = Behavior("afterLaunch", "hidden");
 		if (after != "stay" && after != mode)
 		{
-			if (gameWindow != IntPtr.Zero && mode == "home" && base.Visible)
+			if (gameWindow != IntPtr.Zero && mode == "home" && base.Visible && base.Opacity > 0.05)
 			{
 				if (seqActive) await SeqFadeOut(); else await FadeOut();
 			}
@@ -2756,6 +2856,7 @@ public sealed partial class MainForm : Form
 		}
 		else
 		{
+			base.Opacity = 1.0; // it stays open, behind the game
 			Send(new JsonObject
 			{
 				["type"] = "mode",
@@ -2829,10 +2930,15 @@ public sealed partial class MainForm : Form
 			where w.Item2.Any(live.Contains)
 			select w.Item1).ToHashSet();
 		TrackRunningSince(now);
+		// The time that really passed: a look can take longer than the 3 seconds between two of them. After a gap (the PC slept) only a little counts.
+		playedPart += Math.Clamp((DateTime.UtcNow - lastCount).TotalSeconds, 0, 12);
+		lastCount = DateTime.UtcNow;
+		long passed = (long)playedPart;
+		playedPart -= passed;
 		foreach (string id in now)
 		{
 			JsonObject stat = StatFor(id);
-			stat["seconds"] = (stat["seconds"]?.GetValue<long>() ?? 0) + 3;
+			stat["seconds"] = (stat["seconds"]?.GetValue<long>() ?? 0) + passed;
 			stateDirty = true;
 		}
 		if (now.SetEquals(running))
@@ -2925,6 +3031,30 @@ public sealed partial class MainForm : Form
 				reply["name"] = Path.GetFileName(iso.FileName);
 				reply["paths"] = new JsonArray(iso.FileNames.Select(f => (JsonNode)JsonValue.Create(f)).ToArray());
 			}
+			Send(reply);
+			return;
+		}
+		// Several pictures and videos at once, for the slides of the wallpaper: copied like a single one.
+		if (kind == "medias")
+		{
+			using OpenFileDialog many = new OpenFileDialog { Multiselect = true, Filter = "Pictures, GIFs and videos|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.avif;*.bmp;*.mp4;*.webm;*.m4v;*.mov" };
+			JsonArray urls = new JsonArray();
+			if (many.ShowDialog(this) == DialogResult.OK)
+			{
+				foreach (string one in many.FileNames)
+				{
+					try
+					{
+						string copy = $"slide_{Guid.NewGuid():N}{Path.GetExtension(one).ToLowerInvariant()}";
+						File.Copy(one, Path.Combine(MediaDir, copy));
+						urls.Add("https://media.skyvaint.example/" + copy);
+					}
+					catch
+					{
+					}
+				}
+			}
+			reply["urls"] = urls;
 			Send(reply);
 			return;
 		}
@@ -3052,7 +3182,7 @@ public sealed partial class MainForm : Form
 		JsonObject game = FindGame(id);
 		// The page asks who plays (Settings -> Games -> Ask which account) before an Epic or Steam game starts.
 		string platform = game?["platform"]?.ToString() ?? "";
-		int accounts = platform == "epic" ? EpicList().Count : platform == "steam" ? SteamAccounts.List().Count : 0;
+		int accounts = platform == "epic" ? EpicList().Count : platform == "riot" ? RiotList().Count : platform == "steam" ? SteamAccounts.List().Count : 0;
 		bool ask = BehaviorFlag("promptAccount", fallback: true) && accounts >= (BehaviorFlag("promptOne", fallback: true) ? 1 : 2);
 		if ((!(game?["target"]?.ToString() is "sv:roblox" or "sv:budokai") && !ask) || !pageReady)
 		{

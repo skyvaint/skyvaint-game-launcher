@@ -86,7 +86,7 @@
   };
   // Every piece of on-screen wording that can be changed in Settings → Texts.
   const TEXTS = {
-    brand: ['Brand name', 'SKYVAINT'], tag: ['Tag line', 'GAME LAUNCHER'], shelf: ['Shelf heading', 'CHOOSE YOUR GAME'],
+    brand: ['Brand name', 'SKYVAINT'], tag: ['Tag line', 'UTILITY LAUNCHER'], shelf: ['Shelf heading', 'CHOOSE YOUR GAME'],
     start: ['Start button', 'START'], launching: ['Launch screen heading', 'NOW STARTING'], ready: ['Banner label', 'READY'],
     welcome: ['Welcome line (opening)', 'WELCOME BACK'], ticker: ['Ticker filler', 'PRESS START'], status: ['Idle status', 'READY'],
   };

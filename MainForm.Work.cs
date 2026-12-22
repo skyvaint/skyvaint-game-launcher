@@ -442,6 +442,59 @@ public sealed partial class MainForm
 
     // ---------- starting an agent ----------
 
+    /// <summary>The claude command: on PATH, or where its installers put it.</summary>
+    static string? FindClaudeCode()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return OnPath("claude.exe") ?? OnPath("claude.cmd") ?? new[]
+        {
+            Path.Combine(home, ".local", "bin", "claude.exe"),
+            Path.Combine(local, "Microsoft", "WinGet", "Links", "claude.exe"),
+            Path.Combine(roaming, "npm", "claude.cmd"),
+        }.FirstOrDefault(File.Exists) ?? RunningClaudeCode();
+    }
+
+    /// <summary>A Claude Code that is running right now, wherever it was put (the Claude app brings one of its own).</summary>
+    static string? RunningClaudeCode()
+    {
+        string? found = null;
+        foreach (var p in Process.GetProcessesByName("claude"))
+            using (p)
+                try
+                {
+                    // The Claude app's own window has the same name but takes no commands.
+                    if (found == null && p.MainModule?.FileName is { } f && File.Exists(f) && !f.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) && !f.Contains("AnthropicClaude", StringComparison.OrdinalIgnoreCase)) found = f;
+                }
+                catch { }
+        return found;
+    }
+
+    /// <summary>OpenAI's codex command: on PATH, or where winget and npm put it.</summary>
+    static string? FindCodex()
+    {
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return OnPath("codex.exe") ?? OnPath("codex.cmd") ?? new[] { Path.Combine(local, "Microsoft", "WinGet", "Links", "codex.exe"), Path.Combine(roaming, "npm", "codex.cmd") }.FirstOrDefault(File.Exists);
+    }
+
+    static bool HasClaudeApp()
+    {
+        try { using var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey("claude"); return k != null; } catch { return false; }
+    }
+
+    /// <summary>Opens the Claude app with the brief written in, ready to be read and sent
+    /// (support.claude.com, "Open Claude Desktop with a link"). Returns what to tell the person.</summary>
+    static string OpenClaudeApp(string page, string brief, string folder)
+    {
+        var q = new List<string>();
+        // Windows cuts long addresses, so a long brief goes by the clipboard. It is copied either way.
+        bool fits = Uri.EscapeDataString(brief).Length <= 1600;
+        if (brief != "") Clipboard.SetText(brief);
+        if (brief != "" && fits) q.Add("q=" + Uri.EscapeDataString(brief));
+        if (folder != "") q.Add("folder=" + Uri.EscapeDataString(folder));
+        Detached.Start(new ProcessStartInfo("claude://" + page + (q.Count > 0 ? "?" + string.Join("&", q) : "")) { UseShellExecute = true });
+        return brief == "" ? "Claude is open." : fits ? "Claude is open with the brief. Read it, then send it." : "Claude is open. The brief is long, so it is on the clipboard: paste it in.";
+    }
+
     /// <summary>Opens the agent a preset names, with the brief the page showed you. Claude Code runs in a terminal
     /// in the preset's folder; without it on this PC, the brief is copied and the chosen program opened.</summary>
     void StartAgent(JsonObject m)
@@ -456,12 +509,15 @@ public sealed partial class MainForm
             {
                 case "claude-code":
                 {
-                    var claude = OnPath("claude.exe") ?? OnPath("claude.cmd") ?? OnPath("claude");
+                    var claude = FindClaudeCode();
                     if (claude == null)
                     {
+                        // No claude command: the Claude app has Claude Code in it, in its Code tab.
+                        if (HasClaudeApp()) { reply["ok"] = true; reply["text"] = OpenClaudeApp("code/new", brief, folder); break; }
                         if (brief != "") Clipboard.SetText(brief);
                         reply["ok"] = false;
-                        reply["text"] = "Claude Code is not installed on this PC (no claude command). The brief is on the clipboard.";
+                        reply["text"] = "Neither Claude Code nor the Claude app is on this PC. The brief is on the clipboard.";
+                        reply["get"] = "https://claude.com/download";
                         break;
                     }
                     var args = new List<string>();
@@ -480,12 +536,32 @@ public sealed partial class MainForm
                     reply["text"] = onClipboard ? "Claude Code is open. The brief is on the clipboard: paste it in." : "Claude Code is open with the brief.";
                     break;
                 }
-                case "claude-app":
-                    if (brief != "") Clipboard.SetText(brief);
-                    try { Detached.Start(new ProcessStartInfo("claude://") { UseShellExecute = true }); }
-                    catch { Detached.Start(new ProcessStartInfo("https://claude.ai/new") { UseShellExecute = true }); }
+                case "codex":
+                {
+                    var codex = FindCodex();
+                    if (codex == null)
+                    {
+                        if (brief != "") Clipboard.SetText(brief);
+                        reply["ok"] = false;
+                        reply["text"] = "Codex is not on this PC. The brief is on the clipboard.";
+                        break;
+                    }
+                    bool exe = codex.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                    // A brief that starts with a dash would be read as a setting, and cmd would trip over signs of its own.
+                    bool clip = brief.Length > 6000 || brief.StartsWith('-') || !exe && brief.IndexOfAny(['"', '\n', '\r', '%', '&', '|', '<', '>', '^', '!']) >= 0;
+                    if (clip && brief != "") Clipboard.SetText(brief);
+                    var words = clip || brief == "" ? "" : exe ? McpLaunch.Quote(brief) : $"\"{brief}\"";
+                    Detached.Start(new ProcessStartInfo(exe ? codex : "cmd.exe", exe ? words : $"/k \"\"{codex}\" {words}\"") { UseShellExecute = true, WorkingDirectory = folder != "" ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) });
                     reply["ok"] = true;
-                    reply["text"] = "The brief is on the clipboard: paste it into Claude.";
+                    reply["text"] = clip && brief != "" ? "Codex is open. The brief is on the clipboard: paste it in." : "Codex is open with the brief. The first time, it asks you to sign in.";
+                    break;
+                }
+                case "claude-app":
+                    reply["ok"] = true;
+                    if (HasClaudeApp()) { reply["text"] = OpenClaudeApp("claude.ai/new", brief, ""); break; }
+                    if (brief != "") Clipboard.SetText(brief);
+                    Detached.Start(new ProcessStartInfo("https://claude.ai/new") { UseShellExecute = true });
+                    reply["text"] = brief != "" ? "Claude is open in your browser. The brief is on the clipboard: paste it in." : "Claude is open in your browser.";
                     break;
                 case "vscode":
                     if (brief != "") Clipboard.SetText(brief);

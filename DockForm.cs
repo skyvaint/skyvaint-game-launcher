@@ -49,6 +49,13 @@ sealed class DockForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int? AlongStart { get; set; }
     public string Edge => position;
+    // Free: anywhere on its screen, by the share of the room left and above it (0 to 100).
+    public bool Free { get; private set; }
+    public string Align => align;
+    double freeX = 50, freeY = 50;
+    int screenNo;
+    public string ScreenName => On().DeviceName;
+    Point? dragFrom; double dragX, dragY; bool dragging;
     public bool Grouped { get; private set; }
     public bool Hidden => suppressed;
     /// <summary>How long the bar is along its edge at a given size factor.</summary>
@@ -116,9 +123,17 @@ sealed class DockForm : Form
     {
         var s = next["settings"];
         position = s?["position"]?.ToString() ?? "bottom";
+        screenNo = Clamp(Int(s?["screen"], 0), 0, 9);
+        Free = position is "free" or "freeV";
+        if (Free && !dragging)
+        {
+            freeX = Clamp(Int(s?["freeX"], 500), 0, 1000) / 10.0;
+            freeY = Clamp(Int(s?["freeY"], 500), 0, 1000) / 10.0;
+        }
+        if (Free) Face(position == "freeV");
         backing = s?["backing"]?.ToString() ?? "none";
         size = Clamp(Int(s?["size"], 52), 32, 96);
-        autohide = Bool(s?["autohide"], false);
+        autohide = !Free && Bool(s?["autohide"], false); // nothing to tuck into away from an edge
         magnify = Bool(s?["magnify"], true);
         names = Bool(s?["names"], true);
         spacing = Clamp(Int(s?["gap"], 12), 0, 48);
@@ -216,7 +231,7 @@ sealed class DockForm : Form
         gap = spacing * k;
         pad = 12 * k;
         maxS = magnify ? magnifyAmt : 1.1f;
-        v0 = 16 * k + offset * DeviceDpi / 96f; // room under the logos for the shadow and the "running" dot, plus the gap from the edge
+        v0 = 16 * k + (Free ? 0 : offset) * DeviceDpi / 96f; // room under the logos for the shadow and the "running" dot, plus the gap from the edge
         int n = Math.Max(1, items.Count);
         float grow = ic * (maxS - 1) * 2.4f;
         growPx = grow;
@@ -230,11 +245,25 @@ sealed class DockForm : Form
         L = Math.Min(L, (Vertical ? area.Height : area.Width) - 8);
     }
 
-    Rectangle Area() => (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+    /// <summary>The screen this bar is on: 0 the main one, then the others by number. One that is unplugged falls back.</summary>
+    Screen On() { var main = Screen.PrimaryScreen ?? Screen.AllScreens[0]; var rest = Screen.AllScreens.Where(x => x.DeviceName != main.DeviceName).ToArray(); return screenNo > 0 && screenNo <= rest.Length ? rest[screenNo - 1] : main; }
+    Rectangle Area() => On().WorkingArea;
+
+    /// <summary>A free bar opens towards the middle of the screen, so names and grown icons always have room.</summary>
+    void Face(bool upright) => position = upright ? (freeX < 50 ? "left" : "right") : (freeY < 50 ? "top" : "bottom");
+
+    /// <summary>The part you see (backing and icons), inside the window.</summary>
+    Rectangle Seen() { float side = lengthPct > 0 ? 4 * k : growPx / 2; return Rectangle.Round(RectUV(side, L - side, v0 - 10 * k, v0 + ic + 8 * k)); }
 
     Rectangle Target()
     {
         var a = Area();
+        if (Free)
+        {
+            var seen = Seen();
+            int x = a.Left + (int)((a.Width - seen.Width) * freeX / 100) - seen.Left, y = a.Top + (int)((a.Height - seen.Height) * freeY / 100) - seen.Top;
+            return Vertical ? new Rectangle(x, y, T, L) : new Rectangle(x, y, L, T);
+        }
         // Where along the edge: centred, or pushed to the start or end of it.
         int AlongX(int span) => AlongStart is int at ? at : align == "start" ? 8 : align == "end" ? span - L - 8 : (span - L) / 2;
         return position switch
@@ -290,9 +319,35 @@ sealed class DockForm : Form
 
     // ---------- input ----------
 
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (Free && e.Button == MouseButtons.Left) { dragFrom = Cursor.Position; dragX = freeX; dragY = freeY; }
+    }
+
+    /// <summary>A free bar goes where you drag it. Close to the middle or a side it holds on for a moment.</summary>
+    bool Drag()
+    {
+        if (dragFrom is not { } from || (MouseButtons & MouseButtons.Left) == 0) return false;
+        var p = Cursor.Position;
+        if (!dragging && Math.Abs(p.X - from.X) + Math.Abs(p.Y - from.Y) < 10 * k) return false;
+        dragging = true;
+        var a = Area();
+        var seen = Seen();
+        static double Hold(double v) { foreach (var at in new[] { 0.0, 50, 100 }) if (Math.Abs(v - at) < 1.2) return at; return Math.Clamp(v, 0, 100); }
+        freeX = Hold(dragX + (p.X - from.X) * 100.0 / Math.Max(1, a.Width - seen.Width));
+        freeY = Hold(dragY + (p.Y - from.Y) * 100.0 / Math.Max(1, a.Height - seen.Height));
+        hover = -1; mouse = null;
+        Face(Vertical);
+        Cursor = Cursors.SizeAll;
+        Place();
+        return true;
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (Drag()) return;
         mouse = ToUV(e.Location);
         outsideSince = DateTime.Now;
         var (_, _, c) = Arrange(i => i.Scale);
@@ -318,6 +373,13 @@ sealed class DockForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        dragFrom = null;
+        if (dragging)
+        {
+            dragging = false;
+            owner.OnDockMessage(new JsonObject { ["type"] = "place", ["bar"] = BarId, ["to"] = Vertical ? "freeV" : "free", ["x"] = (int)Math.Round(freeX * 10), ["y"] = (int)Math.Round(freeY * 10) });
+            return;
+        }
         if (e.Button == MouseButtons.Left && hover >= 0 && clickMode == "double")
         {
             // Double-click mode: the first click only marks the icon; a second one within 450 ms opens it.
@@ -362,6 +424,16 @@ sealed class DockForm : Form
             Add(Vertical ? "Move down" : "Move right", "move", 1);
             menu.Items.Add(new ToolStripSeparator());
         }
+        var where = new ToolStripMenuItem("Put it") { ForeColor = menu.ForeColor };
+        foreach (var (name, to, al) in new[] { ("Bottom left", "bottom", "start"), ("Bottom", "bottom", "center"), ("Bottom right", "bottom", "end"), ("Top left", "top", "start"), ("Top", "top", "center"), ("Top right", "top", "end"),
+            ("Left", "left", "center"), ("Right", "right", "center"), ("Anywhere, lying", "free", ""), ("Anywhere, standing", "freeV", "") })
+        {
+            var b = new ToolStripMenuItem(name) { ForeColor = menu.ForeColor };
+            b.Click += (_, _) => owner.OnDockMessage(new JsonObject { ["type"] = "place", ["bar"] = BarId, ["to"] = to, ["align"] = al });
+            where.DropDownItems.Add(b);
+        }
+        where.DropDown.BackColor = Color.FromArgb(18, 12, 12);
+        menu.Items.Add(where);
         Add("Manage bar…", "manage");
         if (it != null) Add("Remove from bar", "remove", null, true);
         menu.Closed += (_, _) => BeginInvoke(() => menu.Dispose());

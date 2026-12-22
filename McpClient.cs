@@ -396,8 +396,15 @@ public sealed class McpClient : IDisposable
             psi.CreateNoWindow = true; // no console window for the server
             psi.StandardInputEncoding = psi.StandardOutputEncoding = psi.StandardErrorEncoding = Utf8;
             var proc = p = new Process { StartInfo = psi, EnableRaisingEvents = true };
-            proc.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) c.Note(line); };
-            proc.Exited += (_, _) => { int code = -1; try { code = proc.ExitCode; } catch { } c.Lost(this, $"The server stopped (exit code {code}). Its log may say why."); };
+            var said = "";
+            proc.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 } line) { c.Note(line); if (line.Trim() is { Length: > 3 } l) said = l; } };
+            proc.Exited += async (_, _) =>
+            {
+                int code = -1; try { code = proc.ExitCode; } catch { }
+                await Task.Delay(200); // its last words may still be on the way
+                var last = McpSecrets.Scrub(said, d);
+                c.Lost(this, $"The server stopped (exit code {code}). " + (last == "" ? "Its log may say why." : "It said: " + (last.Length > 200 ? last[..200] + "…" : last)));
+            };
             if (!proc.Start()) throw new IOException("The server did not start.");
             ChildJob.Add(proc); // ends with Skyvaint Utility, whatever way it ends
             c.Note($"Started {Path.GetFileName(psi.FileName)}, process {proc.Id}.");
@@ -587,15 +594,36 @@ public sealed class McpClient : IDisposable
 /// <summary>Turning a definition into a process or an HTTP client.</summary>
 static class McpLaunch
 {
+    /// <summary>PATH as this program got it, plus what was installed since it started.</summary>
+    public static string FullPath()
+    {
+        string Of(EnvironmentVariableTarget t) { try { return Environment.GetEnvironmentVariable("PATH", t) ?? ""; } catch { return ""; } }
+        return string.Join(';', new[] { Of(EnvironmentVariableTarget.Process), Of(EnvironmentVariableTarget.User), Of(EnvironmentVariableTarget.Machine) }
+            .SelectMany(p => p.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Says what to install when a program is not there.</summary>
+    static FileNotFoundException Missing(string command)
+    {
+        var name = Path.GetFileNameWithoutExtension(command.Trim().Trim('"')).ToLowerInvariant();
+        var need = name switch { "npx" or "npm" or "node" => "Node.js", "uvx" or "uv" => "uv", "docker" => "Docker Desktop", "python" or "python3" or "py" => "Python", "bunx" or "bun" => "Bun", "deno" => "Deno", _ => "" };
+        return new FileNotFoundException(need == "" ? $"Could not find the program “{command}”. Is it installed, and on PATH?" : $"This server needs {need}, which is not installed on this PC. Install it, then switch the server on again.");
+    }
+
     public static ProcessStartInfo StartInfo(McpServerDef d)
     {
         if (d.Command.Trim() == "") throw new InvalidOperationException("This server has no command.");
         var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) env[e.Key.ToString()!] = e.Value?.ToString();
+        env["PATH"] = FullPath();
         foreach (var kv in d.Env) env[kv.Key] = kv.Value;
         var cwd = d.Cwd != "" && Directory.Exists(d.Cwd) ? d.Cwd : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var exe = Resolve(d.Command, env.GetValueOrDefault("PATH") ?? "", env.GetValueOrDefault("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD", cwd)
-                  ?? throw new FileNotFoundException($"Could not find the program “{d.Command}”. Is it installed, and on PATH?");
+                  ?? throw Missing(d.Command);
+        // "cmd /c npx …" would start and then only say that npx is not recognized.
+        if (Path.GetFileNameWithoutExtension(exe).Equals("cmd", StringComparison.OrdinalIgnoreCase) && d.Args.FindIndex(a => a.Equals("/c", StringComparison.OrdinalIgnoreCase)) is >= 0 and var at && at + 1 < d.Args.Count
+            && d.Args[at + 1].Trim().ToLowerInvariant() is "npx" or "npm" or "node" or "uvx" or "uv" or "docker" or "python" or "bunx" or "deno"
+            && Resolve(d.Args[at + 1], env["PATH"] ?? "", env.GetValueOrDefault("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD", cwd) == null) throw Missing(d.Args[at + 1]);
         ProcessStartInfo psi;
         var ext = Path.GetExtension(exe).ToLowerInvariant();
         if (ext is ".cmd" or ".bat")

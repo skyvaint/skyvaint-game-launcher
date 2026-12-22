@@ -41,6 +41,22 @@ public sealed partial class MainForm
                 catch (Exception ex) { Reply(new JsonObject { ["error"] = ex.Message }); }
                 return true;
 
+            case "scratch":
+                // An empty page to write in at once: Documents\skyvaint code\page N.luau. Nothing that is there is touched.
+                try
+                {
+                    var pages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "skyvaint code");
+                    Directory.CreateDirectory(pages);
+                    int n = 1;
+                    while (File.Exists(Path.Combine(pages, $"page {n}.luau"))) n++;
+                    var file = Path.Combine(pages, $"page {n}.luau");
+                    using (new FileStream(file, FileMode.CreateNew)) { }
+                    lock (codePicked) codePicked.Add(pages);
+                    Reply(new JsonObject { ["path"] = pages, ["file"] = file });
+                }
+                catch (Exception ex) { Reply(new JsonObject { ["error"] = ex.Message }); }
+                return true;
+
             case "read": case "write": case "create": case "rename": case "stat":
                 _ = Task.Run(() => CodeOp(op, m)).ContinueWith(t =>
                 {

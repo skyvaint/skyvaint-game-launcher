@@ -110,6 +110,8 @@ public static class McpAuth
         {
             var back = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/callback";
             if (scope == "") scope = string.Join(" ", ((meta["scopes_supported"] as JsonArray) ?? []).Select(x => x?.ToString()).Where(x => x != null));
+            // Without this scope some services give no way to renew, and the sign-in is gone after an hour.
+            if (scope != "" && !scope.Split(' ').Contains("offline_access") && auth["scopes_supported"] is JsonArray known && known.Any(x => x?.ToString() == "offline_access")) scope += " offline_access";
             var ask = new JsonObject { ["client_name"] = McpClient.ClientName, ["redirect_uris"] = new JsonArray(back), ["grant_types"] = new JsonArray("authorization_code", "refresh_token"), ["response_types"] = new JsonArray("code"), ["token_endpoint_auth_method"] = "none", ["application_type"] = "native" };
             if (scope != "") ask["scope"] = scope;
             using var reg = await http.PostAsync(Need("registration_endpoint"), new StringContent(ask.ToJsonString(), Encoding.UTF8, "application/json"), ct);

@@ -10,10 +10,12 @@ import { add as addAccount, manage, nameOf, picOf, about } from '../accounts.js'
 import { NAMES, order } from '../menu.js';
 import { frame, foot } from '../frame.js';
 import { bars, widgets } from '../desk.js';
-import { $, $$, el, esc, fmt, icon, face, row, button, iconButton, slider, picker, toggle, question, confirm, sheet, toast, debounce, layers } from '../ui.js';
+import { $, $$, el, esc, fmt, icon, face, row, button, iconButton, menu, slider, picker, toggle, question, confirm, sheet, toast, debounce, layers } from '../ui.js';
 import { at, of, flip, pick, range, colour, words, go, own, keys, file, line, live, sections } from '../settings-parts.js';
 import * as desk from './settings-desk.js';
-import { THEMES, COLOURS, colours } from '../themes.js';
+import { THEMES, COLOURS, colours, themeOf } from '../themes.js';
+import { followSky } from '../looks.js';
+import * as lk from './settings-look.js';
 
 const S = (p) => 'skyvaint.' + p, pct = (v) => Math.round(v * 100) + '%', mins = (v) => (v ? `${v} min` : 'Never');
 let root = null, list = null, main = null, find = null, now = 'look', offs = [], q = '', leave = null, quiet = false;
@@ -22,10 +24,12 @@ const found = (title, text, words = '') => ({ title, text, words, jump: true });
 
 // [id, name, what is in it]. An empty entry is a little space.
 const GROUPS = [
-  ['look', 'Look', 'Size, movement and the menu', look], ['sky', 'Sky', 'The auroras behind everything', skyGroup], ['start', 'Startup', 'What happens when it opens', startup], ['sound', 'Sound', 'This PC, each program, and skyvaint utility itself', soundGroup], [],
+  ['look', 'Themes', 'Every theme, and one for the time of day', lk.themeRows], ['maker', 'Theme maker', 'Your own colours', lk.makerRows], ['modes', 'Modes', 'A whole set of settings at once', lk.modeRows], ['scene', 'Scene', 'What moves behind everything', lk.sceneRows], ['planet', 'Planet', 'The world on the menu', lk.planetRows], ['sky', 'Sky', 'The auroras behind everything', skyGroup], [],
+  ['page', 'Page', 'Size, movement and the menu', look], ['type', 'Text and shape', 'Fonts, corners and light', lk.typeRows], ['mouse', 'Mouse', 'Pointer, trail and clicks', lk.mouseRows], ['keys', 'Keys', 'Your own shortcuts', lk.keyRows], [],
+  ['start', 'Start and launch', 'What happens when it opens, and when a game does', startup], ['sound', 'Sound', 'This PC, each program, and skyvaint utility itself', soundGroup], ['mix', 'Ambience', 'Rain, fire, sea and more', lk.mixRows], [],
   ['games', 'Games', 'Starting, playing and coming back', games], ['accounts', 'Accounts', 'Epic, Steam and Roblox', accountGroup], ['browser', 'Browser', 'Search, tabs, privacy and your old browser', browser], ['work', 'Work', 'Rates, goals, folders and the terminal', work], [],
   ['bars', 'Bars', 'The bars on your desktop', desk.barSections], ['widgets', 'Widgets', 'Clocks, meters and apps on your desktop', desk.widgetSections], [],
-  ['lights', 'Lights', 'Keyboard, mouse and LED strips', lightsGroup], ['memory', 'Memory', 'How much skyvaint utility may use', memory], ['system', 'System', 'You, shortcuts, updates and your data', system],
+  ['stream', 'Streamer mode', 'Hides names and amounts', lk.streamRows], ['lights', 'Lights', 'Keyboard, mouse and LED strips', lightsGroup], ['memory', 'Memory', 'How much skyvaint utility may use', memory], ['system', 'System', 'You, shortcuts, updates and your data', system],
 ];
 const shown = (g) => !g.length || g[0] !== 'browser' || has('browser'), real = GROUPS.filter((g) => g.length && shown(g)), group = (k) => real.find((g) => g[0] === k) || real[0];
 
@@ -37,19 +41,12 @@ function look() {
       pick(at(S('look.motion')), 'Movement', 'Off keeps the sky almost still and skips every transition.', [['full', 'All of it'], ['auto', 'Like Windows'], ['off', 'Off']], { words: 'animation reduce motion effects' }),
       pick(at(S('look.menu')), 'Main menu', 'Planet: the words orbit a black planet and form from points of light. Console: a row of tiles, with the games you played last below. List: the words in a column.', [['planet', 'Planet'], ['row', 'Console'], ['list', 'List']], { words: 'menu saturn orbit ring words row tiles ps4' }),
       pick(at(S('look.rest')), 'Rest', 'When nobody touches the main menu, the planet turns into a crystal clock. Any key brings the menu back.', [[0, 'Never'], [3, '3 min'], [10, '10 min'], [30, '30 min']], { words: 'screensaver clock idle crystal' }),
+      pick(at(S('look.face')), 'Its clock', '', [['crystal', 'Crystals'], ['digits', 'Big numbers'], ['hands', 'Hands'], ['words', 'In words'], ['dots', 'Sixty lights'], ['binary', 'Binary']], { words: 'clock face rest' }), go('See the clock', '', 'Rest now', () => app.rest(), { ic: 'clock' }),
       pick(at(S('look.vfx')), 'Effects', 'The planet and the light around it, the warp between places, waves where you click and the marks around buttons. Soft is lighter on the graphics card.', [['full', 'Full'], ['soft', 'Soft'], ['off', 'Off']], { words: 'vfx effects particles animation corners mesh sparks' }),
       flip(at(S('look.tube')), 'Old television', 'Fine lines and darker corners over the whole window, like a tube screen.', { words: 'crt scanlines' }),
     ]],
-    ['Mouse and hover', [
-      pick(at(S('look.hover')), 'Hover effects', 'What happens under the mouse. Buttons that only show up under the mouse always do.', [['full', 'All of them'], ['soft', 'Colour only'], ['off', 'None']], { words: 'hover mouse glow lift highlight effects' }),
-      flip({ get: () => store.own.games.tilt !== false, set: (v) => { store.own.games.tilt = v; save(); changed('games'); }, std: true }, 'Banners tilt toward the mouse', 'On the Games page. Needs Hover effects on All of them.', { words: 'tilt 3d hover' }),
-      flip(at(S('look.parallax')), 'Pictures follow the mouse', 'The big picture behind a game leans away from the mouse a little.', { words: 'parallax mouse move' }),
-    ]],
-    ['Theme', [themes(), found('Theme', Object.values(THEMES).map((t) => t.name).join(', '), 'theme colours colors palette skin dark'),
-      flip(at(S('look.themeSky')), 'The sky changes with it', 'Choosing a theme also gives the sky its colours. Off keeps the sky as it is.', { words: 'aurora palette' }),
-      go('Surprise me', 'A theme picked at random.', 'Pick one', () => { const l = Object.keys(THEMES).filter((k) => k !== store.own.look.theme); useTheme(l[Math.floor(Math.random() * l.length)]); }, { ic: 'star' })]],
     ['Every colour', [...COLOURS.map(([k, n, say]) => colour(tint(k), n, say, { words: 'colour color text ' + k })),
-      go('Put every colour back', 'Back to the theme as it comes.', 'Put back', () => { store.own.look.colors = {}; save(); changed('look'); again(); }, { ic: 'reload' })], 'A dot beside a colour means you changed it. Click the dot to put the theme\'s colour back.'],
+      go('Put every colour back', 'Back to the theme as it comes.', 'Put back', () => { store.own.look.colors = {}; save(); changed('look'); again(); }, { ic: 'reload' })], 'A dot beside a colour means you changed it. Click the dot to put the theme\'s colour back. Each theme keeps its own changes.'],
     ['The menu', [menuOrder(), found('Order of the menu', 'Move the six words, or hide the ones you do not use.', 'sort reorder hide')]],
     ['Bars, widgets and lights', [
       colour(at('theme.accent'), 'First colour', 'For the bars, the widgets and your lights.', { words: 'accent theme' }), colour(at('theme.accent2'), 'Second colour', 'For anything with two colours.', { words: 'accent theme' }),
@@ -63,25 +60,11 @@ function menuOrder() {
   const draw = () => { const l = [...o.order.filter((p) => NAMES[p]), ...Object.keys(NAMES).filter((p) => !o.order.includes(p))]; o.order = l; box.replaceChildren(...l.map((p, i) => { const off = o.hidden.includes(p); return row({ title: NAMES[p], text: off ? 'Not in the menu. Ctrl+K still opens it.' : '', cls: off ? 'slim dimmed' : 'slim', control: [iconButton('up', 'Higher', () => { if (i) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; put(); } }), iconButton('down', 'Lower', () => { if (i < l.length - 1) { [l[i + 1], l[i]] = [l[i], l[i + 1]]; put(); } }), p === 'settings' ? el('<span class="gapper"></span>') : toggle(!off, (v) => { o.hidden = v ? o.hidden.filter((x) => x !== p) : [...o.hidden, p]; put(); }, `Show ${NAMES[p]}`)] }); })); };
   draw(); return box;
 }
-// Themes: a row of swatches, each with its four main colours.
-function themes() {
-  const box = el('<div class="words themes" role="radiogroup" aria-label="Theme"></div>'), now0 = store.own.look.theme;
-  for (const [k, t] of Object.entries(THEMES)) {
-    const c = t.c, b = el(`<button role="radio" data-v="${k}" aria-checked="${k === now0}" style="--a:${c.accent};--h:${c.heading};--p:${c.panel}"><span class="sw4">${[c.bg, c.panel, c.accent, c.heading, c.extra].map((x) => `<i style="background:${esc(x)}"></i>`).join('')}</span><b>${esc(t.name)}</b></button>`);
-    b.onclick = () => useTheme(k); box.append(b);
-  }
-  return box;
-}
-function useTheme(k) {
-  const o = store.own, t = THEMES[k]; if (!t) return; o.look.theme = k; o.look.colors = {}; if (o.look.themeSky !== false) { o.sky.palette = t.sky; if (t.kind) o.sky.kind = t.kind; else if (o.sky.kind === 'void') o.sky.kind = 'boreal'; }
-  save(); changed('look', 'sky'); followSky(); sound.play('toggle'); again();
-}
 // One colour of the page: the theme's, or yours on top of it.
 function tint(k) {
-  const o = store.own.look, theme = () => (THEMES[o.theme] || THEMES.aurora).c[k];
+  const o = store.own.look, theme = () => (themeOf(o.theme) || THEMES.aurora).c[k];
   return { get: () => colours(o)[k], std: theme(), set: (v) => { const l = (o.colors ||= {}); if (!v || v === theme()) delete l[k]; else l[k] = v; save(); changed('look'); } };
 }
-function followSky() { if (!store.own.look.follow) return; const c = (PALETTES[store.own.sky.palette] || {}).colors || store.own.sky.mine; if (!c) return; store.cfg.theme.accent = c[0]; store.cfg.theme.accent2 = c[1] || c[0]; save(); changed('theme'); }
 
 function skyGroup() {
   const o = store.own.sky, pal = () => PALETTES[o.palette] || PALETTES.boreal, mine = () => (o.mine ||= [store.cfg.theme.accent, store.cfg.theme.accent2, store.cfg.theme.accent2]);
@@ -99,7 +82,7 @@ function skyGroup() {
     ]],
     ['Quality', [
       pick(at(S('sky.quality')), 'Detail', 'Automatic lowers it by itself when frames come late.', [['auto', 'Automatic'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], { words: 'graphics performance lag' }),
-      pick(at(S('sky.fps')), 'Frames', 'Fewer frames use less of the graphics card.', [[0, 'Like the screen'], [120, '120'], [60, '60'], [30, '30']], { words: 'fps hertz refresh' }), flip(at(S('sky.sharp')), 'Full sharpness', 'Draws every pixel of a 4K screen. Needs a strong graphics card.'),
+      pick(at(S('sky.fps')), 'Frames', 'Fewer frames use less of the graphics card.', [[0, 'By itself, up to 120'], [999, 'Like the screen'], [60, '60'], [30, '30']], { words: 'fps hertz refresh' }), flip(at(S('sky.sharp')), 'Full sharpness', 'Draws every pixel of a 4K screen. Needs a strong graphics card.'),
     ]],
     ['See it', [go('Only the sky', 'Hides everything else until you press a key or click.', 'Show it', alone, { ic: 'eye' })]],
   ];
@@ -120,7 +103,7 @@ function lightsGroup() {
     ['Your lights', [flip(A('enabled'), 'Lights follow skyvaint utility', 'Anything OpenRGB can reach: many keyboards, mice, headsets, fans, memory and LED strips with a USB controller.', { words: 'rgb led openrgb keyboard mouse strip' }), status]],
     ['Effect', [
       pick(A('mode'), 'Effect', '', EFFECTS, { re: true, words: 'rgb effect rainbow breathe music' }),
-      ...(one && mode !== 'fire' ? [flip(A('followTheme'), 'Use your colours from Look', 'The first and second colours under Look → Bars, widgets and lights.', { re: true })] : []),
+      ...(one && mode !== 'fire' ? [flip(A('followTheme'), 'Use your colours from Look', 'The first and second colours under Page → Bars, widgets and lights.', { re: true })] : []),
       ...(one && mode !== 'fire' && !l.followTheme ? [colour(A('color'), two ? 'First colour' : 'Colour'), ...(two ? [colour(A('color2'), 'Second colour')] : [])] : []),
       range(A('brightness'), 'Brightness', '', [0.05, 1, 0.05], pct), range(A('speed'), 'Speed', 'For the effects that move.', [0.1, 4, 0.1], pct),
       ...(mode === 'music' ? [range(A('sensitivity'), 'Sensitivity', 'Higher lights up more at the same volume. It only measures how loud the PC plays, nothing is recorded.', [0.3, 4, 0.1], (v) => v.toFixed(1) + '×')] : []),
@@ -145,6 +128,16 @@ function startup() {
       ...(o.sound === 'mine' ? [file(at('fx.introSound', 'boot'), 'Your sound file', 'Fades out as the menu settles.', 'audio', { off: 'Use the one from 3.x' })] : []), range(at(S('boot.volume'), 'boot'), 'Its volume', '', [0, 1, 0.05], pct),
       go('Play it now', '', 'Play', async () => { const { boot } = await import('../boot.js'); app.home(); setTimeout(() => { $('#home').hidden = true; document.body.classList.add('cold'); boot(o.kind === 'off' ? 'full' : o.kind, () => { document.body.classList.remove('cold'); import('../menu.js').then((m) => m.menu.show(true)); foot(); }); }, 650); }, { ic: 'play' }),
     ]],
+    ['Its words', [
+      words(at(S('boot.words'), 'boot'), 'The word', 'Shown as the auroras come up.', 'SKYVAINT'), words(at(S('boot.sub'), 'boot'), 'Under it', 'A minus sign alone leaves it out.', 'UTILITY'),
+      pick(at(S('boot.style'), 'boot'), 'How it comes', '', [['mist', 'Out of mist'], ['rise', 'Rising'], ['type', 'Typed'], ['drop', 'Falling'], ['turn', 'Turning'], ['glitch', 'Broken signal']], { words: 'boot text animation' }),
+    ]],
+    ['When a game starts', [
+      pick(at(S('launch.kind'), 'launch'), 'The way in', 'Full: Saturn, the dive, and lights around the game. Quick: the same, faster. Plain: only the name.', [['full', 'Full'], ['short', 'Quick'], ['plain', 'Plain']], { words: 'launch transition saturn orbs' }),
+      flip(at(S('launch.ending'), 'launch'), 'The ending', 'When the game is ready more lights come in, everything goes black, the word shows and it fades into the game. Off goes straight to the game.', { words: 'launch transition black fade name orbs' }), words(at(S('launch.sign'), 'launch'), 'The word at the end', 'Empty shows none.', 'skyvaint'),
+      flip(at(S('launch.streaks'), 'launch'), 'Streaks of light in the dive', ''), flip(at(S('launch.picture'), 'launch'), 'The game\'s banner behind it', ''),
+      go('See it', 'Plays with no game behind it.', 'Play', () => import('../launch.js').then((m) => m.rehearse()), { ic: 'play' }),
+    ]],
     ['With Windows', [
       pick({ get: () => (store.autostart ? (store.cfg.behavior.autostartMode === 'home' ? 'home' : 'hidden') : 'off'), set: (v) => { store.autostart = v !== 'off'; if (v !== 'off') set('behavior.autostartMode', v); send('setAutostart', { on: store.autostart }); } }, 'Start with Windows', 'In the tray it only keeps the bars, widgets and shortcuts running, with the page closed.', [['off', 'No'], ['hidden', 'In the tray'], ['home', 'Open']], { words: 'autostart boot login' }),
     ]],
@@ -158,11 +151,20 @@ function startup() {
 // ---- sound: the real volume of this PC, the device it comes out of, and every program by itself
 const EVENTS = { nav: ['Moving', 'nav'], confirm: ['Choosing', 'confirm'], back: ['Going back', 'back'], toggle: ['Switching', 'toggle'], open: ['Opening', 'open'], pick: ['Picking', 'pick'], star: ['Something is ready', 'star'], error: ['Something went wrong', 'error'], launch: ['Starting a game', 'launch'] };
 let heard = null; on('audio', (m) => { heard = m; });
+// Your own microphone, back in your headphones (HearMe.cs). Off at every start; only the volume and the microphone are kept.
+let hear = { on: false, error: '' }; on('hear', (m) => { const was = `${hear.on}|${hear.error}`; hear = m; if (root && now === 'sound' && was !== `${m.on}|${m.error}`) again(); });
+function hearRow() {
+  const o = (store.cfg.sound.hear ||= { level: 1, mic: '' }), go = (yes) => { send('audio', { op: 'hear', on: yes, id: o.mic, level: o.level }); if (yes) for (const ms of [900, 3000, 8000]) setTimeout(() => send('audio', { op: 'hear' }), ms); };
+  return own('Hear yourself', hear.error || (hear.on ? 'You hear your microphone now, also while you play. Nothing is recorded or sent.' : 'Plays your microphone back to you, live. Use headphones, or it echoes.'), () => {
+    const mics = heard?.mic?.devices || [], l = [toggle(!!hear.on, (v) => { hear = { on: v, error: '' }; go(v); again(); }, 'Hear yourself')]; if (hear.on) l.unshift(slider(o.level, (v) => { o.level = v; save(); send('audio', { op: 'hear', level: v }); }, { min: 0, max: 2, step: 0.05, label: 'How loud you hear yourself' }), picker(o.mic, [['', 'The microphone Windows uses'], ...mics.map((x) => [x.id, x.name])], (v) => { o.mic = v; save(); go(true); }, 'Which microphone')); return l;
+  }, { words: 'monitor sidetone microphone mic listen echo loopback headset' });
+}
 function soundGroup() {
+  if (!quiet) send('audio', { op: 'hear' });
   const tell = (op, d) => send('audio', { op, ...d }); if (!quiet) { tell('watch', { on: true }); leave = () => tell('watch', { on: false }); }
   const pack = sound.engine ? Object.entries(sound.engine.PACKS).map(([k, p]) => [k, p.name]) : [[store.cfg.sound.pack, 'Loading']]; if (!sound.engine) sound.ready().then(() => root && now === 'sound' && !q && again());
   return [
-    ['This PC', [pcSound(tell), found('Volume of this PC', 'The same one as in the taskbar.', 'sound louder quieter mute'), found('What sound plays through', 'Headphones, speakers or a screen.', 'output device'), found('Microphone', 'Its volume, mute and device.', 'input device')]],
+    ['This PC', [pcSound(tell), hearRow(), found('Volume of this PC', 'The same one as in the taskbar.', 'sound louder quieter mute'), found('What sound plays through', 'Headphones, speakers or a screen.', 'output device'), found('Microphone', 'Its volume, mute and device.', 'input device')]],
     ['Each program', [mixer(tell), found('Volume of one program', 'A mixer with everything that is playing.', 'mixer app game spotify discord')], 'Only programs that are playing, or have played since they opened.'],
     ['skyvaint utility itself', [
       range(at('sound.master'), 'Volume', 'skyvaint Utility\'s own sounds. The PC volume above is separate.', [0, 1, 0.05], pct), pick(at('sound.pack'), 'Set of sounds', '', pack, { many: 2, then: () => { sound.apply(); sound.play('confirm'); } }),
@@ -228,13 +230,25 @@ function accountGroup() {
     const box = el('<div class="list"></div>'), l = accounts[kind](); box.append(...(l.length ? l.map((a) => { const b = iconButton('dots', 'Options', (n) => manage(kind, a, n)), r = row({ title: nameOf[kind](a), text: about[kind](a), cls: 'slim', lead: face({ name: nameOf[kind](a), img: picOf[kind](a) }), control: b }); r.oncontextmenu = () => manage(kind, a, b); return r; }) : [el(`<p class="empty">${esc(hint)}</p>`)]));
     const what = `Add ${/^[AE]/.test(name) ? 'an' : 'a'} ${name} account`; box.append(button(what, (n) => addAccount[kind](n), { ic: 'plus', quiet: true })); return [name, [box, found(what, hint, 'sign in login switch')]];
   };
-  return [part('epic', 'Epic', 'Save each Epic account once. After that a game starts as whoever you choose.'), part('steam', 'Steam', 'Steam remembers these itself. Sign in once with "Remember me" ticked.'), part('roblox', 'Roblox', 'Each account keeps its own sign-in, so switching never signs you out.')];
+  return [part('epic', 'Epic', 'Save each Epic account once. After that a game starts as whoever you choose.'), part('riot', 'Riot', 'Save each Riot account once, signed in with "Stay signed in" ticked. After that VALORANT or League starts as whoever you choose.'), part('steam', 'Steam', 'Steam remembers these itself. Sign in once with "Remember me" ticked.'), part('roblox', 'Roblox', 'Each account keeps its own sign-in, so switching never signs you out.')];
 }
 
+// skyvaint as the browser Windows uses. What it says is what Windows says, asked again whenever you come back to this window.
+const links = { m: null, bad: false };
+function everyLink() {
+  const say = () => { const m = links.m; return !m ? (links.bad ? 'Windows did not answer.' : 'A link you click in another program opens skyvaint utility on the whole screen, in its Browser.') : m.mine ? 'A link you click in any program opens here, on the whole screen, in the Browser.' : `A link you click in another program opens skyvaint utility on the whole screen, in its Browser.${m.now ? ` Now they go to ${m.now}.` : ''}`; };
+  return own('Open every link here', say, () => {
+    const b = button('Choose it in Windows', () => run('set'), { ic: 'globe' }), more = iconButton('dots', 'More', (n) => menu(n, [{ icon: 'gear', label: 'All default apps', sub: 'To give links to another browser', run: () => run('other') }, { icon: 'x', label: 'Take skyvaint off Windows\u2019 list', off: !links.m?.listed || links.m?.mine, run: () => run('remove') }], { side: 'left' }));
+    const draw = () => { const m = links.m, r = b.closest('.row'), t = [...(r?.querySelectorAll('.sub') || [])][0]; if (t) t.textContent = say(); b.innerHTML = m?.mine ? `${icon('check')}<span>Links open here</span>` : `${icon('globe')}<span>Choose it in Windows</span>`; };
+    const run = async (op) => { const m = await ask('webDefault', { op }, { wait: 8000 }).catch(() => null); links.bad = !m; if (op !== 'state' && m && !m.ok) toast(m.error, 'bad'); else if (op === 'remove' && m) toast('Off the list', 'good'); if (m) { if (links.m && !links.m.mine && m.mine) { sound.play('star'); toast('Links open in skyvaint utility now', 'good'); } links.m = m; } draw(); };
+    if (!quiet) { setTimeout(() => run('state')); const back = () => { if (!b.isConnected) return removeEventListener('focus', back); run('state'); }; setTimeout(() => addEventListener('focus', back), 500); } return [b, more];
+  }, { words: 'default browser standard main windows http links chrome edge opera' });
+}
 function browser() {
   const o = store.own.browser, B = (k) => at(S('browser.' + k), 'browser'), m = () => import('./browser.js');
   const engines = { google: 'Google', duckduckgo: 'DuckDuckGo', bing: 'Bing', brave: 'Brave Search', startpage: 'Startpage', ecosia: 'Ecosia' };
   return [
+    ['Links from other programs', [everyLink()], 'Windows lets only you choose this, on its own page: press Set default at the top there. Changing back works the same way.'],
     ['Coming from another browser', [go('Bring your things over', 'Bookmarks, history, open tabs and the search engine from Opera, Chrome, Edge, Brave, Vivaldi or Firefox. Your old browser stays as it is.', 'Choose', async () => (await m()).bring(), { ic: 'import', words: 'import opera chrome edge firefox passwords bookmarks' })]],
     ['Searching', [
       pick({ get: () => (engines[o.search] ? o.search : 'own'), set: (v) => set(S('browser.search'), v === 'own' ? (String(o.search).includes('%s') ? o.search : 'https://example.com/search?q=%s') : v, 'browser'), std: 'google' }, 'Search with', '', [...Object.entries(engines), ['own', 'Another one']], { re: true }),
@@ -242,7 +256,7 @@ function browser() {
     ]],
     ['Tabs', [
       pick(B('newTab'), 'A new tab shows', '', [['sky', 'Your pins, over the sky'], ['home', 'A page of mine']], { re: true }), ...(o.newTab === 'home' ? [words(B('home'), 'That page', '', 'https://')] : []),
-      flip(B('restore'), 'Open last time\'s tabs', 'They only load when you go to them.'), pick(B('column'), 'The column of tabs', '', [['open', 'With names'], ['icons', 'Icons only'], ['none', 'Hidden']]), pick(B('sleepAfter'), 'Let unused tabs sleep after', 'A sleeping tab uses almost no memory and wakes where you left it.', [[10, '10 minutes'], [30, '30 minutes'], [60, 'An hour'], [180, '3 hours'], [0, 'Never']], { words: 'memory ram suspend' }),
+      flip(B('restore'), 'Open last time\'s tabs', 'They only load when you go to them.'), go('How it looks', 'Tabs on top or at the side, the bookmarks bar, colours, and the new tab page.', 'Customise', () => app.go('browser', 'look'), { ic: 'wand', words: 'theme colour color bookmarks bar tabs top left opera background' }), pick(B('sleepAfter'), 'Let unused tabs sleep after', 'A sleeping tab uses almost no memory and wakes where you left it.', [[10, '10 minutes'], [30, '30 minutes'], [60, 'An hour'], [180, '3 hours'], [0, 'Never']], { words: 'memory ram suspend' }),
     ]],
     ['Pages', [
       pick(B('dark'), 'Dark pages', 'Asks every site for its dark version.', [['site', 'Like Windows'], ['dark', 'Always'], ['light', 'Never']]), range(B('scale'), 'Size of pages', 'For sites where you never changed it.', [0.5, 2, 0.1], pct, { words: 'zoom' }),
@@ -345,7 +359,7 @@ function system() {
       go('Use it on my shortcuts', 'On the desktop, in the Start menu and on the taskbar.', 'Apply', () => send('applyIconToShortcuts')),
     ]],
     ['Keys that work anywhere', [keys(at('behavior.hotkeyShow'), 'Show or hide skyvaint utility', '', { words: 'hotkey shortcut' }), keys(at('behavior.hotkeyMenu'), 'Open the main menu', '', { none: true, words: 'hotkey shortcut' })]],
-    ['Closing', [pick(at('behavior.closeAction'), 'The X button', 'In the tray, bars, widgets and shortcuts keep working.', [['hidden', 'Goes to the tray'], ['ask', 'Asks'], ['quit', 'Quits']])]],
+    ['Closing', [pick(at('behavior.closeAction'), 'The X button', 'In the tray, bars, widgets and shortcuts keep working.', [['hidden', 'Goes to the tray'], ['ask', 'Asks'], ['quit', 'Quits']]), pick(at('behavior.escape'), 'Escape on the main menu', 'Everywhere else Escape goes one step back first. M on the main menu always shows Rest, Start again and Quit.', [['hidden', 'Goes to the tray'], ['ask', 'Asks']])]],
     ['New versions', [
       own('This is version ' + (store.version || news?.current || '?'), () => (!news ? 'Looking…' : news.checking ? 'Looking for a newer one…' : news.error ? news.error : L ? (L.newer ? `Version ${L.version} is out.` : 'The newest one.') + (news.checkedAt ? ` Looked ${fmt.ago(news.checkedAt)}.` : '') : 'Not looked yet.'), () => [button('Look now', () => send('checkUpdates')), button(L?.newer ? 'Install it' : 'All versions', () => app.go('extras', 'fix'), { main: !!L?.newer, quiet: !L?.newer })], { words: 'update' }),
       flip(at('updates.auto'), 'Look by itself', 'Every few hours, on GitHub.'), flip(at('updates.notify'), 'Tell me when there is one'), flip(at('updates.beta'), 'Also early versions', 'They may have rough edges.', { words: 'beta prerelease' }),
@@ -384,7 +398,7 @@ export default settings;
 const busy = () => main && (main.querySelector('input[type=range]:active, input[type=color]:focus') || layers.length);
 
 function show(k, args = {}) {
-  leave?.(); leave = null; const same = now === k; now = k; store.own.settings.group = k; document.body.dataset.view = k; for (const b of $$('button', list)) { const yes = b.dataset.g === k; b.classList.toggle('on', yes); b.setAttribute('aria-selected', yes); }
+  lk.leaveMaker(); leave?.(); leave = null; const same = now === k; now = k; store.own.settings.group = k; document.body.dataset.view = k; for (const b of $$('button', list)) { const yes = b.dataset.g === k; b.classList.toggle('on', yes); b.setAttribute('aria-selected', yes); }
   const g = group(k); desk.opened(args); const box = el('<div class="gin"></div>'); sections(g[3](again), box, again); main.replaceChildren(box); if (!same) main.scrollTop = 0; foot();
   if (args.find) setTimeout(() => { const r = $$('.row', main).find((n) => n.dataset.t === args.find); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('look'); (r.querySelector('.ctl button, .ctl input, .ctl select') || r).focus?.(); setTimeout(() => r.classList.remove('look'), 2400); } }, 80);
 }

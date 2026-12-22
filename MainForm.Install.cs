@@ -9,12 +9,13 @@ namespace Skyvaint;
 public sealed partial class MainForm
 {
     readonly HashSet<string> installing = new(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim installTurn = new(1, 1); // Windows installs one program at a time
 
     bool OnInstallMessage(JsonObject m)
     {
         switch (m["type"]?.ToString())
         {
-            case "installList": _ = InstallList(); return true;
+            case "installList": _ = InstallList(m["look"] as JsonArray); return true;
             case "installApp": _ = InstallApp(m["id"]?.ToString() ?? "", m["upgrade"]?.GetValue<bool>() == true); return true;
         }
         return false;
@@ -27,9 +28,15 @@ public sealed partial class MainForm
     };
 
     /// <summary>Every winget package id on this PC (from "winget export", which gives exact ids, unlike "winget list").</summary>
-    async Task InstallList()
+    async Task InstallList(JsonArray? look)
     {
         var ids = new JsonArray();
+        // Programs that were installed another way still count: their command is there.
+        var have = new JsonArray();
+        foreach (var c in (look ?? []).Select(x => x?.ToString() ?? "").Where(c => c.Length is > 0 and < 20 && c.All(char.IsAsciiLetterOrDigit)))
+            if (c == "claude" ? FindClaudeCode() != null : c == "claudeapp" ? HasClaudeApp() : c == "python" ? McpLaunch.FullPath().Split(';').Any(d => !d.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(d, "python.exe")))
+                : OnPath(c + ".exe") != null || OnPath(c + ".cmd") != null) have.Add(c);
+        Send(new JsonObject { ["type"] = "installHave", ["have"] = have });
         string error = "";
         try
         {
@@ -63,9 +70,11 @@ public sealed partial class MainForm
         // Only package ids: letters, digits, dots, dashes (nothing that could reach the command line as an option).
         if (id.Length is 0 or > 80 || !id.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_') || !installing.Add(id)) return;
         StartupGuard.Log((upgrade ? "Update: " : "Install: ") + id);
-        Send(new JsonObject { ["type"] = "installState", ["id"] = id, ["state"] = "busy" });
         int code = -1;
         string tail = "";
+        if (installTurn.CurrentCount == 0) Send(new JsonObject { ["type"] = "installState", ["id"] = id, ["state"] = "waiting" });
+        await installTurn.WaitAsync();
+        Send(new JsonObject { ["type"] = "installState", ["id"] = id, ["state"] = "busy" });
         try
         {
             string verb = upgrade ? "upgrade" : "install";
@@ -79,8 +88,8 @@ public sealed partial class MainForm
                 tail = (await outText).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 3 && !l.All(c => c is '-' or '\\' or '|' or '/' or ' ')) ?? "";
             }
         }
-        catch (Exception ex) { StartupGuard.Log("Install " + id, ex); }
-        finally { installing.Remove(id); }
+        catch (Exception ex) { StartupGuard.Log("Install " + id, ex); tail = ex is System.ComponentModel.Win32Exception ? "winget isn't on this PC. Get \"App Installer\" from the Microsoft Store." : ex.Message; }
+        finally { installing.Remove(id); installTurn.Release(); }
         // Already there / nothing newer count as fine.
         bool ok = code == 0 || code == unchecked((int)0x8A15002B) || code == unchecked((int)0x8A150061);
         StartupGuard.Log($"{(upgrade ? "Update" : "Install")} {id}: {(ok ? "done" : "failed " + code)}");

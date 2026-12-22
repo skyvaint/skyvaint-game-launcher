@@ -1,6 +1,6 @@
 // Roblox's public data, in plain shapes. The shell does the reading (MainForm.Net.cs) and only from Roblox; nothing here
 // needs a sign-in. Everything asked for a moment ago is answered from memory.
-import { ask, send } from './host.js';
+import { ask } from './host.js';
 import { store, save, changed } from './store.js';
 
 async function get(url, keep = 60, fresh = false) {
@@ -28,6 +28,7 @@ export const wides = (ids) => thumbs('w', ids, (l) => `${TH}games/multiget/thumb
 export const assetPics = (ids) => thumbs('a', ids, (l) => `${TH}assets?assetIds=${l.join(',')}&size=420x420&format=Png&isCircular=false`);
 export const badgePics = (ids) => thumbs('b', ids, (l) => `${TH}badges/icons?badgeIds=${l.join(',')}&size=150x150&format=Png&isCircular=false`);
 export const passPics = (ids) => thumbs('p', ids, (l) => `${TH}game-passes?gamePassIds=${l.join(',')}&size=150x150&format=Png&isCircular=false`);
+export const placePics = (ids) => thumbs('l', ids, (l) => `${TH}places/gameicons?placeIds=${l.join(',')}&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false`);
 
 // ---- games
 const likes = (up, down) => (up + down ? (up / (up + down)) * 100 : null);
@@ -64,6 +65,19 @@ export async function badges(u, cursor = '') {
   return { next: d.nextPageCursor || '', items: (d.data || []).map((b) => ({ id: b.id, name: b.displayName || b.name, about: b.displayDescription || b.description || '', on: b.enabled, won: b.statistics?.awardedCount ?? 0, day: b.statistics?.pastDayAwardedCount ?? 0, rate: b.statistics?.winRatePercentage ?? null })) };
 }
 
+export async function products(u) {
+  const out = []; let c = ''; for (let i = 0; i < 4; i++) { const d = await get(`https://apis.roblox.com/developer-products/v2/universes/${u}/developerproducts?limit=100${c ? `&cursor=${encodeURIComponent(c)}` : ''}`, 600); out.push(...(d.developerProducts || [])); c = d.nextPageCursor || d.nextPageToken || ''; if (!c) break; }
+  return out.map((p) => ({ id: p.DeveloperProductId, name: p.displayName || p.Name, about: p.displayDescription || p.Description || '', price: p.IsForSale ? p.PriceInRobux : null, made: Date.parse(p.Created) || 0, img: p.displayIcon || p.IconImageAssetId || 0 }));
+}
+export async function parts(u) { const d = await get(`https://develop.roblox.com/v1/universes/${u}/places?limit=100&sortOrder=Asc`, 600); return (d.data || []).map((p) => ({ id: p.id, name: p.name, about: p.description || '' })); }
+export async function events(u) {
+  const d = await get(`https://apis.roblox.com/virtual-events/v1/universes/${u}/virtual-events`, 300);
+  return (d.data || []).filter((e) => e.eventStatus !== 'cancelled').map((e) => ({ id: e.id, name: e.displayTitle || e.title, sub: e.displaySubtitle || e.subtitle || '', about: e.displayDescription || e.description || '', from: Date.parse(e.eventTime?.startUtc) || 0, to: Date.parse(e.eventTime?.endUtc) || 0, pic: e.thumbnails?.[0]?.mediaId || 0 })).sort((a, b) => b.from - a.from);
+}
+// What only a signed-in account may read about itself (MainForm.Mine.cs): figures, purchases, which badges it has.
+export const asWho = () => { const r = store.cfg.roblox, l = r.accounts || []; return l.find((a) => a.id === mine().as) || l.find((a) => (r.selected || []).includes(a.id)) || l[0] || null; };
+export async function own(what, more = {}) { const a = asWho(); if (!a) throw new Error('Save a Roblox account in Settings, Accounts first.'); const m = await ask('robloxMine', { id: a.id, what, ...more }, { wait: 80000 }); if (!m.ok) throw new Error(m.error === 'signed-out' ? 'That Roblox account needs signing in again.' : m.error || 'Roblox did not answer.'); return m; }
+
 // ---- the Creator Store: sounds, music, pictures, models. Two makers' sounds play for everybody, without a sign-in.
 export const KINDS = { sound: [3, 'Sounds'], music: [3, 'Music'], picture: [13, 'Pictures'], model: [10, 'Models'], mesh: [40, 'Meshes'], plugin: [38, 'Plugins'] };
 const FREE = { sound: 7462895450, music: 7462718749 };
@@ -75,10 +89,10 @@ export async function storeSearch(kind, q, { cursor = '', open = false, min = 0,
   return { total: d.totalResults || 0, next: d.nextPageCursor || '', items: await details(ids) };
 }
 export async function details(ids) {
-  const out = new Map(); await Promise.all(chunks(uniq(ids), 30).map(async (part) => { const d = await get(`https://apis.roblox.com/toolbox-service/v1/items/details?assetIds=${part.join(',')}`, 3600); for (const x of d.data || []) out.set(x.asset.id, item(x)); }));
+  const out = new Map(); await Promise.all(chunks(uniq(ids), 30).map(async (part) => { const d = await get(`https://apis.roblox.com/toolbox-service/v1/items/details?assetIds=${part.join(',')}`, 3600); for (const x of d.data || []) out.set(x.asset.id, asset(x)); }));
   return ids.map((i) => out.get(i)).filter(Boolean);
 }
-const item = ({ asset: a, creator: c, voting: v }) => ({ id: a.id, type: a.typeId, name: a.name, about: a.description || '', secs: a.duration || 0, artist: a.audioDetails?.artist || '', album: a.audioDetails?.musicAlbum || '', genre: a.audioDetails?.musicGenre || a.audioDetails?.soundEffectCategory || '', tags: (a.audioDetails?.tags || []).slice(0, 6), scripts: !!a.hasScripts, by: c?.name || '', byId: c?.id, sure: !!c?.isVerifiedCreator, free: c?.id === FREE.sound || c?.id === FREE.music, votes: v?.voteCount || 0, like: v?.upVotePercent ?? null, updated: Date.parse(a.updatedUtc) || 0 });
+const asset = ({ asset: a, creator: c, voting: v }) => ({ id: a.id, type: a.typeId, name: a.name, about: a.description || '', secs: a.duration || 0, artist: a.audioDetails?.artist || '', album: a.audioDetails?.musicAlbum || '', genre: a.audioDetails?.musicGenre || a.audioDetails?.soundEffectCategory || '', tags: (a.audioDetails?.tags || []).slice(0, 6), scripts: !!a.hasScripts, by: c?.name || '', byId: c?.id, sure: !!c?.isVerifiedCreator, free: c?.id === FREE.sound || c?.id === FREE.music, votes: v?.voteCount || 0, like: v?.upVotePercent ?? null, updated: Date.parse(a.updatedUtc) || 0 });
 // The sound itself: an address the page can play. Tried without a sign-in first, then with the account you chose.
 export async function soundUrl(id) {
   const acc = store.own.roblox?.listenAs || (store.cfg.roblox.selected || [])[0] || (store.cfg.roblox.accounts || [])[0]?.id || '';
@@ -107,9 +121,8 @@ export const isFollowed = (u) => follows().some((x) => x.u === u);
 export function follow(g, yes) { const l = follows(), i = l.findIndex((x) => x.u === g.u); if (yes && i < 0) l.unshift({ u: g.u, p: g.p, name: g.name, at: Date.now() }); else if (!yes && i >= 0) l.splice(i, 1); save(); changed('roblox'); }
 export const placed = (p) => (store.cfg.roblox.places || []).some((x) => +x.placeId === +p);
 export function addPlace(g) { if (placed(g.p)) return; (store.cfg.roblox.places ||= []).push({ placeId: g.p, name: g.name, icon: g.icon || '', thumb: g.pics?.[0] || '' }); save(); changed('games'); }
-// One server, with every account you have chosen. Without a saved account Roblox opens with its own.
-export function join(g, server) {
-  const r = store.cfg.roblox, ids = (r.selected || []).filter((x) => (r.accounts || []).some((a) => a.id === x));
-  if (!ids.length) { send('openUrl', { url: `roblox://experiences/start?placeId=${g.p}${server ? `&gameInstanceId=${server.id}` : ''}` }); return 0; }
-  send('robloxPlay', { ids, placeId: g.p, server: null, jobId: server ? server.id : '', game: g.name, delay: r.launchDelay }); return ids.length;
+// The game as something launch.js can start: your own entry when it is with your places, a passing one when it is not.
+export async function item(g) {
+  const ref = (store.cfg.roblox.places || []).find((x) => +x.placeId === +g.p) || { placeId: g.p, universeId: g.u, name: g.name, icon: g.icon || (await icons([g.u]).catch(() => () => ''))(g.u), thumb: g.pics?.[0] || '' };
+  return { key: 'p' + g.p, kind: 'place', ref, name: g.name, platform: 'roblox', icon: ref.icon || '', cover: ref.icon || '', wide: ref.thumb || ref.icon || '' };
 }

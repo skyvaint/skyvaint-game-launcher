@@ -3,15 +3,17 @@
 import { app } from '../main.js';
 import { send, ask } from '../host.js';
 import { store, save, set, watch, changed, id, has, loadWork, saveWork } from '../store.js';
-import { library, accounts, thumb, isVideo, hue, art, scanOf, PLATFORM } from '../library.js';
+import { library, accounts, thumb, isVideo, hue, art, scanOf, PLATFORM, timeOf, playedNow } from '../library.js';
 import { start } from '../launch.js';
 import { hoverLevel } from '../hover.js';
 import { add as addAccount } from '../accounts.js';
+import { serverSheet } from '../servers.js';
 import { remembers, forget, rememberedName, upgradeAsk } from '../who.js';
 import { galaxy as spiral } from '../galaxy.js';
+import * as R from '../rbx.js';
 import { frame, foot } from '../frame.js';
 import { sound } from '../sound.js';
-import { $, $$, el, esc, fmt, face, icon, menu, question, confirm, sheet, toast, iconButton, button, debounce, rem, still } from '../ui.js';
+import { $, $$, el, esc, fmt, face, icon, menu, question, confirm, sheet, toast, iconButton, button, toggle, debounce, rem, still } from '../ui.js';
 
 const VIEWS = [['home', 'Home'], ['library', 'Library'], ['galaxy', 'Galaxy'], ['roblox', 'Roblox'], ['dev', 'Dev & AI'], ['stats', 'Stats']];
 // 4.0 opened Games on a store or "fav"; those are filters inside Library now.
@@ -26,6 +28,9 @@ const cur = () => items.get(sel) || null;
 const go = (p, v, a) => (has(p) ? app.go(p, v, a) : p === 'browser' && a && a.url ? send('openUrl', { url: a.url }) : null);
 const site = (url) => go('browser', 'web', { url });
 const run = (x) => { if (!x) return; if (x.dev) return runDev(x.dev); if (x.studio) { sound.play('confirm'); toast('Opening Roblox Studio'); send('openStudio', { placeId: x.ref.placeId, universeId: x.ref.universeId }); return; } start(x, { go }); };
+
+// The public servers of one of your places; joining one still asks who plays.
+const serversOf = (x) => serverSheet(x.name, x.ref.placeId, (s) => start(x, { go, server: s, must: true }), { text: 'Public servers right now.' });
 
 const games = {
   get frame() { return f; },
@@ -119,10 +124,10 @@ function square(pic, x, px) {
 function tile(x, i, { sub, direct = false, size = '', name = true } = {}) {
   items.set(x.key, x);
   const from = x.kind === 'place' ? 'Roblox' : x.kind === 'site' ? 'Website' : x.kind === 'app' ? 'Program' : PLATFORM[x.platform] || '';
-  const line = sub ?? [x.on ? 'Running' : x.seconds ? fmt.hours(x.seconds) : x.kind === 'game' && !x.installed ? 'Not installed' : '', from].filter(Boolean).join('  ·  ');
+  const line = sub ?? [x.on ? 'Running, ' + fmt.hours(playedNow(x.key)) : x.seconds ? fmt.hours(x.seconds) : x.kind === 'game' && !x.installed ? 'Not installed' : '', from].filter(Boolean).join('  ·  ');
   const b = el(`<button class="gs-t ${size} ${x.on ? 'live' : ''} ${x.kind === 'game' && !x.installed ? 'away' : ''} ${sel === x.key ? 'on' : ''} enter" data-key="${esc(x.key)}" style="--h:${hue(x.name)};--i:${Math.min(i, 24)}" draggable="false" aria-label="${esc(x.name)}${line ? ', ' + esc(line) : ''}">
     <span class="gs-sq"><span class="gs-pic"></span><span class="gs-edge" aria-hidden="true"></span><span class="gs-sheen" aria-hidden="true"></span>${x.fav ? `<span class="gs-fav">${icon('starOn')}</span>` : ''}${x.on ? '<i class="gs-live" aria-hidden="true"></i>' : ''}<span class="gs-go" aria-hidden="true">${icon('play')}</span></span>
-    ${name ? `<span class="gs-n">${esc(x.name)}</span>${line ? `<small class="gs-s">${esc(line)}</small>` : ''}` : ''}</button>`);
+    ${name ? `<span class="gs-n">${esc(x.name)}</span>${line ? `<small class="gs-s">${sub === undefined && x.on ? `${timeOf(x)}  ·  ${esc(from)}` : esc(line)}</small>` : ''}` : ''}</button>`);
   square($('.gs-pic', b), x, (size === 'sm' ? 5.5 : size === 'lg' ? 11 : 9.2) * (own().size || 1) * rem() * devicePixelRatio);
   let pre = false;
   b.onpointerdown = () => { pre = sel === x.key; };
@@ -145,10 +150,10 @@ function select(key, focus) {
 }
 
 // A row that scrolls sideways; the wheel moves it too.
-function strip(title, list, { sub, see, keep, n = 0, size = '' } = {}) {
+function strip(title, list, { sub, see, keep, n = 0, size = '', subs } = {}) {
   const s = el(`<section class="gs-row"><header class="gs-h"><b>${esc(title)}</b><span>${esc(sub ?? fmt.plural(list.length, 'game'))}</span>${see ? '<button class="gs-see">See all</button>' : ''}</header><div class="gs-strip" data-keep="${esc(keep || title)}"></div></section>`), row = $('.gs-strip', s);
   if (see) $('.gs-see', s).onclick = () => { own().filter = see; save(); sound.play('toggle'); f.show('library'); };
-  row.append(...list.map((x, i) => tile(x, n + i, { size })));
+  row.append(...list.map((x, i) => tile(x, n + i, { size, sub: subs?.(x) })));
   row.addEventListener('wheel', (e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) && row.scrollWidth > row.clientWidth + 4) { const max = row.scrollWidth - row.clientWidth; if ((e.deltaY < 0 && row.scrollLeft <= 0) || (e.deltaY > 0 && row.scrollLeft >= max - 1)) return; row.scrollBy({ left: e.deltaY * 1.3 }); e.preventDefault(); } }, { passive: false });
   const ends = () => { s.classList.toggle('at-start', row.scrollLeft < 6); s.classList.toggle('at-end', row.scrollLeft > row.scrollWidth - row.clientWidth - 6); };
   row.addEventListener('scroll', ends, { passive: true }); requestAnimationFrame(ends);
@@ -175,20 +180,23 @@ function feature(animate) {
   const kept = rememberedName(x); if (kept) bits.push(`Starts as <b>${esc(kept)}</b>`);
   $('.gs-line', box).innerHTML = bits.join('  ·  ') + ((x.ref.tagline && !x.on) ? `<span class="faint">  ${esc(x.ref.tagline)}</span>` : '');
   $('.go-row', box).replaceChildren(control(x), quick(x));
-  const a = accounts.of(x), facts = [['Played', x.seconds ? fmt.hours(x.seconds) : x.kind === 'app' || x.kind === 'site' ? '' : 'Not yet'], ['Last time', x.last ? fmt.ago(x.last) : ''], ['Account', a ? a.name + (a.more ? ` +${a.more}` : '') : ''], ['Store', x.kind === 'game' ? PLATFORM[x.platform] || '' : x.kind === 'place' ? 'Roblox' : '']].filter((p) => p[1]);
-  $('.g-facts', box).innerHTML = facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  const a = accounts.of(x), facts = [['Played', x.seconds ? fmt.hours(x.seconds) : x.kind === 'app' || x.kind === 'site' ? '' : 'Not yet'], ['Playing now', x.kind === 'place' ? (statOf(x.ref.universeId) ? fmt.num(statOf(x.ref.universeId).playing) : rbCount.has(+x.ref.universeId) ? fmt.num(rbCount.get(+x.ref.universeId)) : '') : ''], ['Last time', x.last ? fmt.ago(x.last) : ''], ['Account', a ? a.name + (a.more ? ` +${a.more}` : '') : ''], ['Store', x.kind === 'game' ? PLATFORM[x.platform] || '' : x.kind === 'place' ? 'Roblox' : '']].filter((p) => p[1]);
+  $('.g-facts', box).innerHTML = facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${k === 'Played' && x.on ? timeOf(x) : esc(v)}</dd></div>`).join('');
 }
 function control(x) {
   const a = accounts.of(x), s = el(`<div class="start ${x.on ? 'live' : ''}"><i class="st-halo" aria-hidden="true"></i><i class="st-edge" aria-hidden="true"></i><i class="st-core" aria-hidden="true"></i></div>`), say = x.on ? 'RETURN' : x.kind === 'game' && !x.installed ? 'INSTALL' : x.kind === 'site' || x.kind === 'app' ? 'OPEN' : 'START';
   if (a) { const b = el(`<button class="as" title="${esc(a.name)}${a.more ? ` and ${a.more} more` : ''}. Click to change." aria-label="Account: ${esc(a.name)}">${face(a)}${a.more ? `<sup>+${a.more}</sup>` : ''}</button>`); b.onclick = () => who(x, b); s.append(b); }
   const g = el(`<button class="go" aria-label="${say}"><svg class="st-sat" viewBox="0 0 40 32" aria-hidden="true"><g transform="rotate(-14 20 16)"><path class="b" d="M3 16a17 5 0 0 1 34 0"/><circle cx="20" cy="16" r="8.6"/><path class="f" d="M3 16a17 5 0 0 0 34 0"/></g></svg><span class="st-say" aria-hidden="true">${[...say].map((c, i) => `<b style="--i:${i - (say.length - 1) / 2}">${c}</b>`).join('')}</span></button>`); g.onclick = () => run(x); s.append(g);
   if (x.on) { const h = el(`<button class="halt" title="Stop the game">${icon('stop')}</button>`); h.onclick = () => stop(x); s.append(h); }
+  if (x.kind === 'game' || x.kind === 'place') { const w = el(`<button class="more" title="Play with friends: you host, they join" aria-label="Play with friends">${icon('users')}</button>`); w.onclick = () => { sound.play('open'); import('./pads.js').then((p) => p.withFriends(x, () => run(x))); }; s.append(w); }
   const m = el(`<button class="more" title="Everything else" aria-label="Options">${icon('dots')}</button>`); m.onclick = () => options(x, m); s.append(m); return s;
 }
 function quick(x) {
   const q = el('<div class="gs-quick"></div>');
+  if (x.guest) { const yes = R.isFollowed(x.ref.universeId); q.append(iconButton(yes ? 'starOn' : 'star', yes ? 'Stop following' : 'Follow its numbers', () => followed(x)), iconButton('plus', 'Keep with the places I play', () => shelve(x)), iconButton('globe', 'Servers', () => serversOf(x)), iconButton('info', 'All about it', () => app.go('roblox', 'game', { u: x.ref.universeId }))); return q; }
   q.append(iconButton(x.fav ? 'starOn' : 'star', x.fav ? 'Remove from favourites' : 'Favourite', () => fav(x)));
   if (x.kind === 'game' || x.kind === 'place') q.append(iconButton('info', 'Details', () => details(x)));
+  if (x.kind === 'place') q.append(iconButton('globe', 'Servers', () => serversOf(x)));
   if (!x.studio) q.append(iconButton('image', 'Pictures', () => pictures(x)));
   return q;
 }
@@ -227,6 +235,7 @@ function emptyLibrary() {
 function filters() {
   const all = library.all().filter((x) => !x.hidden), hasP = (p) => all.some((x) => x.kind === 'game' && x.platform === p), v = [['all', 'All']];
   if (all.some((x) => x.fav)) v.push(['fav', 'Favourites']);
+  for (const s of own().sets || []) v.push(['s:' + s.id, s.name]);
   for (const p of Object.keys(PLATFORM)) if (p !== 'roblox' && hasP(p)) v.push([p, PLATFORM[p]]);
   if (library.places().length || hasP('roblox')) v.push(['roblox', 'Roblox']);
   if (all.some((x) => x.kind === 'app' || x.kind === 'site')) v.push(['apps', 'Apps']);
@@ -236,7 +245,7 @@ function filters() {
 function listOf(view) {
   const q = text.toLowerCase(); let l = library.all();
   l = view === 'hidden' ? l.filter((x) => x.hidden) : l.filter((x) => !x.hidden);
-  if (view === 'fav') l = l.filter((x) => x.fav); else if (view === 'apps') l = l.filter((x) => x.kind === 'app' || x.kind === 'site'); else if (view === 'roblox') l = l.filter((x) => x.platform === 'roblox');
+  if (view.startsWith('s:')) { const s = (own().sets || []).find((y) => 's:' + y.id === view); l = l.filter((x) => s?.keys.includes(x.key)); } else if (view === 'fav') l = l.filter((x) => x.fav); else if (view === 'apps') l = l.filter((x) => x.kind === 'app' || x.kind === 'site'); else if (view === 'roblox') l = l.filter((x) => x.platform === 'roblox');
   else if (PLATFORM[view]) l = l.filter((x) => x.kind === 'game' && x.platform === view); else if (view === 'all' && !q) l = l.filter((x) => x.kind === 'game' || x.kind === 'place');
   if (q) l = l.filter((x) => x.name.toLowerCase().includes(q));
   return library.sorted(l);
@@ -246,7 +255,7 @@ function lib(box, quiet) {
     const find = el(`<label class="field g-find">${icon('search')}<input placeholder="Search" aria-label="Search your games" spellcheck="false"></label>`), input = $('input', find); input.value = text;
     input.oninput = debounce(() => { text = input.value.trim(); fill && fill(); }, 80);
     input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); $('.gs-grid .gs-t', root)?.focus(); } };
-    f.right.append(find, iconButton('sort', 'Order, size and look', (b) => arrange(b)), frameButton(), iconButton('plus', 'Add a game', (b) => adding(b)));
+    f.right.append(find, iconButton('dice', 'Pick a game for me', () => import('../pickone.js').then((m) => m.open({ go: (...a) => import('../main.js').then((n) => n.app.go(...a)) }))), iconButton('sort', 'Order, size and look', (b) => arrange(b)), frameButton(), iconButton('plus', 'Add a game', (b) => adding(b)));
   }
   const v = filters(); if (!v.some((c) => c[0] === own().filter)) own().filter = 'all';
   const main = el('<div class="gs-main"><div class="gs-chips" role="tablist" aria-label="Show"></div><div class="gs-head"><b class="gs-label"></b><span class="gs-sub"></span></div><div class="gs-grid scroll" data-keep="grid" role="listbox" aria-label="Games"></div></div>');
@@ -254,6 +263,7 @@ function lib(box, quiet) {
   for (const [k, label] of v) {
     const c = el(`<button class="chip ${k === own().filter ? 'on' : ''}" role="tab" aria-selected="${k === own().filter}" data-f="${k}">${esc(label)}<sup>${listOf(k).length || ''}</sup></button>`);
     c.onclick = () => { if (own().filter === k) return; own().filter = k; save(); sound.play('toggle'); for (const n of $$('.chip', chips)) { n.classList.toggle('on', n.dataset.f === k); n.setAttribute('aria-selected', n.dataset.f === k); } fill(true); };
+    if (k.startsWith('s:')) c.oncontextmenu = (e) => { e.preventDefault(); setMenu(k.slice(2), { x: e.clientX, y: e.clientY }); };
     chips.append(c);
   }
   fill = (anim = false) => {
@@ -296,17 +306,30 @@ function roblox(box, quiet) {
     { icon: 'pad', label: 'A place to play', sub: 'By link, number or name', run: addPlace },
     { icon: 'user', label: 'A Roblox account', run: () => addAccount.roblox() }], { side: 'left' })));
   const s = el('<div class="scroll gs-rb" data-keep="roblox"></div>'); box.append(s);
+  // Any game on Roblox, found by name, link or number.
+  if (!quiet) {
+    const q = el(`<label class="field quick gs-ask">${icon('search')}<input placeholder="Any Roblox game" spellcheck="false" aria-label="Find a game on Roblox"></label>`), i = $('input', q); i.value = rbFind.q; f.right.prepend(q);
+    i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); findGames(i.value.trim()); } }; i.oninput = () => { if (!i.value.trim() && rbFind.q) findGames(''); };
+  }
+  const known = new Map(library.all().filter((x) => x.kind === 'place').map((x) => [+x.ref.placeId, x]));
+  const places = library.places().filter((p) => !p.hidden).map((p) => known.get(+p.placeId)).filter(Boolean).sort((x, y) => y.last - x.last || x.name.localeCompare(y.name));
+  const guests = (l) => l.map((g) => guest(g, known)), playing = (x) => { const st = statOf(x.ref.universeId); return [st ? `${fmt.num(st.playing)} playing` : '', x.seconds ? fmt.hours(x.seconds) : ''].filter(Boolean).join('  ·  ') || 'Roblox'; };
+  if (places.length || rbSorts) s.append(featPanel('wide'));
   // who plays: the ticked accounts start together
-  const acc = el('<section class="gs-acc"><header class="gs-h"><b>Who plays</b><span>Ticked accounts start together. Starting a place still asks, unless you turned that off.</span></header><div class="gs-faces"></div></section>'), faces = $('.gs-faces', acc), chosen = store.cfg.roblox.selected || [];
-  for (const a of accounts.roblox()) {
+  const all = accounts.roblox(), chosen = (store.cfg.roblox.selected || []).filter((i) => all.some((x) => x.id === i));
+  const acc = el(`<section class="gs-acc"><header class="gs-h"><b>Who plays</b><span>${chosen.length > 1 ? `${chosen.length} accounts start together.` : chosen.length ? 'Tick more to start them together.' : all.length ? 'Tick the accounts that start together, or be asked each time.' : 'Add an account to play as.'}</span></header><div class="gs-faces"></div><div class="gs-multi"></div></section>`), faces = $('.gs-faces', acc);
+  for (const a of all) {
     const on = chosen.includes(a.id), b = el(`<button class="gs-face ${on ? 'on' : ''}" aria-pressed="${on}" title="${esc('@' + a.username)}">${face({ name: a.displayName || a.username, img: a.head || '' })}<b>${esc(a.displayName || a.username)}</b>${on ? `<i>${icon('check')}</i>` : ''}</button>`);
     b.onclick = () => { const l = (store.cfg.roblox.selected ||= []), i = l.indexOf(a.id); if (i < 0) l.push(a.id); else l.splice(i, 1); save(); sound.play('toggle'); changed('accounts'); };
     faces.append(b);
   }
   const plus = el(`<button class="gs-face add">${`<span class="face">${icon('plus')}</span>`}<b>Add</b></button>`); plus.onclick = () => addAccount.roblox(); faces.append(plus);
-  s.append(acc);
+  if (all.length > 1) { const every = chosen.length === all.length; faces.append(button(every ? 'Tick none' : 'Tick everyone', () => { store.cfg.roblox.selected = every ? [] : all.map((x) => x.id); save(); changed('accounts'); }, { quiet: true })); }
+  s.append(acc); multi($('.gs-multi', acc));
+  if (rbFind.q) s.append(rbFind.wait ? el(`<section class="gs-row"><header class="gs-h"><b>Found</b><span>Looking for “${esc(rbFind.q)}”…</span></header></section>`) : rbFind.list.length ? strip('Found', guests(rbFind.list), { sub: `For “${rbFind.q}”`, keep: 'rb-found', subs: live }) : el(`<section class="gs-row"><header class="gs-h"><b>Found</b><span>${esc(rbFind.error || `Nothing for “${rbFind.q}”`)}</span></header></section>`));
+  if (places.length) s.append(strip('Places you play', places, { sub: fmt.plural(places.length, 'place'), keep: 'rb-places', n: 6, subs: playing }));
+  else s.append(el('<section class="gs-row"><header class="gs-h"><b>Places you play</b><span>None yet. Right-click any game below to keep it here, or use the plus at the top.</span></header></section>'));
   const mine = el('<section class="gs-mine"><header class="gs-h"><b>Made by you</b><span class="gs-tot"></span></header><div class="gs-exps"></div></section>'), exps = $('.gs-exps', mine); s.append(mine);
-  const places = library.places().filter((p) => !p.hidden).map((p) => library.all().find((x) => x.key === 'p' + p.placeId)).filter(Boolean).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name));
   const paintMine = (w) => {
     const l = (w && w.games) || [];
     if (!w) { exps.replaceChildren(el('<p class="faint">Your Work file did not open, so your own games cannot be listed right now.</p>')); return; }
@@ -319,7 +342,7 @@ function roblox(box, quiet) {
         <dl class="gs-nums" ${st ? '' : `title="${esc(why)}"`}><div><dt>Playing now</dt><dd class="${st && st.playing ? 'hot' : ''}">${num(st && st.playing)}</dd></div><div><dt>Visits</dt><dd>${num(st && st.visits)}</dd></div><div><dt>Favourites</dt><dd>${num(st && st.favorites)}</dd></div><div><dt>Liked by</dt><dd>${votes ? Math.round(((st.up || 0) / votes) * 100) + '%' : '–'}</dd></div></dl><div class="gs-exp-a"></div></article>`);
       $('.gs-exp-t', r).append(tile(x, i, { size: 'sm', name: false }));
       $('.gs-exp-a', r).append(button('Play', () => run(x), { main: true, ic: 'play' }), button('Studio', () => { sound.play('confirm'); toast('Opening Roblox Studio'); send('openStudio', { placeId: g.placeId, universeId: g.universeId }); }, { quiet: true, ic: 'roblox' }),
-        iconButton('chart', 'Creator Hub', () => site(hub(g.universeId))), iconButton('dots', 'Options', (b) => menu(b, [
+        iconButton('globe', 'Servers', () => serversOf(x)), iconButton('chart', 'Creator Hub', () => site(hub(g.universeId))), iconButton('dots', 'Options', (b) => menu(b, [
           { icon: 'globe', label: 'Page on Roblox', run: () => site('https://www.roblox.com/games/' + g.placeId) },
           { icon: 'chart', label: 'Creator Hub', run: () => site(hub(g.universeId)) },
           { icon: 'copy', label: 'Copy the link', run: () => { send('copyText', { text: 'https://www.roblox.com/games/' + g.placeId }); toast('Link copied', 'good'); } },
@@ -331,10 +354,75 @@ function roblox(box, quiet) {
     robloxStats(false); mark();
   };
   if (store.work) paintMine(store.work); else { exps.replaceChildren(el('<p class="faint">Opening your Work file…</p>')); work().then((w) => { if (box.isConnected) paintMine(w); }); }
-  if (places.length) s.append(strip('Places you play', places, { sub: fmt.plural(places.length, 'place'), keep: 'rb-places', n: 6 }));
-  else s.append(el('<section class="gs-row"><header class="gs-h"><b>Places you play</b><span>None yet. The plus at the top adds one.</span></header></section>'));
-  if (!items.has(sel)) sel = (places[0] || {}).key || ''; mark();
+  // What Roblox plays right now, the games you follow, and its news. Read once, kept for ten minutes.
+  const follows = R.follows(); if (follows.length) s.append(strip('Games you follow', follows.map((g) => guest({ u: g.u, p: g.p, name: g.name }, known)), { sub: fmt.plural(follows.length, 'game'), keep: 'rb-follow', subs: playing }));
+  if (rbSorts) for (const c of rbSorts) s.append(strip(c.name, guests(c.games), { sub: 'On Roblox right now', keep: 'rb-' + c.id, n: 8, subs: live }));
+  else s.append(el(`<section class="gs-row"><header class="gs-h"><b>On Roblox right now</b><span>${esc(rbError || 'Reading the charts…')}</span></header></section>`));
+  if (rbNews.length) {
+    const n = el('<section class="gs-row gs-news"><header class="gs-h"><b>From Roblox</b><span>Newest announcements for developers</span></header><div></div></section>');
+    $('div', n).append(...rbNews.map((t) => { const b = el(`<button><time>${esc(fmt.ago(t.at))}</time><b>${esc(t.title)}</b><small>${fmt.num(t.views)} views</small></button>`); b.onclick = () => { sound.play('confirm'); site(t.url); }; return b; })); s.append(n);
+  }
+  const more = el('<div class="gs-rb-more"></div>'); more.append(button('All charts', () => app.go('roblox', 'charts'), { ic: 'chart', quiet: true }), button('Sounds and models', () => app.go('roblox', 'library'), { ic: 'layers', quiet: true }), button('How this page works', () => app.go('extras', 'help', { topic: 'roblox' }), { ic: 'info', quiet: true })); s.append(more);
+  if (!items.has(sel) || !$(`.gs-t[data-key="${CSS.escape(sel)}"]`, s)) sel = (places[0] || (rbSorts && guests(rbSorts[0].games)[0]) || {}).key || ''; mark(); feature(false);
+  readRoblox();
 }
+
+// Games that are not on your shelf: they start like your own, and the menu can keep them.
+let rbSorts = null, rbAt = 0, rbError = '', rbNews = [], rbBusy = false; const rbFind = { q: '', list: [], wait: false, error: '' }, rbCount = new Map();
+const live = (x) => (rbCount.has(+x.ref.universeId) ? `${fmt.num(rbCount.get(+x.ref.universeId))} playing` : 'Roblox');
+function guest(g, known) {
+  const have = known.get(+g.p); if (g.playing !== undefined) rbCount.set(+g.u, g.playing); if (have) { have.ref.universeId ||= g.u; return have; }
+  const pic = g.icon || rbPics.icon(g.u), wide = g.wide || rbPics.wide(g.u), ref = { placeId: g.p, universeId: g.u, name: g.name, icon: pic, thumb: wide };
+  return { key: 'p' + g.p, kind: 'place', guest: true, ref, name: g.name, platform: 'roblox', icon: pic, cover: pic, wide, last: 0, seconds: 0, on: false, installed: true, hidden: false, fav: false };
+}
+const rbPics = { icon: () => '', wide: () => '' };
+async function pictures0(l) { const u = l.map((g) => g.u), [i, w] = await Promise.all([R.icons(u).catch(() => null), R.wides(u).catch(() => null)]); if (i) rbPics.icon = i; if (w) rbPics.wide = w; }
+async function readRoblox() {
+  // The places you added by hand have no universe number yet; it is what Roblox counts players by.
+  const bare = library.places().filter((p) => !p.universeId && p.placeId && !p.asked);
+  if (rbBusy) return; if (Date.now() - rbAt < 6e5 && !bare.length) return robloxStats(false); rbBusy = true; let news = false;
+  try {
+    if (Date.now() - rbAt > 6e5) {
+      const [c, n] = await Promise.all([R.charts().catch((e) => { rbError = e.message; return null; }), R.forum('news').catch(() => null)]); rbAt = Date.now();
+      if (c) { const l = c.filter((x) => x.games.length > 5).slice(0, 4).map((x) => ({ ...x, games: x.games.slice(0, 16) })); await pictures0([...l.flatMap((x) => x.games), ...R.follows()]); rbSorts = l; rbError = ''; news = true; }
+      if (n) { rbNews = n.slice(0, 5); news = true; }
+    }
+    if (news && f && f.view === 'roblox') repaint();
+    for (let i = 0; i < bare.length; i += 4) await Promise.all(bare.slice(i, i + 4).map(async (p) => { Object.defineProperty(p, 'asked', { value: true, configurable: true }); try { p.universeId = await R.resolve('placeId=' + p.placeId); } catch { /* gone from Roblox */ } }));
+    if (bare.length) save();
+  } finally { rbBusy = false; }
+  robloxStats(false);
+}
+async function findGames(q) {
+  if (q === rbFind.q && !rbFind.error) return; Object.assign(rbFind, { q, list: [], wait: !!q, error: '' }); repaint(); if (!q) return;
+  try {
+    const u = await R.resolve(q), l = u ? [await R.game(u).then((g) => ({ u: g.u, p: g.p, name: g.name, playing: g.playing, icon: g.icon, wide: g.pics?.[0] }))] : (await R.search(q)).slice(0, 24); if (rbFind.q !== q) return;
+    await pictures0(l); if (rbFind.q !== q) return; rbFind.list = l; sound.play(l.length ? 'pick' : 'error');
+  } catch (e) { if (rbFind.q !== q) return; rbFind.error = e.message; sound.play('error'); }
+  rbFind.wait = false; if (f && f.view === 'roblox') repaint();
+}
+const shelve = (x) => { R.addPlace({ p: x.ref.placeId, u: x.ref.universeId, name: x.name, icon: x.ref.icon, pics: [x.ref.thumb] }); const p = library.places().find((y) => +y.placeId === +x.ref.placeId); if (p) p.universeId = x.ref.universeId; save(); sound.play('star'); toast(`${x.name} is with your places`, 'good'); };
+const followed = (x) => { const yes = !R.isFollowed(x.ref.universeId); R.follow({ u: x.ref.universeId, p: x.ref.placeId, name: x.name }, yes); sound.play(yes ? 'star' : 'back'); toast(yes ? `Following ${x.name}` : `No longer following ${x.name}`); repaint(); };
+function guestMenu(x, at0) {
+  sound.play('open'); const yes = R.isFollowed(x.ref.universeId);
+  menu(at0, [{ icon: 'play', label: 'Play', run: () => run(x) }, { icon: 'globe', label: 'Servers', sub: 'Who is on, where they are, and join one', run: () => serversOf(x) }, { icon: 'users', label: 'Play with friends', sub: 'You host, they join through Parsec', run: () => import('./pads.js').then((p) => p.withFriends(x, () => run(x))) }, { icon: 'chart', label: 'All about it', sub: 'Numbers, passes, badges', run: () => app.go('roblox', 'game', { u: x.ref.universeId }) }, '-',
+    { icon: 'plus', label: 'Keep with the places I play', run: () => shelve(x) }, { icon: yes ? 'starOn' : 'star', label: yes ? 'Stop following' : 'Follow its numbers', run: () => followed(x) },
+    { icon: 'out', label: 'Page on Roblox', run: () => site('https://www.roblox.com/games/' + x.ref.placeId) }], { side: at0 instanceof Element ? 'left' : 'down' });
+}
+
+// Several Roblox at once: the switch, how it stands, and what to do when a Roblox from before is in the way.
+let multiSaid = null;
+function multi(box) {
+  const n = accounts.roblox().length, r = store.cfg.roblox, on = r.multiInstance !== false;
+  const draw = () => {
+    const m = multiSaid, [cls, say] = !on ? ['', 'Off. A second Roblox closes the first.'] : n < 2 ? ['', 'Needs a second account. Add one above.'] : !m ? ['', 'Looking…'] : m.ready ? ['on', m.open ? `Ready. ${fmt.plural(m.open, 'Roblox window')} open.` : 'Ready. Every account gets its own window.'] : m.open ? ['warn', 'Roblox was open before skyvaint could make room. Close it once.'] : ['warn', 'Another program holds the lock Roblox uses. Close other multi-instance tools.'];
+    box.replaceChildren(toggle(on, (v) => { r.multiInstance = v; save(); sound.play('toggle'); multiSaid = null; setTimeout(askMulti, 900); repaint(); }, 'Several Roblox at once'), el(`<span class="gs-ml"><b>Several Roblox at once</b><small class="${cls}">${esc(say)}</small></span>`));
+    if (on && n > 1 && m && !m.ready && m.open) box.append(button('Close Roblox and make room', async () => { if (await confirm('Close Roblox?', 'Every Roblox window closes, games included. After that your accounts can be open together.', 'Close it')) askMulti('free'); }, { ic: 'x' }));
+    else if (m?.open) box.append(button('Close all Roblox windows', async () => { if (await confirm(`Close ${fmt.plural(m.open, 'Roblox window')}?`, 'You leave every game you are in.', 'Close them')) { send('robloxCloseClients'); setTimeout(askMulti, 1200); } }, { quiet: true, ic: 'x' }));
+  };
+  multi.draw = draw; draw(); if (!multiSaid || Date.now() - multiSaid.at > 4000) askMulti();
+}
+async function askMulti(op) { const m = await ask('robloxMulti', op === 'free' ? { op } : {}, { wait: 12000 }).catch(() => null); if (!m) return; multiSaid = { ...m, at: Date.now() }; if (f && f.view === 'roblox' && root && $('.gs-multi', root)) multi.draw?.(); }
 
 // ---- Dev & AI: the programs and sites you make games with, one press each
 const GROUPS = [['make', 'Make'], ['ai', 'AI'], ['web', 'On the web']];
@@ -428,19 +516,32 @@ function stats(box) {
 // ---- the menus
 function frameButton() { return iconButton('layers', 'Frame of the squares', (b) => menu(b, [{ head: 'Frame of the squares' }, ...FRAMES.map(([v, l, sub]) => ({ label: l, sub, on: (own().frame || 'glow') === v, run: () => { root.dataset.frame = v; sound.play('pick'); set('skyvaint.games.frame', v); } }))], { side: 'left' })); }
 function who(x, at0) {
-  if (!x) return; const l = accounts.list(x); if (!l.length && x.platform !== 'roblox' && x.platform !== 'epic' && x.platform !== 'steam') return;
-  const add = { epic: ['Add an Epic account', () => addAccount.epic(at0)], steam: ['Add a Steam account', () => addAccount.steam()], roblox: ['Add a Roblox account', () => addAccount.roblox()] }[x.platform];
+  if (!x) return; const l = accounts.list(x); if (!l.length && x.platform !== 'roblox' && !['epic', 'steam', 'riot'].includes(x.platform)) return;
+  const add = { epic: ['Add an Epic account', () => addAccount.epic(at0)], riot: ['Add a Riot account', () => addAccount.riot(at0)], steam: ['Add a Steam account', () => addAccount.steam()], roblox: ['Add a Roblox account', () => addAccount.roblox()] }[x.platform];
   sound.play('open');
   menu(at0, [{ head: x.platform === 'roblox' ? 'Who plays? More than one is fine.' : 'Who plays?' }, ...l.map((a) => ({ img: a.img, label: a.name, sub: a.sub, on: a.on, run: () => { accounts.choose(x, a.id); sound.play('toggle'); if (x.platform === 'roblox') setTimeout(() => who(x, $('.start .as', root) || at0), 30); } })), '-', { icon: 'plus', label: add[0], run: add[1] },
     remembers(x) && { icon: 'x', label: `Forget “${rememberedName(x)}” for this game`, sub: 'Asks again next time', run: () => { forget(x); sound.play('toggle'); } }]);
 }
+// Collections: your own groups, shown beside the stores.
+async function newSet(x) { const v = await question({ title: 'New collection', fields: [{ key: 'name', label: 'Name', hint: 'With friends', need: true }], ok: 'Make it' }); if (!v?.name) return; const s = { id: id(), name: v.name.slice(0, 30), keys: x ? [x.key] : [] }; (own().sets ||= []).push(s); if (!x) own().filter = 's:' + s.id; save(); changed('games'); toast(x ? `${x.name} is in ${s.name}` : `${s.name} is made. Right-click a game to put it in.`, 'good'); }
+function setsOf(x, at0) {
+  const l = own().sets || []; menu(at0, [{ head: 'Collections' }, ...l.map((s) => ({ label: s.name, on: s.keys.includes(x.key), run: () => { const i = s.keys.indexOf(x.key); if (i < 0) s.keys.push(x.key); else s.keys.splice(i, 1); save(); sound.play('toggle'); changed('games'); toast(i < 0 ? `${x.name} is in ${s.name}` : `${x.name} left ${s.name}`); } })), { icon: 'plus', label: 'New collection', run: () => newSet(x) }]);
+}
+function setMenu(k, at0) {
+  const l = own().sets || [], i = l.findIndex((s) => s.id === k), s = l[i]; if (!s) return; const move = (d) => () => { l.splice(i, 1); l.splice(i + d, 0, s); save(); changed('games'); };
+  menu(at0, [{ head: s.name }, { icon: 'edit', label: 'Rename', run: async () => { const v = await question({ title: 'Rename the collection', fields: [{ key: 'name', label: 'Name', value: s.name, need: true }] }); if (v?.name) { s.name = v.name.slice(0, 30); save(); changed('games'); } } }, i > 0 && { icon: 'back', label: 'Move left', run: move(-1) }, i < l.length - 1 && { icon: 'next', label: 'Move right', run: move(1) },
+    { icon: 'trash', label: 'Delete the collection', danger: true, run: () => { l.splice(i, 1); if (own().filter === 's:' + k) own().filter = 'all'; save(); changed('games'); toast(`${s.name} is gone. Its games stay.`, '', { label: 'Undo', run: () => { l.splice(i, 0, s); save(); changed('games'); } }); } }]);
+}
 function options(x, at0) {
-  if (!x) return; const g = x.ref, game = x.kind === 'game', place = x.kind === 'place', appId = game && x.platform === 'steam' ? String(g.scanId || '').replace(/\D/g, '') : '';
+  if (!x) return; if (x.guest) return guestMenu(x, at0); const g = x.ref, game = x.kind === 'game', place = x.kind === 'place', appId = game && x.platform === 'steam' ? String(g.scanId || '').replace(/\D/g, '') : '';
   const mineGame = place && store.work && (store.work.games || []).find((y) => +y.placeId === +g.placeId);
   sound.play('open');
   menu(at0, [
     { icon: x.fav ? 'starOn' : 'star', label: x.fav ? 'Remove from favourites' : 'Favourite', run: () => fav(x) },
+    { icon: 'layers', label: 'Collections', run: () => setTimeout(() => setsOf(x, at0), 0) },
+    (game || place) && { icon: 'users', label: 'Play with friends', sub: 'You host, they join through Parsec', run: () => import('./pads.js').then((p) => p.withFriends(x, () => run(x))) },
     (game || place) && { icon: 'info', label: 'Details', run: () => details(x) },
+    place && { icon: 'globe', label: 'Servers', sub: 'Who is on, where they are, and join one', run: () => serversOf(x) },
     { icon: 'image', label: 'Pictures', run: () => pictures(x) },
     { icon: 'edit', label: 'Name and options', run: () => edit(x) },
     remembers(x) && { icon: 'user', label: `Forget “${rememberedName(x)}”`, sub: 'Asks which account again', run: () => { forget(x); sound.play('toggle'); } }, '-',
@@ -475,6 +576,7 @@ async function addProgram() { const p = await ask('pickFile', { kind: 'exe' }, {
 function adding(b) {
   const fresh = library.unseen(); menu(b, [
     { icon: 'search', label: 'Look on this PC again', sub: fresh.length ? `${fresh.length} found that are not on the shelf` : 'Steam, Epic, Roblox and more', run: () => { send('rescan'); setTimeout(found, 1400); } },
+    { icon: 'layers', label: 'A collection', sub: 'Your own group of games', run: () => newSet() },
     { icon: 'file', label: 'A program', sub: 'Any .exe or shortcut', run: addProgram },
     { icon: 'roblox', label: 'A Roblox game', sub: 'By link, number or name', run: addPlace },
     { icon: 'globe', label: 'A website', run: async () => { const v = await question({ title: 'Add a website', fields: [{ key: 'url', label: 'Address', hint: 'https://', need: true }, { key: 'name', label: 'Name (optional)' }] }); if (!v) return; const u = /^[a-z]+:\/\//i.test(v.url) ? v.url : 'https://' + v.url; let h = ''; try { h = new URL(u).hostname; } catch { sound.play('error'); return toast("That isn't a web address.", 'bad'); } (own().apps ||= []).push({ id: id(), kind: 'url', name: v.name || h.replace(/^www\./, ''), target: u, icon: favicon(h) }); save(); own().filter = 'apps'; changed('games'); f.show('library'); } },
@@ -527,8 +629,8 @@ async function dropped(e) {
 }
 async function details(x) {
   const g = x.ref, scan = scanOf(g) || {}, box = el('<div class="det"><p class="sel dim">Asking the store…</p><div class="facts"></div><div class="shots" hidden></div></div>');
-  const facts = [['Played', x.seconds ? fmt.hours(x.seconds) : 'not yet'], ['Last time', fmt.ago(x.last)], ['From', x.kind === 'place' ? 'Roblox' : PLATFORM[x.platform] || 'This PC'], scan.size && ['On disk', fmt.size(scan.size)]].filter(Boolean), paint0 = () => { $('.facts', box).innerHTML = facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join(''); };
-  paint0(); sound.play('open'); sheet(x.name, box, { acts: [{ label: 'Start', main: true, run: () => setTimeout(() => run(x), 60) }, { label: 'Close', quiet: true }] });
+  const facts = [['Played', x.seconds ? fmt.hours(x.seconds) : 'not yet'], ['Last time', fmt.ago(x.last)], ['From', x.kind === 'place' ? 'Roblox' : PLATFORM[x.platform] || 'This PC'], scan.size && ['On disk', fmt.size(scan.size)]].filter(Boolean), paint0 = () => { $('.facts', box).innerHTML = facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Played' && x.on ? timeOf(x) : esc(v)}</b></div>`).join(''); };
+  paint0(); sound.play('open'); sheet(x.name, box, { acts: [{ label: 'Start', main: true, run: () => setTimeout(() => run(x), 60) }, x.kind === 'place' && { label: 'Servers', icon: 'globe', run: () => setTimeout(() => serversOf(x), 60) }, { label: 'Close', quiet: true }].filter(Boolean) });
   const q = x.kind === 'place' ? { kind: 'roblox', placeId: g.placeId, universeId: g.universeId } : x.platform === 'steam' ? { kind: 'steam', appId: String(g.scanId || '').replace(/\D/g, '') } : { kind: 'name', name: x.name };
   const a = await ask('gameDetails', q, { wait: 25000 }).catch(() => ({})), m = a.details || {}, up = m.upVotes, votes = up + m.downVotes; if (!box.isConnected) return; $('p', box).textContent = m.description || (a.error ? 'The store has nothing more to say about it.' : 'No description.'); $('p', box).classList.remove('dim');
   const add = (k, v) => { if (v !== undefined && v !== null && v !== '') facts.push([k, typeof v === 'number' ? fmt.num(v) : v]); }; add('Playing now', m.playing); add('Visits', m.visits); add('Favourites', m.favorites); add('Liked by', votes ? Math.round((up / votes) * 100) + '%' : ''); add('Made by', m.creator || m.developers); add('Kind', m.genres || m.genre); add('Released', m.released); add('Updated', m.updated ? fmt.ago(Date.parse(m.updated)) : ''); add('Critics', m.metacritic); paint0();

@@ -34,8 +34,9 @@ export function boot(kind, enter) {
   function finish(wait) { setTimeout(() => { enter(); setTimeout(() => { root.hidden = true; word.replaceChildren(); word.className = 'boot-word'; }, 900); }, wait); }
   function words() {
     word.className = 'boot-word';
-    word.replaceChildren(...[...'SKYVAINT'].map((c, i) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i); return s; }));
-    { const u = document.createElement('small'); u.className = 'boot-sub'; u.textContent = 'UTILITY'; word.append(u); }
+    const said = (o.words || 'SKYVAINT').slice(0, 18), under = o.sub === '-' ? '' : (o.sub || 'UTILITY').slice(0, 30); word.style.setProperty('--mid', (said.length - 1) / 2); word.style.fontSize = said.length > 9 ? `${(8.6 * 9) / said.length}vw` : ''; if (o.style && o.style !== 'mist') word.dataset.style = o.style; else delete word.dataset.style; word.setAttribute('aria-label', `${said} ${under}`);
+    word.replaceChildren(...[...said].map((c, i) => { const s = document.createElement('span'); s.textContent = c === ' ' ? '\u00a0' : c; s.style.setProperty('--i', i); return s; }));
+    if (under) { const u = document.createElement('small'); u.className = 'boot-sub'; u.textContent = under; word.append(u); }
   }
 }
 

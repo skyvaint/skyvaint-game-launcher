@@ -6,13 +6,14 @@ shell what the page cannot reach by itself (js/mock/live.js asks here). For desi
   /__api                 the engine's API list as RobloxDump.cs would make it (made once by the probe, see below)
   /__lib?kind=<kind>     files of a kind from Windows' own media folders and --media <folder>
   /__file?p=<path>       one of those files
+  /__hold, /__ready      for help_shots.py: a page opened with ?shot= counts as loaded only once it says it is ready
 """
 import http.server, json, os, sys, urllib.parse, urllib.request, functools, gzip, mimetypes, re, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', 'wwwroot'); PORT = int(os.environ.get('PORT', 5510))
-HOSTS = {'apis.roblox.com', 'games.roblox.com', 'thumbnails.roblox.com', 'badges.roblox.com', 'economy.roblox.com', 'users.roblox.com', 'groups.roblox.com', 'devforum.roblox.com', '4277980205320394.hostedstatus.com', 'clientsettingscdn.roblox.com'}
+HOSTS = {'apis.roblox.com', 'games.roblox.com', 'thumbnails.roblox.com', 'badges.roblox.com', 'economy.roblox.com', 'users.roblox.com', 'groups.roblox.com', 'devforum.roblox.com', 'develop.roblox.com', '4277980205320394.hostedstatus.com', 'clientsettingscdn.roblox.com'}
 MEDIA = [os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Media'), os.path.join(os.environ.get('WINDIR', 'C:\\Windows'), 'Web')] + [a for i, a in enumerate(sys.argv) if i and sys.argv[i - 1] == '--media']
 KINDS = {'sound': ('.mp3', '.ogg', '.wav', '.flac', '.m4a'), 'video': ('.mp4', '.webm', '.mov', '.m4v'), 'picture': ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg')}
-kept, lock, listed = {}, threading.Lock(), set()
+kept, lock, listed, ready = {}, threading.Lock(), set(), {}
 
 def fetch(url, secs=60):
     with lock:
@@ -34,6 +35,17 @@ class Page(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
+            if u.path in ('/__hold', '/__ready'):
+                e = ready.setdefault(q['s'], threading.Event())
+                if u.path == '/__ready': e.set()
+                else: e.wait(40)
+                return self.out(200, b'', 'image/png')
+            if u.path == '/__frame':
+                return self.out(200, f'<body style="margin:0;background:#000"><iframe src="/app/?{u.query}" style="border:0;display:block;width:1440px;height:810px">'.encode(), 'text/html')
+            if u.path == '/app/' and 'shot' in q and 's' in q:
+                return self.out(200, open(os.path.join(ROOT, 'app', 'index.html'), 'rb').read().replace(b'</body>', f'<img src="/__hold?s={int(q["s"])}" style="display:none"></body>'.encode()), 'text/html; charset=utf-8')
+            if u.path == '/__missing':
+                open(os.path.join(HERE, '..', 'obj', 'help-shots.log'), 'a', encoding='utf8').write(urllib.parse.unquote(u.query) + '\n'); return self.out(200, b'{}')
             if u.path == '/__net':
                 if urllib.parse.urlparse(q['u']).hostname not in HOSTS: return self.out(403, b'{}')
                 return self.out(*fetch(q['u']))

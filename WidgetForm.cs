@@ -17,7 +17,7 @@ namespace Skyvaint;
 /// bevel, shadow, reflection, turn). App grids have them per icon too: size, tile, name, colour and hover.
 /// Unlocked, a widget is dragged anywhere (optionally snapping to a grid) and its corner drags it bigger or smaller.
 /// </summary>
-sealed class WidgetForm : Form
+sealed partial class WidgetForm : Form
 {
     readonly MainForm owner;
     readonly Func<string, string?> localFile;
@@ -133,6 +133,7 @@ sealed class WidgetForm : Form
         L = l;
         if (kind == "rainmeter") LoadSkin(w);
         else { skin?.Dispose(); skin = null; skinKey = ""; skinTimer.Stop(); }
+        if (kind == "scene") ConfigureScene(w); else sceneTimer.Stop();
         SetClickThrough(locked && L.ClickThrough);
 
         // Kept on whichever screen it was put on (every screen counts). One whose screen was unplugged comes back.
@@ -204,6 +205,7 @@ sealed class WidgetForm : Form
         suppressed = on;
         fadeTarget = on ? 0 : 1;
         if (!on && !Visible) Show();
+        if (!on) SceneWake();
         anim.Start();
     }
 
@@ -254,6 +256,7 @@ sealed class WidgetForm : Form
         {
             dragFrom = e.Location; dragScreen = Cursor.Position; dragAx = ax; dragAy = ay; dragScale = scale;
             resizing = InCorner(e.Location);
+            if (GrabLayer(e.Location)) dragFrom = null; // one layer of a scene moves by itself
             return;
         }
         if (e.Button == MouseButtons.Left && skin != null && Map(e.Location) is PointF p && skin.Mouse("LeftMouseDown", p)) { contentDirty = true; Render(); }
@@ -262,6 +265,7 @@ sealed class WidgetForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (DragLayer(e.Location)) return;
         if (dragFrom != null && e.Button == MouseButtons.Left)
         {
             var now = Cursor.Position;
@@ -286,7 +290,7 @@ sealed class WidgetForm : Form
         var mp = Map(e.Location);
         mouseContent = mp ?? new PointF(-1, -1);
         int h = -1;
-        if (mp is PointF q) h = hits.FindIndex(x => x.r.Contains(q));
+        if (mp is PointF q) h = hits.FindLastIndex(x => x.r.Contains(q));
         if (skin != null)
         {
             skin.MouseMove(mp);
@@ -305,6 +309,7 @@ sealed class WidgetForm : Form
         if (h != hover)
         {
             hover = h;
+            SceneHover();
             if (h != 999 && kind is "apps" or "icon") hoverT = 0;
             anim.Start();
             contentDirty = true;
@@ -320,6 +325,7 @@ sealed class WidgetForm : Form
         skin?.MouseMove(null);
         tiltGoalX = tiltGoalY = 0;
         hover = -1;
+        SceneHover();
         contentDirty = true;
         anim.Start();
     }
@@ -348,6 +354,7 @@ sealed class WidgetForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+        if (DropLayer()) return;
         if (dragFrom != null)
         {
             bool moved = Math.Abs(Cursor.Position.X - dragScreen.X) > 3 || Math.Abs(Cursor.Position.Y - dragScreen.Y) > 3;
@@ -368,7 +375,7 @@ sealed class WidgetForm : Form
         if (e.Button == MouseButtons.Right) { ShowMenu(); return; }
         if (mp is PointF q)
         {
-            var hit = hits.FirstOrDefault(x => x.r.Contains(q));
+            var hit = hits.LastOrDefault(x => x.r.Contains(q)); // the one on top
             if (hit.action != null) owner.OnWidgetMessage(new JsonObject { ["type"] = "action", ["id"] = WidgetId, ["action"] = hit.action });
         }
     }
@@ -429,6 +436,7 @@ sealed class WidgetForm : Form
             "note" or "date" or "countdown" => new SizeF(260 * Math.Max(1, t * 0.9f), 96 * t),
             "text" => TextWidgetSize(),
             "picture" => PictureSize(),
+            "scene" => sceneSize,
             "rainmeter" => skin != null ? new SizeF(skin.Size.Width, skin.Size.Height) : new SizeF(220, 80),
             _ => ClockSize(),
         };
@@ -544,6 +552,7 @@ sealed class WidgetForm : Form
                 case "note": case "date": case "countdown": DrawCard(g, k); break;
                 case "text": DrawTextWidget(g, k); break;
                 case "picture": DrawPicture(g, k); break;
+                case "scene": DrawScene(g, k); break;
                 case "rainmeter": DrawSkin(g, k); break;
                 default: DrawClock(g, k); break;
             }
@@ -1687,7 +1696,8 @@ sealed class WidgetForm : Form
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
 
-    void Blit(Bitmap bmp, byte alpha)
+    void Blit(Bitmap bmp, byte alpha) => BlitTo(Handle, Left, Top, bmp, alpha);
+    internal static void BlitTo(IntPtr window, int left, int top, Bitmap bmp, byte alpha)
     {
         IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hbmp = IntPtr.Zero, old = IntPtr.Zero;
         try
@@ -1696,9 +1706,9 @@ sealed class WidgetForm : Form
             old = SelectObject(mem, hbmp);
             var size = new SIZE { cx = bmp.Width, cy = bmp.Height };
             var src = new POINT();
-            var dst = new POINT { x = Left, y = Top };
+            var dst = new POINT { x = left, y = top };
             var blend = new BLENDFUNCTION { SourceConstantAlpha = alpha, AlphaFormat = 1 };
-            UpdateLayeredWindow(Handle, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2);
+            UpdateLayeredWindow(window, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2);
         }
         finally
         {

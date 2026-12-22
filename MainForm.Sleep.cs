@@ -38,7 +38,7 @@ public sealed partial class MainForm
     }
 
     /// <summary>Anything still going on that needs the page or its WebView2.</summary>
-    bool PageBusy() => !pageReady || launchBusy || robloxPlaying || epicAwaiting || steamAwaiting || restoring || quitting || robloxUpdating
+    bool PageBusy() => !pageReady || launchBusy || robloxPlaying || epicAwaiting || riotAwaiting || steamAwaiting || restoring || quitting || robloxUpdating
         || Application.OpenForms.OfType<LoginForm>().Any();
 
     /// <summary>Seconds out of sight before the page closes: Settings, Memory (skyvaint.mem). -1 is never. While a
@@ -83,6 +83,7 @@ public sealed partial class MainForm
         pageAsleep = true;
         pageReady = false;
         BrowserPageSleep();
+        DcClose();
         ReleaseRobloxPage();
         UnloadSidePanel();
         var old = web;

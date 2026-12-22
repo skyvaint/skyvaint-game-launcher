@@ -167,6 +167,12 @@ public sealed partial class MainForm
             case "robloxWear":
                 _ = RobloxWear(Str("id"), Long(m["outfitId"]), Str("token"));
                 return true;
+            case "serverPlaces":
+                _ = ServerPlaces(m);
+                return true;
+            case "privateServers":
+                _ = PrivateServers(m);
+                return true;
             case "gameDetails":
                 _ = GameDetails(m);
                 return true;
@@ -220,6 +226,10 @@ public sealed partial class MainForm
                 friendsAccount = id;
                 var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 friendsView.CoreWebView2.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
+                // Roblox only tells a server's address to something that names itself the way its own program does. The
+                // rest of the name says who is really asking.
+                friendsView.CoreWebView2.AddWebResourceRequestedFilter("https://gamejoin.roblox.com/*", CoreWebView2WebResourceContext.All);
+                friendsView.CoreWebView2.WebResourceRequested += (_, e) => { try { e.Request.Headers.SetHeader("User-Agent", "Roblox/WinInet skyvaint-utility/" + VersionText(CurrentVersion)); } catch { } };
                 friendsView.CoreWebView2.DOMContentLoaded += (_, _) => loaded.TrySetResult();
                 // Only roblox.com's address is needed for the calls below. The real home page held 250 MB for nothing;
                 // this plain text file has no scripts or pictures, and a signed-out account is caught by the calls.
@@ -320,7 +330,7 @@ __CALL__
       }
     }
     for (const o of list) o.thumb = thumbs[o.id] || '';
-    const cur = await send(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${user.id}&size=420x420&format=Png&isCircular=false`);
+    const cur = await send(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${user.id}&size=720x720&format=Png&isCircular=false`);
     const now = cur.json && cur.json.data && cur.json.data[0];
     post({ kind: 'outfits', ok: true, userId: user.id, outfits: list, current: now && now.state === 'Completed' ? now.imageUrl : '' });
   } catch (e) { post({ kind: 'outfits', ok: false, error: String(e) }); }

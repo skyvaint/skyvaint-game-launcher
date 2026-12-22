@@ -2,8 +2,9 @@
 // (the same shape 3.x uses, so both versions stay in step) and what the scan found on this PC.
 import { on, send, native } from './host.js';
 import { store, save, changed, watch, id } from './store.js';
+import { fmt, esc } from './ui.js';
 
-export const PLATFORM = { steam: 'Steam', epic: 'Epic', roblox: 'Roblox', emu: 'Emulator', ubisoft: 'Ubisoft', ea: 'EA', gog: 'GOG', custom: 'Added by you' };
+export const PLATFORM = { steam: 'Steam', epic: 'Epic', riot: 'Riot', roblox: 'Roblox', emu: 'Emulator', ubisoft: 'Ubisoft', ea: 'EA', gog: 'GOG', custom: 'Added by you' };
 const MEDIA = 'https://media.skyvaint.example/', THUMB = 'https://thumb.skyvaint.example/';
 // Small copies of big pictures: the app makes them once, so a shelf of covers costs little memory.
 export const thumb = (u, w) => (native && u && u.startsWith(MEDIA) && !/\.(mp4|webm|gif|svg)(\?|$)/i.test(u) ? `${THUMB}${w}/${u.slice(MEDIA.length).split('?')[0]}` : u || '');
@@ -15,11 +16,19 @@ export const scanOf = (g) => byScan.get(g.scanId);
 export const installed = (g) => { const s = scanOf(g); return s ? s.installed !== false : true; };
 export const art = (g, key) => ((store.cfg.art || {})[g.id] || {})[key] || g[key] || (scanOf(g) || {})[key] || '';
 export const playtime = (gid) => (store.stats[gid] || {}).seconds || 0;
+// The playtime of a running game counts on by itself, every second, wherever it is on screen (<span data-pt="id">).
+// Pointing at a game asks the shell for the exact number, so what you see is never minutes old.
+export const playedNow = (gid) => playtime(gid) + (store.running.has(gid) ? Math.min(150, Math.max(0, (Date.now() - store.statsAt) / 1000)) : 0);
+export const timeOf = (x) => (x.on && x.kind === 'game' ? `<span class="pt" data-pt="${esc(x.key)}">${fmt.live(playedNow(x.key))}</span>` : esc(fmt.hours(x.seconds)));
+const count = () => { if (document.hidden || !store.running.size) return; for (const n of document.querySelectorAll('[data-pt]')) { const t = fmt.live(playedNow(n.dataset.pt)); if (n.textContent !== t) n.textContent = t; } };
+setInterval(count, 1000); on('stats', count);
+let asked = 0; const fresh = (e) => { if (store.running.size && Date.now() - asked > 2000 && e.target.closest?.('[data-pt], [data-key], [data-k], .gs-det, .sheet')) { asked = Date.now(); send('statsNow'); } };
+addEventListener('pointerover', fresh, { passive: true }); addEventListener('focusin', fresh);
 
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 export const hue = (s) => hash(s) % 360;
 
-const known = (s) => store.cfg.games.some((g) => g.scanId === s.scanId || (s.target && g.target === s.target));
+const known = (s) => store.cfg.games.some((g) => g.scanId === s.scanId || (s.target && g.target === s.target && (g.args || '') === (s.args || '')));
 function fromScan(s) { const { installed: _i, owners, ...rest } = s; return { id: s.scanId, args: '', tagline: '', cover: '', hero: '', icon: '', ...rest }; }
 
 // Each store's games come in once, the first time the scan sees any, and once more for each new Steam account: games you
@@ -27,7 +36,7 @@ function fromScan(s) { const { installed: _i, owners, ...rest } = s; return { id
 function bringIn() {
   const c = store.cfg, done = (c.imported.steamAccounts ||= []); let n = 0;
   const take = (l) => { for (const s of [...l.filter((x) => x.installed !== false), ...l.filter((x) => x.installed === false)]) if (!known(s)) { c.games.push(fromScan(s)); n++; } };
-  for (const k of ['roblox', 'epic', 'steam', 'emu']) { const f = store.scan.filter((s) => s.platform === k); if (c.imported[k] || !f.length) continue; take(f); c.imported[k] = true; }
+  for (const k of ['roblox', 'epic', 'steam', 'riot', 'emu']) { const f = store.scan.filter((s) => s.platform === k); if (c.imported[k] || !f.length) continue; take(f); c.imported[k] = true; }
   for (const o of new Set(store.scan.flatMap((s) => (s.platform === 'steam' && s.owners) || []))) if (!done.includes(o)) { take(store.scan.filter((s) => s.platform === 'steam' && (s.owners || []).includes(o))); done.push(o); }
   if (n) save(); return n;
 }
@@ -81,25 +90,27 @@ watch('stats', () => changed('games')); watch('running', () => changed('games'))
 
 // ---- who is signed in where
 export const accounts = {
-  steam: () => (store.steam && store.steam.accounts) || [],
+  // The shell calls the id steamId and the shown name persona; everything on the page says id and name.
+  steam: () => ((store.steam && store.steam.accounts) || []).map((a) => { if (!a.id && a.steamId) { a.id = a.steamId; a.login = a.name; a.name = a.persona || a.name; } return a; }),
   epic: () => store.cfg.epic.accounts || [],
+  riot: () => store.cfg.riot.accounts || [],
   roblox: () => store.cfg.roblox.accounts || [],
   // The account a game will start with, in one shape, or null when there is nothing to choose from.
   of(item) {
     const g = item.ref;
     if (item.platform === 'steam') { const l = this.steam(), a = l.find((x) => x.id === store.steam.active || x.id === store.steam.signedIn) || l[0]; return a ? { id: a.id, name: a.name || a.login, img: a.avatar || '' } : null; }
-    if (item.platform === 'epic') { const l = this.epic(), a = l.find((x) => x.id === (store.cfg.epic.last || {})[g.id]) || l.find((x) => x.id === (store.epic || {}).active) || l[0]; return a ? { id: a.id, name: a.name, img: a.avatar || '' } : null; }
+    if (item.platform === 'epic' || item.platform === 'riot') { const k = item.platform, l = this[k](), a = l.find((x) => x.id === (store.cfg[k].last || {})[g.id]) || l.find((x) => x.id === (store[k] || {}).active) || l[0]; return a ? { id: a.id, name: a.name, img: a.avatar || '' } : null; }
     if (item.platform === 'roblox' && item.kind !== 'app') { const l = this.roblox(), sel = store.cfg.roblox.selected || [], a = l.find((x) => sel.includes(x.id)) || l[0]; return a ? { id: a.id, name: a.displayName || a.username, img: a.head || '', more: Math.max(0, sel.length - 1) } : null; }
     return null;
   },
   list(item) {
     if (item.platform === 'steam') return this.steam().map((a) => ({ id: a.id, name: a.name || a.login, img: a.avatar || '', on: a.id === (store.steam.active || store.steam.signedIn) }));
-    if (item.platform === 'epic') return this.epic().map((a) => ({ id: a.id, name: a.name, img: a.avatar || '', on: a.id === (this.of(item) || {}).id }));
+    if (item.platform === 'epic' || item.platform === 'riot') return this[item.platform]().map((a) => ({ id: a.id, name: a.name, img: a.avatar || '', on: a.id === (this.of(item) || {}).id }));
     if (item.platform === 'roblox') return this.roblox().map((a) => ({ id: a.id, name: a.displayName || a.username, sub: '@' + a.username, img: a.head || '', on: (store.cfg.roblox.selected || []).includes(a.id) }));
     return [];
   },
   choose(item, aid) {
-    if (item.platform === 'epic') { store.cfg.epic.last[item.ref.id] = aid; save(); changed('accounts'); }
+    if (item.platform === 'epic' || item.platform === 'riot') { store.cfg[item.platform].last[item.ref.id] = aid; save(); changed('accounts'); }
     else if (item.platform === 'steam') send('steamSwitch', { id: aid });
     else if (item.platform === 'roblox') { const s = (store.cfg.roblox.selected ||= []), i = s.indexOf(aid); if (i < 0) s.push(aid); else if (s.length > 1) s.splice(i, 1); save(); changed('accounts'); }
   },
