@@ -39,7 +39,7 @@ public sealed partial class MainForm
     /// <summary>What the shell can do for the page. A place or view whose shell side is not built yet stays out of
     /// the menu, the finder and Settings: no dead buttons (docs/MASTER_PROMPT.md, rule 8). Add a name here when its
     /// messages are answered: "browser" (part 6), "console" (part 8), "work.code", "work.agents", "work.games" (part 7).</summary>
-    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc", "roblox", "friends", "media", "lab", "classes", "work.ai"];
+    static readonly string[] Features = ["browser", "games", "work", "extras", "settings", "work.code", "work.games", "work.agents", "console", "stats", "stats.pc", "roblox", "friends", "media", "lab", "classes", "work.ai", "work.animating"];
 
     bool OnSkyvaintMessage(JsonObject m)
     {
@@ -581,6 +581,13 @@ public sealed partial class MainForm
     {
         try { return File.Exists(ScanCache) ? JsonNode.Parse(File.ReadAllText(ScanCache)) as JsonArray : null; }
         catch { return null; }
+    }
+
+    /// <summary>Epic writes an account's list of games a little after that account is in.</summary>
+    async Task ScanLater()
+    {
+        await Task.Delay(20000);
+        if (!quitting && IsHandleCreated) ScanSoon();
     }
 
     /// <summary>Looks for games off the window's thread and sends what it found.</summary>

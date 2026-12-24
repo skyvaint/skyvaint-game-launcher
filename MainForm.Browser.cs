@@ -126,6 +126,7 @@ public sealed partial class MainForm
             var j = ReadJson(BrowserPath) ?? new JsonObject();
             foreach (var b in (j["bookmarks"] as JsonArray)?.OfType<JsonObject>() ?? []) brBookmarks.Add((JsonObject)b.DeepClone());
             foreach (var c in (j["closed"] as JsonArray)?.OfType<JsonObject>() ?? []) brClosed.Add((JsonObject)c.DeepClone());
+            brTidied = j["tidied"] is JsonValue td && td.TryGetValue<int>(out var tn) ? tn : 0;
             if (j["zoom"] is JsonObject z) foreach (var (k, v) in z) if (v is JsonValue n && n.TryGetValue<double>(out var d)) brZoom[k] = d;
             if (j["icons"] is JsonObject ic) foreach (var (k, v) in ic) if (v?.ToString() is { Length: > 0 } s) brIcons[k] = s;
             foreach (var d in (j["downloads"] as JsonArray)?.OfType<JsonObject>() ?? [])
@@ -150,6 +151,7 @@ public sealed partial class MainForm
         brTimer = new System.Windows.Forms.Timer { Interval = 20000 };
         brTimer.Tick += (_, _) => BrSleepTick();
         brTimer.Start();
+        _ = BrTidyMarks();
     }
 
     void BrSaveSoon()
@@ -177,6 +179,7 @@ public sealed partial class MainForm
             var j = new JsonObject
             {
                 ["v"] = 1,
+                ["tidied"] = brTidied,
                 ["tabs"] = new JsonArray(brTabs.Where(t => t.Url != "").Select(t => (JsonNode)new JsonObject { ["url"] = t.Url, ["title"] = t.Title, ["muted"] = t.Muted, ["scroll"] = t.Scroll }).ToArray()),
                 ["active"] = Math.Max(0, brTabs.Where(t => t.Url != "").ToList().FindIndex(t => t.Id == brActive)),
                 ["bookmarks"] = new JsonArray(brBookmarks.Select(b => b.DeepClone()).ToArray()),
@@ -312,12 +315,34 @@ public sealed partial class MainForm
 
             case "show":
                 brShow = Flag("on");
-                if (!brShow) brCovered = false;
+                if (!brShow) { brCovered = false; brCoverRun++; }
                 BrLayout();
                 return;
 
+            case "unfull":
+                if (BrCore(t) is { } big) _ = big.ExecuteScriptAsync("document.fullscreenElement&&document.exitFullscreen()");
+                return;
+
+            case "ext":
+                // An extension's own small page, in a tab. Only for one that was added here.
+                if (Str("ext") is { Length: 32 } ext && ext.All(char.IsAsciiLetterLower) && (ReadJson(ExtensionsPath)?["folders"] as JsonObject)?[ext]?.ToString() is { } where && ExtensionFace(where).popup is { } small)
+                    BrOpen($"chrome-extension://{ext}/{small}", false);
+                break;
+
+            case "mail":
+                if (BrCore(t) is { } mailTo) _ = BrFillMail(mailTo, m["mail"]?.ToString() ?? "");
+                return;
+
             case "cover":
+                BrHoles(m);
                 BrCover(Flag("on"), m["still"]?.GetValue<bool>() ?? true);
+                return;
+
+            case "cut":
+                BrHoles(m);
+                BrLayout();
+                // Keys belong to the menu, and a click into the page after this is then seen as leaving it.
+                if (brHoles.Count > 0 && !Flag("keep") && BrCurrent?.View is { ContainsFocus: true }) web?.Focus();
                 return;
 
             case "find":
@@ -592,6 +617,7 @@ public sealed partial class MainForm
             if (e.IsSuccess)
             {
                 BrNoteVisit(t.Url, c.DocumentTitle);
+                _ = BrSignedIn(c);
                 if (t.Scroll > 0) { var y = t.Scroll; t.Scroll = 0; _ = c.ExecuteScriptAsync($"scrollTo(0,{y.ToString(System.Globalization.CultureInfo.InvariantCulture)})"); }
             }
             BrPush();
@@ -727,6 +753,49 @@ public sealed partial class MainForm
         return new Rectangle(web.Left + x, web.Top + y, (int)Math.Round((bx + bw) * k) - x, (int)Math.Round((by + bh) * k) - y);
     }
 
+    // What skyvaint shows over the web page (menus, the address list), in the page's pixels from the corner of the stage.
+    readonly List<(double x, double y, double w, double h, double r)> brHoles = new();
+
+    void BrHoles(JsonObject m)
+    {
+        brHoles.Clear();
+        foreach (var h in (m["holes"] as JsonArray)?.OfType<JsonObject>().Take(12) ?? [])
+        {
+            double N(string k) => h[k] is JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? Math.Clamp(d, -20000, 20000) : 0;
+            if (N("w") > 0 && N("h") > 0) brHoles.Add((N("x"), N("y"), N("w"), N("h"), Math.Max(0, N("r"))));
+        }
+    }
+
+    /// <summary>Cuts those shapes out of the tab, so what lies under it shows there. The tab itself goes on as before.</summary>
+    void BrCut(BrTab t, Control v)
+    {
+        double k = DeviceDpi / 96.0 * (web!.ZoomFactor > 0 ? web.ZoomFactor : 1);
+        var sig = brHoles.Count == 0 ? "" : $"{v.Width},{v.Height},{k};" + string.Join(";", brHoles);
+        if ((v.Tag as string ?? "") == sig) return;
+        v.Tag = sig;
+        var before = v.Region;
+        if (sig == "") v.Region = null;
+        else
+        {
+            var left = new Region(new Rectangle(0, 0, v.Width, v.Height));
+            foreach (var h in brHoles)
+            {
+                var b = Rectangle.FromLTRB((int)Math.Floor(h.x * k), (int)Math.Floor(h.y * k), (int)Math.Ceiling((h.x + h.w) * k), (int)Math.Ceiling((h.y + h.h) * k));
+                int d = Math.Min((int)Math.Round(h.r * k * 2), Math.Min(b.Width, b.Height));
+                if (d < 2) { left.Exclude(b); continue; }
+                using var path = new System.Drawing.Drawing2D.GraphicsPath();
+                path.AddArc(b.Left, b.Top, d, d, 180, 90);
+                path.AddArc(b.Right - d, b.Top, d, d, 270, 90);
+                path.AddArc(b.Right - d, b.Bottom - d, d, d, 0, 90);
+                path.AddArc(b.Left, b.Bottom - d, d, d, 90, 90);
+                path.CloseFigure();
+                left.Exclude(path);
+            }
+            v.Region = left;
+        }
+        before?.Dispose();
+    }
+
     /// <summary>Shows the active tab over the stage when the page wants it, hides every other one.</summary>
     void BrLayout()
     {
@@ -741,6 +810,7 @@ public sealed partial class MainForm
             if (t == act && can && t.Url != "")
             {
                 if (v.Bounds != r) v.Bounds = r;
+                BrCut(t, v);
                 if (t.Suspended) { try { v.CoreWebView2.Resume(); } catch { } t.Suspended = false; }
                 if (!v.Visible) v.Visible = true;
                 v.BringToFront();
@@ -755,27 +825,36 @@ public sealed partial class MainForm
         if (act != null && can && act.Url != "" && act.View == null) _ = BrView(act);
     }
 
-    /// <summary>Something of the page's own comes in front: the tab gives way to a still picture of itself. A picture that
-    /// takes too long is not waited for, or the tab would lie over what should be in front of it.</summary>
+    int brCoverRun;
+
+    /// <summary>Something that covers the whole screen comes in front: its box is cut out of the tab at once, and as soon as
+    /// there is a still picture of the tab, that takes its place. No picture: the tab just stays, so it never turns black.</summary>
     async void BrCover(bool on, bool still = true)
     {
+        int run = ++brCoverRun;
         if (!on) { brCovered = false; BrLayout(); return; }
-        brCovered = true;
         string img = "";
         var t = BrCurrent;
         if (still && BrCore(t) is { } core && t!.View!.Visible)
         {
+            BrLayout();
+            if (t.View.ContainsFocus) web?.Focus();
             try
             {
                 var ms = new MemoryStream(); // not disposed here: a late picture still writes into it
-                var shot = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, ms);
-                if (await Task.WhenAny(shot, Task.Delay(300)) == shot) { await shot; img = "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray()); }
+                var shot = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms); // a JPEG blurs the text
+                if (await Task.WhenAny(shot, Task.Delay(1500)) == shot) { await shot; img = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray()); }
                 else _ = shot.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
             }
             catch { }
         }
-        if (brCovered) BrLayout();
+        if (run != brCoverRun) return; // closed again meanwhile
+        if (still && img == "" && t?.View is { Visible: true }) return;
         Send(new JsonObject { ["type"] = "webCover", ["img"] = img });
+        if (img != "") await Task.Delay(50); // the picture is on screen before the tab goes
+        if (run != brCoverRun) return;
+        brCovered = true;
+        BrLayout();
     }
 
     /// <summary>Every 20 seconds: a tab out of sight for longer than skyvaint.browser.sleepAfter (minutes, 0 is
@@ -797,6 +876,16 @@ public sealed partial class MainForm
     {
         await BrReadScroll(t);
         try { if (t.View is { Visible: false } && await core.TrySuspendAsync()) { t.Suspended = true; BrPush(); } } catch { }
+    }
+
+    /// <summary>For the memory governor: lets the tab that has been out of sight longest sleep. It keeps its page, and what
+    /// was typed in it, and goes on when you open it. False when there is none (playing, downloading, on screen).</summary>
+    async Task<bool> BrSleepOldest()
+    {
+        var t = brTabs.Where(x => x.View is { Visible: false } && !x.Suspended && !(x.Audible && !x.Muted) && !BrDownloading(x) && (DateTime.Now - x.HiddenSince).TotalSeconds > 20).OrderBy(x => x.HiddenSince).FirstOrDefault();
+        if (t == null || BrCore(t) is not { } core) return false;
+        await BrSuspend(t, core);
+        return t.Suspended;
     }
 
     /// <summary>For the memory governor: puts away the tab that has been out of sight longest. False when there is
@@ -883,10 +972,38 @@ public sealed partial class MainForm
 
     /// <summary>The browser's own shortcuts, pressed inside a tab, go to the page, which handles them the same way
     /// as when the column has the keyboard. Everything else (Ctrl+F, copy, paste) stays with the web page.</summary>
+    DateTime brEscAt;
+
+    void BrLeaveKey(string run)
+    {
+        BeginInvoke(() =>
+        {
+            if (run != "back") web?.Focus(); // the keyboard goes back to skyvaint
+            Send(new JsonObject { ["type"] = "webKey", ["run"] = run });
+        });
+    }
+
     void BrKey(KeyEventArgs e)
     {
+        // Escape is the web page's own (it closes a menu, or a full screen video). Twice in a row leaves the Browser.
+        if (e.KeyCode == Keys.Escape && e.Modifiers == Keys.None)
+        {
+            bool twice = (DateTime.Now - brEscAt).TotalMilliseconds < 600;
+            brEscAt = twice ? DateTime.MinValue : DateTime.Now;
+            if (twice) { e.Handled = true; BrLeaveKey("home"); }
+            return;
+        }
         if (BrKeyName(e.KeyCode) is not { } name) return;
         string k = (e.Control ? "ctrl+" : "") + (e.Alt ? "alt+" : "") + (e.Shift ? "shift+" : "") + name;
+        // Your keys for getting out (Settings, Keys) work inside a web page too.
+        foreach (var (id, std) in new[] { ("back", "F7"), ("home", "F9"), ("hide", "F10"), ("quit", "Ctrl+Q") })
+            if ((config?["skyvaint"]?["keys"]?[id]?.ToString() ?? std).Equals(k, StringComparison.OrdinalIgnoreCase))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                BrLeaveKey(id);
+                return;
+            }
         if (!BrKeys.Contains(k)) return;
         e.Handled = true;
         e.SuppressKeyPress = true;
@@ -1586,6 +1703,7 @@ public sealed partial class MainForm
         try
         {
             var root = JsonNode.Parse(File.ReadAllText(Path.Combine(s.Dir, "Bookmarks")))?["roots"] as JsonObject;
+            bool bar = false; // what lies on the other browser's bar lies loose on this one
             void Walk(JsonNode? n, List<string> path, bool top)
             {
                 if (n is not JsonObject o || list.Count >= 5000) return;
@@ -1593,7 +1711,7 @@ public sealed partial class MainForm
                 if (type == "url")
                 {
                     var url = o["url"]?.ToString() ?? "";
-                    if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) list.Add((url, o["name"]?.ToString() ?? "", string.Join(" / ", path.Prepend(s.Name))));
+                    if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) list.Add((url, o["name"]?.ToString() ?? "", string.Join(" / ", bar ? path : path.Prepend(s.Name))));
                     return;
                 }
                 if (type == "folder" || o["children"] is JsonArray)
@@ -1607,7 +1725,7 @@ public sealed partial class MainForm
                 // Opera keeps more roots inside one (speed dial, unsorted, trash).
                 foreach (var (k, v) in o) if (!k.Contains("trash", StringComparison.OrdinalIgnoreCase)) Walk(v, path, true);
             }
-            if (root != null) foreach (var (k, v) in root) if (k is not ("sync_transaction_version")) Walk(v, [], true);
+            if (root != null) foreach (var (k, v) in root) if (k is not ("sync_transaction_version")) { bar = k == "bookmark_bar"; Walk(v, [], true); }
         }
         catch { }
         return list;
@@ -1622,7 +1740,7 @@ public sealed partial class MainForm
         while (r.Read())
         {
             var folder = r.GetString(2);
-            list.Add((r.GetString(0), r.GetString(1), folder is "" or "menu" or "toolbar" or "unfiled" or "mobile" ? "Firefox" : "Firefox / " + folder));
+            list.Add((r.GetString(0), r.GetString(1), folder == "toolbar" ? "" : folder is "" or "menu" or "unfiled" or "mobile" ? "Firefox" : "Firefox / " + folder));
         }
         return list;
     }, new List<(string, string, string)>());
@@ -1750,6 +1868,10 @@ public sealed partial class MainForm
         bool Flag(string key) => m[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
         switch (m["op"]?.ToString())
         {
+            case "cookies":
+                _ = WebCookies(m, reply);
+                return;
+
             case "sources":
                 _ = Task.Run(() =>
                 {
@@ -1758,7 +1880,7 @@ public sealed partial class MainForm
                     {
                         int marks = s.Firefox ? BrFirefoxBookmarks(s).Count : BrChromiumBookmarks(s).Count;
                         BrForeignHistory(s, true, out long pages);
-                        var j = new JsonObject { ["id"] = s.Id, ["name"] = s.Name, ["profile"] = s.Profile, ["bookmarks"] = marks, ["tabs"] = BrSessionTabs(s).Count };
+                        var j = new JsonObject { ["id"] = s.Id, ["name"] = s.Name, ["profile"] = s.Profile, ["cookies"] = s.Firefox, ["bookmarks"] = marks, ["tabs"] = BrSessionTabs(s).Count };
                         // A history that could not be read (the file is locked) has no number rather than a wrong one.
                         if (pages >= 0) j["history"] = pages;
                         list.Add(j);
@@ -1825,6 +1947,7 @@ public sealed partial class MainForm
                         Send(reply);
                         BrPush();
                         SaveBrowser();
+                        if (added > 0) _ = BrTidyMarks(); // their icons
                     }));
                     return;
                 }

@@ -13,6 +13,25 @@ internal static class SteamAppInfo
 	public static Dictionary<string, SteamApp> Read(string path)
 	{
 		Dictionary<string, SteamApp> apps = new Dictionary<string, SteamApp>();
+		// Since December 2026 Steam keeps this in a folder of small files instead of one big one.
+		string folder = Path.Combine(Path.GetDirectoryName(path) ?? "", "appinfo");
+		if (Directory.Exists(folder))
+		{
+			foreach (string part in Directory.GetFiles(folder, "appinfo_*.vdf"))
+			{
+				try
+				{
+					ReadPart(File.ReadAllBytes(part), apps);
+				}
+				catch
+				{
+				}
+			}
+			if (apps.Count > 0)
+			{
+				return apps;
+			}
+		}
 		if (!File.Exists(path))
 		{
 			return apps;
@@ -50,9 +69,7 @@ internal static class SteamAppInfo
 					if (infoNode != null)
 					{
 						Dictionary<string, object> common = Child(infoNode, "common");
-						string name = (common?.GetValueOrDefault("name") as string) ?? "";
-						string type = (common?.GetValueOrDefault("type") as string) ?? "";
-						apps[appId.ToString()] = new SteamApp(name, type, FindProcess(Child(infoNode, "config")), (common?.GetValueOrDefault("clienticon") as string) ?? "", (common?.GetValueOrDefault("icon") as string) ?? "");
+						apps[appId.ToString()] = AppFrom(infoNode, common);
 					}
 				}
 			}
@@ -62,6 +79,47 @@ internal static class SteamAppInfo
 			pos = next;
 		}
 		return apps;
+	}
+
+	private static SteamApp AppFrom(Dictionary<string, object> info, Dictionary<string, object>? common)
+	{
+		string Of(string key) => (common?.GetValueOrDefault(key) as string) ?? "";
+		return new SteamApp(Of("name"), Of("type"), FindProcess(Child(info, "config")), Of("clienticon"), Of("icon"));
+	}
+
+	// One file of the folder: a head of 44 bytes, 80 bytes for each app (its number, where it starts, how long it is),
+	// the words used as keys, then the apps. Each app starts with a checksum of 20 bytes.
+	private static void ReadPart(byte[] data, Dictionary<string, SteamApp> apps)
+	{
+		if (data.Length < 44 || BitConverter.ToUInt32(data, 0) != 0x0756442A)
+		{
+			return;
+		}
+		int count = BitConverter.ToInt32(data, 16);
+		int words = 44 + BitConverter.ToInt32(data, 20);
+		string[] strings = new string[BitConverter.ToInt32(data, 24)];
+		int start = words + BitConverter.ToInt32(data, 28);
+		int pos = words;
+		for (int i = 0; i < strings.Length; i++)
+		{
+			strings[i] = ReadString(data, ref pos);
+		}
+		for (int i = 0; i < count; i++)
+		{
+			int at = 44 + 80 * i;
+			try
+			{
+				int p = start + BitConverter.ToInt32(data, at + 4) + 20;
+				Dictionary<string, object>? info = Child(ReadMap(data, ref p, strings, top: true), "appinfo");
+				if (info != null)
+				{
+					apps[BitConverter.ToUInt32(data, at).ToString()] = AppFrom(info, Child(info, "common"));
+				}
+			}
+			catch
+			{
+			}
+		}
 	}
 
 	private static Dictionary<string, object>? Child(Dictionary<string, object> map, string key)

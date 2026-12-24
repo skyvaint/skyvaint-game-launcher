@@ -23,19 +23,26 @@ export const about = {
 async function saveEpic(known = '') {
   if (store.epic.installed === false) return toast('The Epic Games Launcher is not on this PC', 'bad');
   const v = await question({ title: 'Name this Epic account', text: 'Whoever the Epic Games Launcher is signed in as right now is saved under this name.', fields: [{ key: 'name', label: 'Name', value: known, hint: 'Main', need: true }], ok: 'Save it' });
-  if (!v || !v.name) return; const same = accounts.epic().find((a) => a.name.trim().toLowerCase() === v.name.toLowerCase()), k = same ? same.id : id(); naming[k] = v.name; send('epicCapture', { id: k });
+  if (!v || !v.name) return; const same = accounts.epic().find((a) => a.name.trim().toLowerCase() === v.name.toLowerCase());
+  if (same && same.epicId && store.epic.epicId && same.epicId.toLowerCase() !== store.epic.epicId.toLowerCase() && !(await confirm(`Epic is not signed in as ${same.name}`, 'It is signed in as a different account. Saving it under this name replaces the sign-in kept there. Cancel to give it a name of its own.', 'Replace it'))) return saveEpic();
+  const k = same ? same.id : id(); naming[k] = v.name; send('epicCapture', { id: k });
 }
-async function otherEpic() {
-  if (!(await question({ title: 'Sign in to another Epic account', text: 'The Epic Games Launcher closes and opens again on its sign-in page. Sign in there with "Remember me" ticked; when it is in, you are asked to name the account. Accounts you already saved stay saved.', ok: 'Open Epic' }))) return;
-  send('epicSignIn'); toast('Epic is opening. Sign in there.');
+let back = null;                         // the saved account someone is signing in to again
+async function otherEpic(known = null) {
+  back = null; if (!(await question({ title: known ? `Sign in to ${known.name}` : 'Sign in to another Epic account', text: 'The Epic Games Launcher closes and opens again on its sign-in page. Sign in there with "Remember me" ticked; when it is in, you are asked to name the account. Accounts you already saved stay saved.', ok: 'Open Epic' }))) return;
+  back = known; send('epicSignIn'); toast('Epic is opening. Sign in there.');
 }
 on('epicCaptured', (m) => {
   const name = naming[m.id] || Object.values(naming).pop() || 'Epic account'; for (const k in naming) delete naming[k];
   if (!m.ok) return toast(m.error || 'That account could not be saved', 'bad');
-  const l = (store.cfg.epic.accounts ||= []), old = l.find((a) => a.id === m.id); if (old) old.epicId = m.epicId || old.epicId; else l.push({ id: m.id, name, epicId: m.epicId || '', avatar: '', lastUsed: 0 });
-  store.epic.active = m.id; tell(); sound.play('star'); toast(old ? `${old.name} has the new sign-in` : `${name} is saved`, 'good'); if (m.warn) setTimeout(() => toast('Epic was not signed in with "Remember me", so it may ask again when you switch', 'bad'), 900);
+  const l = (store.cfg.epic.accounts ||= []), old = l.find((a) => a.id === m.id); lost = l.find((a) => a.lost && a.id !== m.id && m.epicId && a.epicId === m.epicId);
+  if (lost) l.splice(l.indexOf(lost), 1); // the same account, saved under a new name
+  if (old) { old.epicId = m.epicId || old.epicId; delete old.lost; } else l.push({ id: m.id, name, epicId: m.epicId || '', avatar: '', lastUsed: 0 });
+  store.epic.active = m.id; (store.epic.usable ||= {})[m.id] = true; tell(); sound.play('star'); toast(old ? `${old.name} has the new sign-in` : `${name} is saved`, 'good'); if (m.warn) setTimeout(() => toast('Epic was not signed in with "Remember me", so it may ask again when you switch', 'bad'), 900);
 });
-on('epicSignedIn', (m) => { if (m.epic) store.epic = m.epic; saveEpic(); });
+on('epicSignedIn', (m) => {
+  if (m.epic) store.epic = m.epic; const now = String(store.epic.epicId || '').toLowerCase(), a = accounts.epic().find((x) => now && String(x.epicId || '').toLowerCase() === now) || back; back = null; saveEpic(a ? a.name : '');
+});
 on('epicPrepared', (m) => { if (m.epic) store.epic = m.epic; changed('accounts'); toast(m.ok ? 'Epic is ready on that account' : m.error || 'Epic could not be switched', m.ok ? 'good' : 'bad'); });
 on('epicFailed', (m) => toast(m.error, 'bad'));
 
@@ -74,7 +81,7 @@ on('robloxAccountCancelled', () => toast('The window was closed. Nothing was add
 on('robloxChecked', (m) => { const a = accounts.roblox().find((x) => x.id === m.id), n = a ? nameOf.roblox(a) : 'That account'; toast(m.ok ? `${n} is signed in and ready` : `${n}: ${m.error}`, m.ok ? 'good' : 'bad'); });
 
 export const add = {
-  epic: (at) => menu(at, [{ icon: 'check', label: 'Save the one signed in now', sub: 'Whoever the Epic launcher is using', run: () => saveEpic() }, { icon: 'plus', label: 'Sign in to another account', sub: 'On Epic\'s own window', run: otherEpic }]),
+  epic: (at) => menu(at, [{ icon: 'check', label: 'Save the one signed in now', sub: 'Whoever the Epic launcher is using', run: () => saveEpic() }, { icon: 'plus', label: 'Sign in to another account', sub: 'On Epic\'s own window', run: () => otherEpic() }]),
   riot: (at) => menu(at, [{ icon: 'check', label: 'Save the one signed in now', sub: 'Whoever the Riot Client is using', run: () => saveRiot() }, { icon: 'plus', label: 'Sign in to another account', sub: 'In the Riot Client', run: otherRiot }]),
   steam: () => { send('steamAddAccount'); toast('Steam is opening. Sign in there, with "Remember me" ticked.'); },
   roblox: () => addRoblox(),
@@ -94,7 +101,8 @@ export function manage(kind, a, at) {
   menu(at, kind === 'steam' ? [{ icon: 'swap', label: 'Switch Steam to this account', run: () => send('steamSwitch', { id: a.id }) }, { head: 'Steam keeps this list itself. Remove an account in Steam\'s own sign-in window.' }]
     : [
       { icon: 'edit', label: 'Rename', run: () => rename(kind, a) }, { icon: 'image', label: 'Picture', run: () => picture(a, kind === 'roblox' ? 'head' : 'avatar') },
-      kind === 'epic' && { icon: 'swap', label: 'Switch Epic to this account', sub: 'Without starting a game', run: () => { send('epicPrepare', { id: a.id }); toast(`Switching Epic to ${a.name}`); } },
+      kind === 'epic' && (store.epic.usable || {})[a.id] === false && { icon: 'user', label: 'Sign in', sub: 'On Epic\'s own window', run: () => otherEpic(a) },
+      kind === 'epic' && (store.epic.usable || {})[a.id] !== false && { icon: 'swap', label: 'Switch Epic to this account', sub: 'Without starting a game', run: () => { send('epicPrepare', { id: a.id }); toast(`Switching Epic to ${a.name}`); } },
       kind === 'epic' && { icon: 'reload', label: 'Save its sign-in again', sub: 'While Epic is signed in as this one', run: () => { naming[a.id] = a.name; send('epicCapture', { id: a.id }); } },
       kind === 'riot' && { icon: 'swap', label: 'Switch Riot to this account', sub: 'Without starting a game', run: () => { send('riotPrepare', { id: a.id }); toast(`Switching Riot to ${a.name}`); } },
       kind === 'riot' && { icon: 'reload', label: 'Save its sign-in again', sub: 'While the Riot Client is signed in as this one', run: () => { naming[a.id] = a.name; send('riotCapture', { id: a.id }); } },

@@ -1875,7 +1875,6 @@
       R.toggle('Smooth mode', 'Swaps the costliest effects (blurred panels, glow filters, blended textures) for cheap look-alikes. Keeps 144-240 fps.', at('perf.smooth')),
       R.toggle('FPS counter', 'Frame rate of the interface and the backdrop, top left.', at('perf.meter')),
       R.toggle('High-performance GPU', 'Draws the launcher on your dedicated graphics card (NVIDIA) instead of the integrated one. Smoother, uses more battery. Needs a restart.', at('perf.dgpu')),
-      R.toggle('Unlock frame rate', 'Lets the launcher draw faster than your monitor (no v-sync). Needs a restart. Can tear.', at('perf.uncapped')),
       heading('SPACE'),
       R.choice('Opening', 'What plays when the launcher opens.', at('fx.bootStyle'), [['sound', 'PS2 sound and auroras'], ['flow', 'Neon lines, then a fade'], ['space', 'Warp to a planet'], ['bolt', 'Lightning bolt']], rerender),
       ...(cfg.fx.bootStyle === 'sound' ? [

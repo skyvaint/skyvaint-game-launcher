@@ -92,7 +92,7 @@ static class StartupGuard
 
     /// <summary>The WebView2 switches for this start. <paramref name="gpu"/> is Settings, Memory, Graphics: "saving"
     /// keeps the graphics process small, "fast" lets it hold more for smoother drawing, "auto" sits between.</summary>
-    public static string BrowserArgs(bool uncapped, bool dgpu, string gpu = "auto")
+    public static string BrowserArgs(bool dgpu, string gpu = "auto")
     {
         // Things a page of ours has no use for. Version 3 let the graphics process keep up to 1 GB of pictures and
         // four drawing threads, which is most of why it used 2 GB; the sky is drawn by the graphics card itself and
@@ -104,7 +104,8 @@ static class StartupGuard
         string common = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling" + lean;
         if (SafeGraphics) return common + " --disable-gpu --disable-gpu-compositing";
         var args = common + " --enable-gpu-rasterization --ignore-gpu-blocklist";
-        if (uncapped) args += " --disable-frame-rate-limit --disable-gpu-vsync";
+        // Version 3 could take the frame limit off here (perf.uncapped). That drew thousands of pictures a second that no
+        // screen shows, web pages included, on several processor cores: the setting is no longer read.
         if (dgpu) args += " --force_high_performance_gpu";
         return args;
     }

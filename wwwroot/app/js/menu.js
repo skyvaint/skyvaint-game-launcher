@@ -14,7 +14,7 @@ import { turning } from './spin.js';
 export const NAMES = { browser: 'Browser', games: 'Games', roblox: 'Roblox', friends: 'Friends', media: 'Media', lab: 'Lab', classes: 'Classes', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
 const SHAPE = { browser: 1, games: 2, roblox: 4, friends: 2, media: 3, lab: 1, classes: 6, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
 const orbit = () => !['list', 'row'].includes(store.own.look.menu), row = () => store.own.look.menu === 'row';
-const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', friends: 'users', media: 'film', lab: 'wand', classes: 'cap', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
+export const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', friends: 'users', media: 'film', lab: 'wand', classes: 'cap', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
 // Your own order; a place that is new since you arranged it stands behind the one it follows by default.
 const DEFAULT = Object.keys(NAMES);
 export const order = () => {
@@ -107,8 +107,8 @@ export const menu = {
     if (a === 'menu') { leave(); return true; }
     return a === 'left';
   },
-  hints: () => [['ok', 'Open'], ['find', 'Find'], ['back', store.cfg.behavior.escape === 'ask' ? 'Leave' : 'Hide'], ['menu', 'Leave']],
-  side: () => [['move', 'Navigate']],
+  hints: () => (document.body.dataset.input !== 'pad' ? [] : [['ok', 'Open'], ['find', 'Find'], ['back', store.cfg.behavior.escape === 'ask' ? 'Leave' : 'Hide'], ['menu', 'Leave']]),
+  side: () => (document.body.dataset.input !== 'pad' ? [] : [['move', 'Navigate']]),
 };
 
 // The console menu's second row: what you played last, one press away.

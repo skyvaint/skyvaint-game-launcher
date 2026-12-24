@@ -262,6 +262,11 @@ function browser() {
       pick(B('dark'), 'Dark pages', 'Asks every site for its dark version.', [['site', 'Like Windows'], ['dark', 'Always'], ['light', 'Never']]), range(B('scale'), 'Size of pages', 'For sites where you never changed it.', [0.5, 2, 0.1], pct, { words: 'zoom' }),
       flip(B('autoplay'), 'Videos may start by themselves'), pick(B('popups'), 'Windows a page opens', '', [['tab', 'As a tab'], ['ask', 'Ask'], ['no', 'Never']], { words: 'popup pop-up' }),
     ]],
+    ['Signing in', [
+      ...(o.mails || []).map((x) => row({ title: x, text: Object.entries(o.mailSites || {}).filter((e) => e[1] === x).map((e) => e[0]).join(', ') || 'Not used on a site yet', cls: 'slim', control: iconButton('trash', 'Remove', () => { o.mails = o.mails.filter((y) => y !== x); for (const k in o.mailSites) if (o.mailSites[k] === x) delete o.mailSites[k]; save(); again(); }) })),
+      go('Add an email address', 'Choose it once on a site (More, Fill in my email) and it goes in by itself there.', 'Add', async () => { if (await (await m()).addMail()) again(); }, { ic: 'plus', words: 'mail login account' }),
+      flip(B('stay'), 'Stay signed in', 'Sign-ins that would end when the window closes last 30 days. Leave it off on a PC you share.', { words: 'cookies logged in remember' }),
+    ]],
     ['Privacy', [
       pick(B('tracking'), 'Block trackers', 'Strict blocks the most, and now and then breaks a site.', [['off', 'No'], ['basic', 'Basic'], ['balanced', 'Balanced'], ['strict', 'Strict']], { words: 'ads tracking prevention' }), flip(B('passwords'), 'Offer to keep passwords', 'Kept by the engine on this PC, locked to your Windows sign-in.'), flip(B('autofill'), 'Fill in forms', 'Names and addresses you typed before.'),
       go('Clear what it remembers', 'Choose between history, cookies, files kept for speed and downloads.', 'Clear', async () => (await m()).clear(), { words: 'cache cookies history delete' }),
@@ -359,6 +364,7 @@ function system() {
       go('Use it on my shortcuts', 'On the desktop, in the Start menu and on the taskbar.', 'Apply', () => send('applyIconToShortcuts')),
     ]],
     ['Keys that work anywhere', [keys(at('behavior.hotkeyShow'), 'Show or hide skyvaint utility', '', { words: 'hotkey shortcut' }), keys(at('behavior.hotkeyMenu'), 'Open the main menu', '', { none: true, words: 'hotkey shortcut' })]],
+    ['Getting around', [flip(at(S('look.rail'), 'look'), 'The orbit down the side', 'Back, Menu, Quit and a moon for every place. Move the mouse to it to see the names.', { words: 'side rail lateral sidebar exit back' })], 'Keys: F7 goes one step back, F9 to the main menu, F10 hides, Ctrl+Q quits. They work inside web pages too, where Escape twice also leaves. On a controller, hold \u25cb or B. Change the keys under Keys.'],
     ['Closing', [pick(at('behavior.closeAction'), 'The X button', 'In the tray, bars, widgets and shortcuts keep working.', [['hidden', 'Goes to the tray'], ['ask', 'Asks'], ['quit', 'Quits']]), pick(at('behavior.escape'), 'Escape on the main menu', 'Everywhere else Escape goes one step back first. M on the main menu always shows Rest, Start again and Quit.', [['hidden', 'Goes to the tray'], ['ask', 'Asks']])]],
     ['New versions', [
       own('This is version ' + (store.version || news?.current || '?'), () => (!news ? 'Looking…' : news.checking ? 'Looking for a newer one…' : news.error ? news.error : L ? (L.newer ? `Version ${L.version} is out.` : 'The newest one.') + (news.checkedAt ? ` Looked ${fmt.ago(news.checkedAt)}.` : '') : 'Not looked yet.'), () => [button('Look now', () => send('checkUpdates')), button(L?.newer ? 'Install it' : 'All versions', () => app.go('extras', 'fix'), { main: !!L?.newer, quiet: !L?.newer })], { words: 'update' }),

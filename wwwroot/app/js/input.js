@@ -3,7 +3,7 @@
 import { layers, moveFocus, $ } from './ui.js';
 import { on } from './host.js';
 import { store } from './store.js';
-import { press } from './keymap.js';
+import { press, said, keyOf } from './keymap.js';
 
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', Backspace: 'back', ContextMenu: 'menu', KeyM: 'menu', KeyX: 'alt', KeyQ: 'prev', KeyE: 'next', PageUp: 'prev', PageDown: 'next', Space: 'space' };
 const PAD = { 0: 'ok', 1: 'back', 2: 'alt', 3: 'find', 4: 'prev', 5: 'next', 6: 'prevPlace', 7: 'nextPlace', 8: 'find', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 16: 'home' };
@@ -37,6 +37,7 @@ addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (!layers.length && input.raw && input.raw(e)) return; // a place with keys of its own (the browser, the code reader)
   if (!layers.length && press(e)) return;
+  if (layers.length && !input.first && said(e) && said(e) === keyOf('home')) { e.preventDefault(); input.global('exit'); return; } // out, whatever is open
   if (mod && e.code === 'KeyK') { e.preventDefault(); if (!layers.length) input.global('find', e); return; }
   if (typing(e.target)) {
     if (e.code === 'Escape') { e.preventDefault(); if (layers.length) act('back', e); else e.target.blur(); }
@@ -63,7 +64,7 @@ addEventListener('pointermove', (e) => {
 // Controllers: looked at every frame only while one is connected and skyvaint is in front.
 // A game reads the same controller at the same time, so skyvaint does not listen while it is not the window in front, while
 // it starts a game, or while one runs (until you use the mouse or a key here, or switched that off in Settings).
-const held = {}; let pads = 0, loop = 0, last = 0, stale = false, front = true, away = false, playing = 0, taken = false; const mute = new Set();
+const held = {}; let backAt = 0, pads = 0, loop = 0, last = 0, stale = false, front = true, away = false, playing = 0, taken = false; const mute = new Set();
 const deaf = () => !front || away || mute.size > 0 || (playing > 0 && !taken && store.cfg.behavior.padInGame !== true);
 input.deaf = (why, yes) => { if (yes) mute.add(why); else mute.delete(why); if (deaf()) for (const a in held) delete held[a]; look(); };
 on('focus', (m) => { front = !!m.on; if (!front) taken = false; look(); });
@@ -71,7 +72,8 @@ on('mode', (m) => { away = m.mode === 'hidden'; if (away) taken = false; look();
 on('running', (m) => { playing = (m.ids || []).length; if (!playing) taken = false; look(); });
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, (e) => { if (e.isTrusted && playing && front && !mute.size) { taken = true; look(); } }, { capture: true, passive: true });
 function poll(now) {
-  loop = 0; if (!pads || document.hidden || !document.hasFocus() || deaf()) { stale = true; return; }
+  const inWeb = !document.hasFocus() && front && document.body.classList.contains('webon'); // a web page has the keyboard: only leaving it is listened for
+  loop = 0; if (!pads || document.hidden || (!document.hasFocus() && !inWeb) || deaf()) { stale = true; return; }
   loop = requestAnimationFrame(poll); const dt = Math.min(50, now - last), down = new Set(); last = now; let x = 0, y = 0, ry = 0; const map = padMap();
   for (const p of navigator.getGamepads()) {
     if (!p || !p.connected) continue;
@@ -87,6 +89,8 @@ function poll(now) {
   }
   // Back from a game: what is still held down belonged to the game. Nothing counts until every button was let go.
   if (stale) { if (down.size) return; stale = false; }
+  if (!down.has('back')) backAt = 0; else if (!backAt) backAt = now; else if (backAt > 0 && now - backAt > 650) { backAt = -1; if (!layers.length) { input.global('exit'); rumble(0.4, 90); } }
+  if (inWeb) { if (down.has('home') && !('home' in held)) input.global('exit'); for (const a in held) if (!down.has(a)) delete held[a]; for (const a of down) held[a] ??= now + 380; return; }
   for (const a of down) if (!(a in held)) { held[a] = now + 380; device('pad'); act(a); } else if (REPEAT.has(a) && now >= held[a]) { held[a] = now + 105; act(a); }
   for (const a in held) if (!down.has(a)) delete held[a];
 }
@@ -99,7 +103,7 @@ function look() {
   if (!loop && !document.hidden && !deaf()) { last = performance.now(); loop = requestAnimationFrame(poll); }
 }
 for (const t of ['gamepadconnected', 'gamepaddisconnected', 'focus']) addEventListener(t, look);
-document.addEventListener('visibilitychange', look); setInterval(look, 2000);
+document.addEventListener('visibilitychange', look); setInterval(look, 2000); addEventListener('blur', () => setTimeout(look, 60));
 export function rumble(power = 0.5, ms = 120) { if (input.device === 'pad') for (const p of navigator.getGamepads()) p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: power, weakMagnitude: power * 0.6 }).catch(() => {}); }
 
 // What each action is called on the keys and on the three kinds of controller.

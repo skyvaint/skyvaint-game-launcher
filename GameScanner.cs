@@ -67,12 +67,10 @@ internal static class GameScanner
 	private static void ScanEpic(JsonArray found, string mediaDir, string mediaHost, List<WantedArt> wanted)
 	{
 		string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
-		if (!Directory.Exists(dir))
-		{
-			return;
-		}
-		Dictionary<string, Dictionary<string, string>> catalog = ArtFinder.EpicCatalog();
-		string[] files = Directory.GetFiles(dir, "*.item");
+		(Dictionary<string, Dictionary<string, string>> catalog, JsonArray? entries) = ArtFinder.EpicCatalog();
+		Dictionary<string, (Libraries.EpicGame game, List<string> owners)> owned = Libraries.Epic(entries);
+		HashSet<string> here = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		string[] files = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.item") : Array.Empty<string>();
 		foreach (string file in files)
 		{
 			try
@@ -97,37 +95,92 @@ internal static class GameScanner
 					["platform"] = "epic",
 					["target"] = "com.epicgames.launcher://apps/" + app + "?action=launch&silent=true",
 					["process"] = Path.GetFileNameWithoutExtension(proc ?? ""),
-					["installed"] = true
+					["installed"] = true,
+					["owners"] = Owners(app)
 				};
 				string full = Path.Combine(j["InstallLocation"]?.ToString() ?? "", exe.Replace('/', '\\'));
 				if (File.Exists(full))
 				{
 					game["icon"] = ShellImage.SaveIcon(full, mediaDir, mediaHost, "icon_epic_" + Safe(app));
 				}
-				if (catalog.TryGetValue(j["CatalogItemId"]?.ToString() ?? "", out Dictionary<string, string> images))
-				{
-					Take("cover", new string[3] { "DieselGameBoxTall", "OfferImageTall", "Thumbnail" });
-					Take("hero", new string[3] { "DieselGameBox", "OfferImageWide", "Featured" });
-					if (string.IsNullOrEmpty(game["icon"]?.ToString()))
-					{
-						Take("icon", new string[1] { "AndroidIcon" });
-					}
-				}
+				Pictures(game, app, j["CatalogItemId"]?.ToString() ?? "");
 				found.Add(game);
-				void Take(string key, string[] kinds)
+				here.Add(app);
+			}
+			catch
+			{
+			}
+		}
+		// Everything else the accounts own. Epic offers to install it.
+		foreach ((string app, (Libraries.EpicGame about, List<string> _)) in owned)
+		{
+			if (here.Contains(app))
+			{
+				continue;
+			}
+			JsonObject game = new JsonObject
+			{
+				["scanId"] = "epic_" + app,
+				["name"] = about.Name,
+				["platform"] = "epic",
+				["target"] = "com.epicgames.launcher://apps/" + app + "?action=launch&silent=true",
+				["process"] = "",
+				["installed"] = false,
+				["owners"] = Owners(app)
+			};
+			Pictures(game, app, about.CatalogId);
+			found.Add(game);
+		}
+		JsonArray Owners(string app)
+		{
+			return new JsonArray(owned.TryGetValue(app, out (Libraries.EpicGame game, List<string> owners) o) ? o.owners.Select((string id) => (JsonNode?)id).ToArray() : Array.Empty<JsonNode?>());
+		}
+		void Pictures(JsonObject game, string app, string catalogId)
+		{
+			if (!catalog.TryGetValue(catalogId, out Dictionary<string, string>? images))
+			{
+				return;
+			}
+			Take("cover", new string[3] { "DieselGameBoxTall", "OfferImageTall", "Thumbnail" });
+			Take("hero", new string[3] { "DieselGameBox", "OfferImageWide", "Featured" });
+			if (string.IsNullOrEmpty(game["icon"]?.ToString()))
+			{
+				Take("icon", new string[1] { "AndroidIcon" });
+			}
+			void Take(string key, string[] kinds)
+			{
+				string? url = kinds.Select((string k) => images.GetValueOrDefault(k)).FirstOrDefault((string? u) => !string.IsNullOrEmpty(u));
+				if (url != null)
 				{
-					string url = kinds.Select((string k) => images.GetValueOrDefault(k)).FirstOrDefault((string u) => !string.IsNullOrEmpty(u));
-					if (url != null)
-					{
-						string tag = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(url)), 0, 4).ToLowerInvariant();
-						Remote(game, key, $"epic_{Safe(app)}_{key}_{tag}", mediaDir, mediaHost, wanted, () => Task.FromResult(url));
-					}
+					string tag = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(url)), 0, 4).ToLowerInvariant();
+					Remote(game, key, $"epic_{Safe(app)}_{key}_{tag}", mediaDir, mediaHost, wanted, () => Task.FromResult<string?>(url));
+				}
+			}
+		}
+	}
+
+	/// <summary>Is this Epic game on this PC right now? What the last scan said can be out of date.</summary>
+	public static bool EpicInstalled(string app)
+	{
+		string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
+		if (!Directory.Exists(dir))
+		{
+			return false;
+		}
+		foreach (string file in Directory.GetFiles(dir, "*.item"))
+		{
+			try
+			{
+				if (JsonNode.Parse(File.ReadAllText(file))?["AppName"]?.ToString().Equals(app, StringComparison.OrdinalIgnoreCase) == true)
+				{
+					return true;
 				}
 			}
 			catch
 			{
 			}
 		}
+		return false;
 	}
 
 	private static readonly string RiotData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Riot Games");
@@ -243,6 +296,7 @@ internal static class GameScanner
 		catch
 		{
 		}
+		Dictionary<string, HashSet<string>> owned = Libraries.Steam(steam);
 		Dictionary<string, JsonObject> seen = new Dictionary<string, JsonObject>();
 		string[] files;
 		foreach (string item in libs.Distinct<string>(StringComparer.OrdinalIgnoreCase))
@@ -260,10 +314,23 @@ internal static class GameScanner
 				string name = Regex.Match(text, "\"name\"\\s+\"([^\"]+)\"").Groups[1].Value;
 				if (!(id == "") && !(name == "") && !(id == "228980"))
 				{
-					Add(id, name, installed: true, Regex.Match(text, "\"LastOwner\"\\s+\"(\\d{17})\"").Groups[1].Value);
+					string last = Regex.Match(text, "\"LastOwner\"\\s+\"(\\d{17})\"").Groups[1].Value;
+					Add(id, name, installed: true, Owns(last, id) ? last : "");
 				}
 			}
 		}
+		// Everything each account owns, installed or not.
+		foreach ((string owner, HashSet<string> apps) in owned)
+		{
+			foreach (string id3 in apps)
+			{
+				if (info.TryGetValue(id3, out SteamApp? app) && app.IsGame && app.Name != "" && id3 != "480")
+				{
+					Add(id3, app.Name, installed: false, owner);
+				}
+			}
+		}
+		// And what was played without owning it, or by an account whose list of games Steam has not kept.
 		string userdata = Path.Combine(steam, "userdata");
 		if (!Directory.Exists(userdata))
 		{
@@ -287,10 +354,12 @@ internal static class GameScanner
 				string id2 = item2.Groups[1].Value;
 				if (info.TryGetValue(id2, out SteamApp app) && app.IsGame && app.Name != "" && id2 != "480")
 				{
-					Add(id2, app.Name, installed: false, owner);
+					Add(id2, app.Name, installed: false, Owns(owner, id2) || !seen.TryGetValue(id2, out JsonObject? on) || ((JsonArray)on["owners"]!).Count == 0 ? owner : "");
 				}
 			}
 		}
+		// An account whose list is known owns what is on it and nothing else.
+		bool Owns(string who, string app) => who != "" && (!owned.TryGetValue(who, out HashSet<string>? list) || list.Contains(app));
 		void Add(string text3, string text5, bool installed, string text4)
 		{
 			if (seen.TryGetValue(text3, out JsonObject known))

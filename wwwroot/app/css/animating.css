@@ -1,0 +1,25 @@
+/* Work, Animating (beta). */
+.an { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 0 3.4rem; height: 100%; min-height: 0; }
+.an > section { min-height: 0; }
+.an-stage { position: relative; height: clamp(13rem, 36vh, 24rem); background: radial-gradient(58% 60% at 50% 62%, color-mix(in srgb, var(--ice) 13%, transparent), transparent 72%); }
+.an-stage canvas { width: 100%; height: 100%; display: block; }
+.an-beta { position: absolute; top: .3rem; left: 0; padding: .12rem .6rem; font-size: .82rem; color: var(--ice); border: 1px solid color-mix(in srgb, var(--ice) 45%, transparent); border-radius: 1rem; }
+.an-form h3 { font: 300 1.75rem/1.25 var(--menu); margin: .6rem 0 .25rem; }
+.an-say { color: var(--mist); margin-bottom: .9rem; max-width: 62ch; }
+.an-f { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .5rem 1rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--line-2); }
+.an-f > span { color: var(--mist); } .an-f .seg { justify-content: flex-start; }
+.an-rig, .an-start { display: flex; flex-wrap: wrap; gap: .45rem; } .an-rig small { flex-basis: 100%; color: var(--mist); }
+.an-pick { position: relative; display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; min-height: 2.1rem; padding: .3rem .85rem; border-radius: .24rem; color: var(--mist); background: color-mix(in srgb, var(--lines) 7%, transparent); overflow: hidden; text-overflow: ellipsis; transition: color .15s, background .15s; }
+.an-pick:hover { color: var(--ink); background: color-mix(in srgb, var(--lines) 15%, transparent); }
+.an-pick[aria-pressed='true'] { color: var(--ink); background: color-mix(in srgb, var(--ice) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 60%, transparent); }
+.an-pick svg { flex: none; width: 1.05rem; height: 1.05rem; }
+.an-go { display: flex; align-items: center; gap: 1.1rem; margin-top: 1.1rem; } .an-go .btn { height: 2.7rem; padding: 0 1.5rem; font-size: 1.05rem; } .an-go small { color: var(--mist); }
+.an-i { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .6rem 0; border-bottom: 1px solid var(--line-2); }
+.an-i .grow { min-width: 10rem; } .an-i b, .an-l b { display: block; font-weight: 500; overflow-wrap: anywhere; } .an-i small, .an-l small { display: block; color: var(--mist); }
+.an-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--faint); } .an-i.ready .an-dot { background: var(--boreal); box-shadow: 0 0 .8rem var(--boreal); }
+.an-mine { margin-bottom: 1.6rem; }
+.an-steps { counter-reset: s; list-style: none; margin: 0 0 1.5rem; padding: 0; }
+.an-steps li { counter-increment: s; display: grid; grid-template-columns: 1.9rem minmax(0, 1fr); padding: .5rem 0; }
+.an-steps li::before { content: counter(s); grid-row: span 2; font: 300 1.35rem/1.2 var(--menu); color: var(--ice); } .an-steps b { font-weight: 500; } .an-steps span { color: var(--mist); max-width: 58ch; }
+.an-l { display: flex; align-items: center; gap: 1rem; width: 100%; padding: .6rem .2rem; text-align: left; border-bottom: 1px solid var(--line-2); } .an-l:hover b { color: var(--ice); } .an-l svg { flex: none; width: 1.05rem; height: 1.05rem; color: var(--mist); }
+@media (max-width: 68rem) { .an { display: block; overflow: auto; padding-right: .6rem; } .an > section { height: auto; overflow: visible; mask: none; } .an-stage { height: clamp(11rem, 30vh, 17rem); } }

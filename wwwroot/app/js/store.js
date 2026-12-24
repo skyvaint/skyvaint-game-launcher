@@ -20,11 +20,11 @@ const DEFAULTS = {
 const OWN = {
   v: 1,
   sky: { kind: 'boreal', palette: 'boreal', intensity: 1, speed: 1, stars: 1, glow: 1, vignette: 1, react: 0, form: true, quality: 'auto', fps: 0, sharp: false },
-  look: { menu: 'planet', aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, rest: 10, face: 'crystal', order: ['browser', 'games', 'roblox', 'media', 'lab', 'classes', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
+  look: { menu: 'planet', rail: true, aurora: false, scale: 1, tube: false, motion: 'full', follow: false, theme: '', colors: {}, themeSky: true, vfx: 'full', hover: 'full', parallax: true, rest: 10, face: 'crystal', order: ['browser', 'games', 'roblox', 'media', 'lab', 'classes', 'stats', 'work', 'console', 'extras', 'settings'], hidden: [], memory: true },
   tour: { done: false },
   boot: { kind: 'full', sound: 'built', volume: 0.8, words: '', sub: '', style: 'mist' }, start: { window: 'full' },
   games: { filter: 'all', sort: 'mine', order: [], fav: [], hero: true, size: 1, behind: 'mine', motion: 'full', tilt: true, info: true, sets: [] },
-  browser: { search: 'google', home: '', newTab: 'sky', suggest: true, look: {}, sleepAfter: 60, restore: true, pins: [], dark: 'site', scale: 1, autoplay: true, popups: 'tab', tracking: 'balanced', passwords: true, autofill: true, downloads: '', askWhere: false },
+  browser: { search: 'google', home: '', newTab: 'sky', suggest: true, look: {}, sleepAfter: 60, restore: true, pins: [], dark: 'site', scale: 1, autoplay: true, popups: 'tab', tracking: 'balanced', passwords: true, autofill: true, mails: [], mailSites: {}, stay: false, downloads: '', askWhere: false },
   work: { view: 'today' }, console: { view: 'discs', shell: 'powershell', size: 1 }, extras: { view: 'fix' }, settings: { group: 'look' },
   // 4.3: the looks, the scenes and the small helpers
   themes: { mine: [], fav: [], tints: {}, auto: 'off', day: 'glacier', night: 'midnight', dayAt: '07:00', nightAt: '19:00', pool: 'all', slot: '' },

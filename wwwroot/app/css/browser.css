@@ -17,7 +17,7 @@ body:has(.br) #chrome { left: auto; } body:has(.br) #chrome .drag { display: non
 /* ---- tabs */
 .br-tabs { grid-area: tabs; display: flex; align-items: flex-end; gap: .15rem; min-width: 0; padding: 0 9.2rem 0 .5rem; background: var(--bar); }
 .br-gap { flex: 1; min-width: 1.5rem; align-self: stretch; app-region: drag; }
-.br-menu { flex: none; align-self: center; width: 2.4rem; height: 2rem; display: grid; place-items: center; border-radius: .4rem; margin-right: .25rem; transition: background .15s; } .br-menu:hover { background: color-mix(in srgb, var(--ice) 18%, transparent); }
+.br-menu { flex: none; align-self: center; width: auto; padding: 0 .75rem 0 .45rem; grid-auto-flow: column; gap: .4rem; color: var(--ink); background: color-mix(in srgb, var(--ice) 11%, transparent); height: 2rem; display: grid; place-items: center; border-radius: .4rem; margin-right: .25rem; transition: background .15s; } .br-menu:hover { background: color-mix(in srgb, var(--ice) 18%, transparent); }
 .br-menu svg { width: 1.7rem; fill: none; stroke: var(--ice); stroke-width: 2.4; } .br-menu circle { fill: var(--ice); stroke: none; transition: transform .5s var(--spring); transform-origin: 20px 16px; } .br-menu:hover circle { transform: scale(1.14); }
 .br-list { display: flex; gap: .15rem; min-width: 0; overflow: auto hidden; scrollbar-width: none; align-self: stretch; align-items: flex-end; }
 .tab0 { position: relative; display: flex; align-items: center; gap: .55rem; flex: 0 1 14rem; min-width: 6.4rem; width: 14rem; height: calc(var(--h) - .35rem); padding: 0 .3rem 0 .75rem; color: #97a4b5; border-radius: var(--r0) var(--r0) 0 0; transition: background .14s, color .14s; font-size: .95rem; }
@@ -45,8 +45,13 @@ body:has(.br) #chrome { left: auto; } body:has(.br) #chrome .drag { display: non
 .lnk0 { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.5rem; padding: .3rem .6rem; border-radius: .45rem; text-align: left; } .lnk0 .grow { min-width: 0; } .lnk0 .cut { display: block; } .lnk0 small { color: var(--mist); font-size: .84rem; line-height: 1.3; } .lnk0:hover { background: color-mix(in srgb, var(--lines) 10%, transparent); } .lnk0.on { background: color-mix(in srgb, var(--ice) 17%, transparent); }
 
 /* ---- bookmarks */
-.br-marks { grid-area: marks; display: flex; align-items: center; gap: .15rem; height: var(--hm); padding: 0 .6rem .2rem; background: var(--front); min-width: 0; overflow: hidden; border-bottom: 1px solid var(--edge0); } .br[data-marks='off'] .br-marks { display: none; } .br[data-marks='off'] .br-bar { border-bottom: 1px solid var(--edge0); }
-.bm { display: flex; align-items: center; gap: .5rem; flex: none; max-width: 13rem; height: calc(var(--hm) - .4rem); padding: 0 .65rem; border-radius: .4rem; color: #b7c2d0; font-size: .92rem; transition: background .14s, color .14s; } .bm .fav { width: 1rem; height: 1rem; } .bm:hover { background: color-mix(in srgb, var(--lines) 13%, transparent); color: var(--ink); } .bm.dir svg.fav { color: var(--ice); } .bm-more { margin-left: auto; height: 1.7rem; }
+.br-marks { grid-area: marks; display: flex; align-items: center; gap: .1rem; height: var(--hm); padding: 0 .6rem .2rem; background: var(--front); min-width: 0; overflow: hidden; border-bottom: 1px solid var(--edge0); } .br[data-marks='off'] .br-marks { display: none; } .br[data-marks='off'] .br-bar { border-bottom: 1px solid var(--edge0); }
+.bm { position: relative; isolation: isolate; display: flex; align-items: center; gap: .36rem; flex: none; max-width: 8.2rem; height: calc(var(--hm) - .4rem); padding: 0 .29rem; border-radius: .45rem; color: #dbe3ee; font-size: .73rem; transition: color .18s, text-shadow .25s; } .bm .fav { flex: none; width: .95rem; height: .95rem; border-radius: .2rem; transition: transform .45s var(--spring), filter .25s; }
+/* pointed at: light gathers behind it, the icon jumps up, and a gleam runs over it once */
+.bm::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(120% 150% at 22% 100%, color-mix(in srgb, var(--ice) 55%, transparent), color-mix(in srgb, var(--ice) 14%, transparent) 65%); box-shadow: 0 0 1.1rem color-mix(in srgb, var(--ice) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ice) 45%, transparent); opacity: 0; transform: scale(.86); transition: opacity .22s, transform .4s var(--spring); }
+.bm::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .38) 50%, transparent 65%) no-repeat 0 0 / 100% 100%; clip-path: inset(0 round .45rem); opacity: 0; }
+.bm:is(:hover, :focus-visible) { color: #fff; text-shadow: 0 0 .7em color-mix(in srgb, var(--ice) 80%, transparent); } .bm:is(:hover, :focus-visible)::before { opacity: 1; transform: none; } .bm:is(:hover, :focus-visible) .fav { transform: translateY(-.1rem) scale(1.24) rotate(-5deg); filter: drop-shadow(0 0 .4rem color-mix(in srgb, var(--ice) 80%, transparent)); } .bm:hover::after { animation: bm-gleam .6s ease-out; } .bm:active .fav { transform: scale(.9); }
+@keyframes bm-gleam { from { opacity: 1; background-position: -11rem 0; } to { opacity: 1; background-position: 11rem 0; } } body.calm .bm::after { animation: none !important; } .bm.dir svg.fav { color: var(--ice); } .bm-more { margin-left: auto; height: 1.7rem; }
 .br-none { color: var(--mist); font-size: .9rem; padding: 0 .5rem; } .br-marks .btn { height: calc(var(--hm) - .4rem); font-size: .9rem; } .br-marks .btn svg { width: .95rem; height: .95rem; }
 
 /* ---- the rail */
@@ -58,8 +63,11 @@ body:has(.br) #chrome { left: auto; } body:has(.br) #chrome .drag { display: non
 /* ---- a question from a site */
 .br-ask { grid-area: ask; background: var(--front); } .pq { display: flex; align-items: center; gap: .8rem; padding: .55rem 1rem; border-top: 1px solid var(--edge0); } .pq > svg { color: var(--ice); flex: none; } .pq p { flex: 1; min-width: 0; color: var(--mist); } .pq b { color: var(--ink); font-weight: 600; } .pq div { display: flex; gap: .4rem; flex: none; } .pq .btn { height: 1.95rem; }
 
+.br-tools .br-xt img { width: 1.15rem; height: 1.15rem; border-radius: .2rem; }
 .br-stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; background: center / 100% 100% no-repeat; overflow: hidden; }
-.br.whole { grid-template: 'stage' 1fr / 1fr; } .br.whole > :not(.br-stage) { display: none; } body.webfull #chrome { display: none; }
+.br.whole { grid-template: 'stage' 1fr / 1fr; } .br.whole > :not(.br-stage, .br-out) { display: none; }
+/* over a full screen page: its shape is cut out of the page, so it is always there */
+.br-out { position: absolute; right: 1rem; top: 1rem; z-index: 9; display: flex; align-items: center; gap: .45rem; height: 2.3rem; padding: 0 .95rem 0 .7rem; border-radius: .5rem; background: #0b1220; color: #fff; } .br-out svg.i { width: 1rem; height: 1rem; } .br-out:hover { background: #c8303a; } .br:not(.whole) .br-out { display: none; } body.webfull #chrome { display: none; }
 /* Over a live page there is no room for a notice, so it sits on the address line. */
 body.webon #toasts { right: 9.4rem; bottom: auto; top: 2.7rem; } body.webon .toast { max-width: 26rem; padding: .35rem .9rem; background: #0a111d; } body.webon .toast:not(:last-child) { display: none; } body.webon .tro-pop { left: auto; right: 9.4rem; top: .1rem; bottom: auto; }
 

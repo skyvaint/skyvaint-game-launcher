@@ -126,9 +126,10 @@ function tile(x, i, { sub, direct = false, size = '', name = true } = {}) {
   const from = x.kind === 'place' ? 'Roblox' : x.kind === 'site' ? 'Website' : x.kind === 'app' ? 'Program' : PLATFORM[x.platform] || '';
   const line = sub ?? [x.on ? 'Running, ' + fmt.hours(playedNow(x.key)) : x.seconds ? fmt.hours(x.seconds) : x.kind === 'game' && !x.installed ? 'Not installed' : '', from].filter(Boolean).join('  ·  ');
   const b = el(`<button class="gs-t ${size} ${x.on ? 'live' : ''} ${x.kind === 'game' && !x.installed ? 'away' : ''} ${sel === x.key ? 'on' : ''} enter" data-key="${esc(x.key)}" style="--h:${hue(x.name)};--i:${Math.min(i, 24)}" draggable="false" aria-label="${esc(x.name)}${line ? ', ' + esc(line) : ''}">
-    <span class="gs-sq"><span class="gs-pic"></span><span class="gs-edge" aria-hidden="true"></span><span class="gs-sheen" aria-hidden="true"></span>${x.fav ? `<span class="gs-fav">${icon('starOn')}</span>` : ''}${x.on ? '<i class="gs-live" aria-hidden="true"></i>' : ''}<span class="gs-go" aria-hidden="true">${icon('play')}</span></span>
+    <span class="gs-sq"><span class="gs-pic"></span><span class="gs-edge" aria-hidden="true"></span><span class="gs-sheen" aria-hidden="true"></span>${x.fav ? `<span class="gs-fav">${icon('starOn')}</span>` : ''}${x.dev || x.guest || x.studio ? '' : `<span class="gs-hide" title="${x.hidden ? 'Show it again' : 'Hide it'}" aria-hidden="true">${icon(x.hidden ? 'eye' : 'eyeoff')}</span>`}${x.on ? '<i class="gs-live" aria-hidden="true"></i>' : ''}<span class="gs-go" aria-hidden="true">${icon('play')}</span></span>
     ${name ? `<span class="gs-n">${esc(x.name)}</span>${line ? `<small class="gs-s">${sub === undefined && x.on ? `${timeOf(x)}  ·  ${esc(from)}` : esc(line)}</small>` : ''}` : ''}</button>`);
   square($('.gs-pic', b), x, (size === 'sm' ? 5.5 : size === 'lg' ? 11 : 9.2) * (own().size || 1) * rem() * devicePixelRatio);
+  const h = $('.gs-hide', b); if (h) { h.onpointerdown = (e) => e.stopPropagation(); h.ondblclick = (e) => e.stopPropagation(); h.onclick = (e) => { e.stopPropagation(); hide(items.get(x.key) || x); }; }
   let pre = false;
   b.onpointerdown = () => { pre = sel === x.key; };
   b.onfocus = () => select(x.key);
@@ -177,12 +178,14 @@ function feature(animate) {
   $('h2', box).textContent = x.name;
   const bits = []; if (x.on) bits.push('<span class="good live-dot">Running now</span>'); else if (x.kind === 'game' && !x.installed) bits.push('Not installed');
   if (!bits.length && !x.seconds && !x.last) bits.push(x.kind === 'site' ? esc(x.ref.target || '') : x.kind === 'app' ? 'A program on this PC' : 'Never started from here');
+  const own0 = accounts.owners(x); if (own0.length) bits.push(`<span title="${esc(ownersSay(own0))}">Owned by ${esc(ownersSay(own0.length > 3 ? own0.slice(0, 2) : own0))}${own0.length > 3 ? ` and ${own0.length - 2} more` : ''}</span>`); else if (x.kind === 'game' && x.platform === 'epic' && scanOf(x.ref)) bits.push('Epic does not say which account owns it');
   const kept = rememberedName(x); if (kept) bits.push(`Starts as <b>${esc(kept)}</b>`);
   $('.gs-line', box).innerHTML = bits.join('  ·  ') + ((x.ref.tagline && !x.on) ? `<span class="faint">  ${esc(x.ref.tagline)}</span>` : '');
   $('.go-row', box).replaceChildren(control(x), quick(x));
   const a = accounts.of(x), facts = [['Played', x.seconds ? fmt.hours(x.seconds) : x.kind === 'app' || x.kind === 'site' ? '' : 'Not yet'], ['Playing now', x.kind === 'place' ? (statOf(x.ref.universeId) ? fmt.num(statOf(x.ref.universeId).playing) : rbCount.has(+x.ref.universeId) ? fmt.num(rbCount.get(+x.ref.universeId)) : '') : ''], ['Last time', x.last ? fmt.ago(x.last) : ''], ['Account', a ? a.name + (a.more ? ` +${a.more}` : '') : ''], ['Store', x.kind === 'game' ? PLATFORM[x.platform] || '' : x.kind === 'place' ? 'Roblox' : '']].filter((p) => p[1]);
   $('.g-facts', box).innerHTML = facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${k === 'Played' && x.on ? timeOf(x) : esc(v)}</dd></div>`).join('');
 }
+const ownersSay = (l) => l.map((o) => (l.some((y) => y.store !== o.store) ? `${o.name} on ${PLATFORM[o.store]}` : o.name)).join(', ');
 function control(x) {
   const a = accounts.of(x), s = el(`<div class="start ${x.on ? 'live' : ''}"><i class="st-halo" aria-hidden="true"></i><i class="st-edge" aria-hidden="true"></i><i class="st-core" aria-hidden="true"></i></div>`), say = x.on ? 'RETURN' : x.kind === 'game' && !x.installed ? 'INSTALL' : x.kind === 'site' || x.kind === 'app' ? 'OPEN' : 'START';
   if (a) { const b = el(`<button class="as" title="${esc(a.name)}${a.more ? ` and ${a.more} more` : ''}. Click to change." aria-label="Account: ${esc(a.name)}">${face(a)}${a.more ? `<sup>+${a.more}</sup>` : ''}</button>`); b.onclick = () => who(x, b); s.append(b); }
@@ -197,8 +200,12 @@ function quick(x) {
   q.append(iconButton(x.fav ? 'starOn' : 'star', x.fav ? 'Remove from favourites' : 'Favourite', () => fav(x)));
   if (x.kind === 'game' || x.kind === 'place') q.append(iconButton('info', 'Details', () => details(x)));
   if (x.kind === 'place') q.append(iconButton('globe', 'Servers', () => serversOf(x)));
-  if (!x.studio) q.append(iconButton('image', 'Pictures', () => pictures(x)));
+  if (!x.studio) q.append(iconButton('image', 'Pictures', () => pictures(x)), iconButton(x.hidden ? 'eye' : 'eyeoff', x.hidden ? 'Show it again' : 'Hide it', () => hide(x)));
   return q;
+}
+function hide(x) {
+  const put = (v) => { x.ref.hidden = v; save(); changed('games'); }, v = !x.hidden; sound.play('toggle'); put(v);
+  toast(v ? `${x.name} is hidden. Library, Hidden has it.` : `${x.name} is back on the shelf`, '', { label: 'Undo', run: () => put(!v) });
 }
 const fav = (x) => { sound.play('star'); library.favourite(x.key, !x.fav); };
 async function stop(x) { if (await confirm(`Stop ${x.name}?`, 'Anything it has not saved is lost.', 'Stop it')) send('stopGame', { id: x.ref.id }); }
@@ -552,7 +559,7 @@ function options(x, at0) {
     { icon: 'pin', label: 'Put it on a bar', run: () => toBar(x) },
     f && f.view === 'library' && { icon: 'swap', label: 'Move it', off: !!text || own().sort !== 'mine', run: () => { moving = true; $('.gs-grid', root)?.classList.add('moving'); tileOf(x.key)?.focus(); foot(); } },
     x.on && { icon: 'stop', label: 'Stop the game', danger: true, run: () => stop(x) }, '-',
-    { icon: 'eye', label: x.hidden ? 'Show it again' : 'Hide it', run: () => { g.hidden = !x.hidden; save(); changed('games'); if (!x.hidden) toast(`${x.name} is hidden`, '', { label: 'Undo', run: () => { g.hidden = false; save(); changed('games'); } }); } },
+    { icon: x.hidden ? 'eye' : 'eyeoff', label: x.hidden ? 'Show it again' : 'Hide it', run: () => hide(x) },
     { icon: 'trash', label: 'Take it off the shelf', danger: true, run: async () => { if (await confirm(`Take ${x.name} off the shelf?`, 'The game itself stays installed, and its hours are kept.', 'Take it off')) library.remove(x); } },
   ], { side: at0 instanceof Element ? 'left' : 'down' });
 }
@@ -629,7 +636,7 @@ async function dropped(e) {
 }
 async function details(x) {
   const g = x.ref, scan = scanOf(g) || {}, box = el('<div class="det"><p class="sel dim">Asking the store…</p><div class="facts"></div><div class="shots" hidden></div></div>');
-  const facts = [['Played', x.seconds ? fmt.hours(x.seconds) : 'not yet'], ['Last time', fmt.ago(x.last)], ['From', x.kind === 'place' ? 'Roblox' : PLATFORM[x.platform] || 'This PC'], scan.size && ['On disk', fmt.size(scan.size)]].filter(Boolean), paint0 = () => { $('.facts', box).innerHTML = facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Played' && x.on ? timeOf(x) : esc(v)}</b></div>`).join(''); };
+  const facts = [['Played', x.seconds ? fmt.hours(x.seconds) : 'not yet'], ['Last time', fmt.ago(x.last)], ['From', x.kind === 'place' ? 'Roblox' : PLATFORM[x.platform] || 'This PC'], accounts.owners(x).length && ['Owned by', ownersSay(accounts.owners(x))], scan.size && ['On disk', fmt.size(scan.size)]].filter(Boolean), paint0 = () => { $('.facts', box).innerHTML = facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Played' && x.on ? timeOf(x) : esc(v)}</b></div>`).join(''); };
   paint0(); sound.play('open'); sheet(x.name, box, { acts: [{ label: 'Start', main: true, run: () => setTimeout(() => run(x), 60) }, x.kind === 'place' && { label: 'Servers', icon: 'globe', run: () => setTimeout(() => serversOf(x), 60) }, { label: 'Close', quiet: true }].filter(Boolean) });
   const q = x.kind === 'place' ? { kind: 'roblox', placeId: g.placeId, universeId: g.universeId } : x.platform === 'steam' ? { kind: 'steam', appId: String(g.scanId || '').replace(/\D/g, '') } : { kind: 'name', name: x.name };
   const a = await ask('gameDetails', q, { wait: 25000 }).catch(() => ({})), m = a.details || {}, up = m.upVotes, votes = up + m.downVotes; if (!box.isConnected) return; $('p', box).textContent = m.description || (a.error ? 'The store has nothing more to say about it.' : 'No description.'); $('p', box).classList.remove('dim');

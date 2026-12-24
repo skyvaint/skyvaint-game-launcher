@@ -36,6 +36,27 @@ public sealed partial class MainForm
         return false;
     }
 
+    /// <summary>What its manifest says: its picture, and the small page behind its button.</summary>
+    static (string? icon, string? popup) ExtensionFace(string folder)
+    {
+        try
+        {
+            var j = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "manifest.json")), documentOptions: new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var act = j?["action"] ?? j?["browser_action"];
+            string? icon = null;
+            var best = (j?["icons"] as JsonObject)?.Where(i => int.TryParse(i.Key, out _)).OrderBy(i => Math.Abs(int.Parse(i.Key) - 32)).FirstOrDefault().Value?.ToString();
+            if (best != null)
+            {
+                var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+                var file = Path.GetFullPath(Path.Combine(root, best.TrimStart('/')));
+                if (file.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(file)) using (var s = File.OpenRead(file)) icon = BrIconData(s);
+            }
+            var popup = act?["default_popup"]?.ToString()?.TrimStart('/');
+            return (icon, string.IsNullOrEmpty(popup) || popup.Contains(':') ? null : popup);
+        }
+        catch { return (null, null); }
+    }
+
     async Task ExtensionOp(JsonObject m)
     {
         string op = m["op"]?.ToString() ?? "list", id = m["id"]?.ToString() ?? "", error = "";
@@ -68,7 +89,10 @@ public sealed partial class MainForm
                 var loaded = await profile.GetBrowserExtensionsAsync();
                 // The engine lists its own parts too (the PDF reader and such): only what was added here is shown.
                 foreach (var x in loaded.Where(x => folders.ContainsKey(x.Id)))
-                    items.Add(new JsonObject { ["id"] = x.Id, ["name"] = x.Name, ["path"] = folders[x.Id]!.ToString(), ["on"] = x.IsEnabled });
+                    {
+                    var (icon, popup) = ExtensionFace(folders[x.Id]!.ToString());
+                    items.Add(new JsonObject { ["id"] = x.Id, ["name"] = x.Name, ["path"] = folders[x.Id]!.ToString(), ["on"] = x.IsEnabled, ["icon"] = icon, ["popup"] = popup });
+                }
                 foreach (var (key, folder) in folders.Where(f => loaded.All(x => x.Id != f.Key)).ToList())
                     items.Add(new JsonObject { ["id"] = key, ["name"] = Path.GetFileName(folder?.ToString() ?? key), ["path"] = folder?.ToString(), ["on"] = false, ["error"] = Directory.Exists(folder?.ToString()) ? "Not loaded. Remove it and add its folder again." : "Its folder is gone: " + folder });
                 answered = true;

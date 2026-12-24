@@ -184,23 +184,30 @@ public sealed partial class MainForm
             switch (governorStep++)
             {
                 case 0:
-                    // Ask the engines for little memory: pages out of sight are made lean, the one on screen only
-                    // gives back what it is not using (making it lean could leave it black).
+                    // Tabs out of sight sleep first, one each time round; they keep their page.
+                    if (await BrSleepOldest()) { governorStep = 0; did = "Let a tab out of sight sleep"; break; }
+                    // While you look at it, only what nobody uses is let go. Pushing everything out of memory made the
+                    // figure smaller for a moment, and every page stumble while it all came back.
+                    if (!OutOfSight()) { GC.Collect(2, GCCollectionMode.Optimized, false); continue; }
+                    // Ask the engines for little memory: pages out of sight are made lean.
                     await Trim(pids, hard: false);
                     TrimSets(pids);
                     did = "Asked the engine for less memory";
                     break;
                 case 1:
+                    if (!OutOfSight()) continue; // it would only have to load it all again
                     try { if (web?.CoreWebView2 != null) await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Network.clearBrowserCache", "{}"); } catch { }
                     Send(new JsonObject { ["type"] = "memoryPressure", ["step"] = "images" });
                     did = "Dropped pictures held in memory";
                     break;
                 case 2:
+                    // With a web page in front the sky is not drawn at all, so there is nothing to win.
+                    if (brShow && BrCurrent is { Url: not "" }) { governorStep--; return null; }
                     Send(new JsonObject { ["type"] = "memoryPressure", ["step"] = "sky" });
                     did = "Lowered the sky's quality";
                     break;
                 case 3:
-                    if (PageBusy()) { governorStep--; return null; }
+                    if (PageBusy() || !OutOfSight()) { governorStep--; return null; } // never while you are using it
                     await FlushPage();
                     try { web?.CoreWebView2?.Reload(); } catch { }
                     did = "Reloaded the page in place";

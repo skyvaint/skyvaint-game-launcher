@@ -25,17 +25,19 @@ internal static class ArtFinder
 		Http.DefaultRequestHeaders.UserAgent.ParseAdd("Skyvaint/4.0");
 	}
 
-	public static Dictionary<string, Dictionary<string, string>> EpicCatalog()
+	public static (Dictionary<string, Dictionary<string, string>> images, JsonArray? entries) EpicCatalog()
 	{
 		Dictionary<string, Dictionary<string, string>> map = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+		JsonArray? entries = null;
 		try
 		{
 			string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Catalog", "catcache.bin");
 			if (!File.Exists(path))
 			{
-				return map;
+				return (map, null);
 			}
-			foreach (JsonObject item in (JsonNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(File.ReadAllText(path)))) as JsonArray)?.OfType<JsonObject>() ?? Array.Empty<JsonObject>())
+			entries = JsonNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(File.ReadAllText(path)))) as JsonArray;
+			foreach (JsonObject item in entries?.OfType<JsonObject>() ?? Array.Empty<JsonObject>())
 			{
 				string id = item["id"]?.ToString();
 				if (string.IsNullOrEmpty(id) || !(item["keyImages"] is JsonArray images))
@@ -58,7 +60,7 @@ internal static class ArtFinder
 		catch
 		{
 		}
-		return map;
+		return (map, entries);
 	}
 
 	public static async Task<string?> MicrosoftStoreImage(string productId, string purpose)
@@ -140,7 +142,18 @@ internal static class ArtFinder
 					if (!string.IsNullOrEmpty(url))
 					{
 						bool flag = any;
-						any = flag | await Save(url, w.File);
+						bool saved = await Save(url, w.File);
+						// Newer games keep their pictures at an address of their own; the store says which.
+						if (!saved && System.Text.RegularExpressions.Regex.Match(Path.GetFileName(w.File), "^steam_(\\d+)_cover\\.jpg$") is { Success: true } m)
+						{
+							JsonNode? page = JsonNode.Parse(await Http.GetStringAsync("https://store.steampowered.com/api/appdetails?filters=basic&appids=" + m.Groups[1].Value));
+							string? head = page?[m.Groups[1].Value]?["data"]?["header_image"]?.ToString();
+							if (!string.IsNullOrEmpty(head) && head.StartsWith("https://"))
+							{
+								saved = await Save(head, w.File);
+							}
+						}
+						any = flag | saved;
 					}
 				}
 			}

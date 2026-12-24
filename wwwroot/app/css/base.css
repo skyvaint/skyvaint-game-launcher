@@ -99,6 +99,33 @@ body.nosky { background: radial-gradient(120% 80% at 62% 8%, #0b3a3a, #071120 46
 @keyframes fade { from { opacity: 0; } }
 
 /* ---- the line along the bottom: keys that work here, and how things are */
+/* the orbit down the side (rail.js): moons on a curve, never a bar */
+body.rail { --edge: clamp(5.2rem, 4vw, 6rem); }
+#orbit { --o: 0; position: fixed; left: 0; top: 2.5rem; bottom: 1rem; width: 4.2rem; z-index: 60; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; transition: opacity .35s; }
+#orbit button { pointer-events: auto; } #orbit svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; } .ob-w circle { fill: currentColor; stroke: none; } #orbit .f { fill: currentColor; stroke: none; }
+/* the dark the names are read against, only while it is open */
+#orbit::before { content: ''; position: absolute; left: -9rem; top: 6%; bottom: 2%; width: 34rem; background: radial-gradient(closest-side, rgb(2 5 10 / .97) 35%, rgb(2 5 10 / .8) 62%, transparent); opacity: 0; transition: opacity .3s; } #orbit.open::before { opacity: 1; } #orbit.open { --o: 1; }
+/* the left edge fades into black behind it, always */
+#orbit::after { content: ''; position: absolute; z-index: -1; left: 0; top: -2.5rem; bottom: -1rem; width: 9rem; background: linear-gradient(90deg, rgb(0 0 0 / .94), rgb(0 0 0 / .72) 38%, transparent); }
+.ob-top, .ob-low { position: relative; display: grid; justify-items: center; gap: .9rem; }
+.ob-w { display: grid; justify-items: center; gap: .1rem; width: 4rem; color: var(--mist); transition: color .2s; } .ob-w svg { width: 1.7rem; height: 1.36rem; transition: transform .5s var(--spring); } .ob-w b { font: 400 .86rem/1.2 var(--menu); letter-spacing: .05em; }
+.ob-w:hover { color: #fff; text-shadow: 0 0 .8em var(--ice); } .ob-back:hover svg { transform: translateX(-.3rem) scale(1.12); } .ob-menu svg { color: var(--ice); } .ob-menu:hover svg { transform: rotate(-22deg) scale(1.25); } .ob-quit:hover { color: #ff8d92; text-shadow: 0 0 .8em #ff4d57; } .ob-quit:hover svg { transform: scale(1.12); }
+.ob-arc { position: relative; flex: 0 1 auto; display: flex; flex-direction: column; width: 4.2rem; pointer-events: auto; } #orbit.open .ob-arc { width: 13rem; }
+.ob-m { --p: 0; position: relative; height: clamp(1.7rem, 4.5vh, 3rem); width: 100%; flex: 0 1 auto; text-align: left; color: #8d98a6; }
+.ob-m > i, .ob-m > b { position: absolute; top: 50%; left: 0; transition: transform .5s var(--spring) calc(var(--i) * 9ms), opacity .22s; } #orbit.open .ob-m > :is(i, b) { transition-delay: 0s; transition-duration: .34s, .22s; }
+/* --c is the curve: 1 in the middle of the orbit, 0 at its ends */
+.ob-m > i { width: 1.6rem; height: 1.6rem; margin: -.8rem 0 0 -.8rem; display: grid; place-items: center; transform: translateX(calc(2.1rem - .85rem * var(--o) + 1.45rem * var(--c) * var(--o) + 1.1rem * var(--p))) scale(calc(1 + .5 * var(--p))); } #orbit .ob-m > i > svg { width: 1.3rem; height: 1.3rem; stroke-width: 1.7; filter: drop-shadow(0 0 calc(.15rem + .5rem * var(--p)) color-mix(in srgb, var(--ice) calc(35% + 60% * var(--p)), transparent)); }
+.ob-m > b { font: 350 1.5rem/1 var(--menu); letter-spacing: .03em; margin-top: -.75rem; white-space: nowrap; transform-origin: 0 50%; opacity: 0; transform: translateX(calc(1rem + 1.9rem * var(--c) + 1.2rem)) scale(.7); }
+#orbit.open .ob-m > b { opacity: calc(.42 + .58 * var(--p)); transform: translateX(calc(2.5rem + 1.45rem * var(--c) * var(--o) + 1.9rem * var(--p))) scale(calc(.78 + .34 * var(--p))); }
+.ob-m.top { color: #fff; } .ob-m.top > b { text-shadow: 0 0 .7em color-mix(in srgb, var(--ice) 75%, transparent); }
+.ob-m.on { color: var(--ice); }
+/* where you are: the ring of the planet around it, with a moon on it */
+.ob-m.on > i::before { content: ''; position: absolute; left: -.62rem; right: -.62rem; top: .32rem; bottom: .32rem; border: .1rem solid var(--ice); border-radius: 50%; box-shadow: 0 0 .7rem color-mix(in srgb, var(--ice) 60%, transparent); animation: ob-tilt 7s ease-in-out infinite; }
+@keyframes ob-tilt { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(-9deg) scale(1.05); } }
+.ob-m > i { animation: ob-float 6s calc(var(--i) * -.7s) ease-in-out infinite; } @keyframes ob-float { 50% { translate: 0 -.14rem; } }
+body.calm #orbit i, body.calm #orbit i::before { animation: none; } body[data-input='pad'] #orbit { opacity: .55; }
+#orbit[data-at='menu'] .ob-top { visibility: hidden; }
+body.cold #orbit, body.sending #orbit, body:has(#boot:not([hidden])) #orbit, #orbit[data-at='browser'] { opacity: 0; visibility: hidden; }
 #foot { position: fixed; left: var(--edge); right: var(--edge); bottom: 1.5rem; height: 1.6rem; display: flex; justify-content: space-between; align-items: center; color: var(--mist); z-index: 20; transition: opacity .4s; pointer-events: none; }
 #foot > * { pointer-events: auto; }
 body.cold #foot, body.bare #foot { opacity: 0; pointer-events: none; }

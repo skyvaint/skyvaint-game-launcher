@@ -27,6 +27,7 @@ import * as modes from './modes.js';
 import * as alarms from './alarms.js';
 import * as stream from './stream.js';
 import * as keymap from './keymap.js';
+import * as rail from './rail.js';
 import { start } from './launch.js';
 
 const PLACES = {
@@ -93,7 +94,7 @@ export async function go(name, view, args = {}) {
     const done = change(() => {
       if (word) word.style.viewTransitionName = ''; if (part) part.close?.(); menu.hide();
       here = name; part = m.default; document.body.dataset.place = name; document.body.classList.toggle('bare', !!part.bare); root.hidden = false; root.className = 'in-' + name;
-      input.screen = part; input.raw = part.raw || null; part.open(root, { view, ...args }); const t = $('.title', root); if (t) t.style.viewTransitionName = 'word'; foot();
+      input.screen = part; input.raw = part.raw || null; part.open(root, { view, ...args }); rail.draw(); const t = $('.title', root); if (t) t.style.viewTransitionName = 'word'; foot();
     }, 'in');
     backdrop.hold('browser', name === 'browser'); if (!m.default.ownSky) sky.place(name); fx.place(name); sound.play('open'); send('where', { place: name, view: view || '' }); await done;
     const t = $('.title', root); if (t) t.style.viewTransitionName = '';
@@ -105,7 +106,7 @@ export async function home(enter = false) {
   if (t) t.style.viewTransitionName = 'word';
   await change(() => {
     if (t) t.style.viewTransitionName = ''; part?.close?.(); here = null; part = null; root.hidden = true; root.replaceChildren(); document.body.classList.remove('bare'); delete document.body.dataset.place;
-    input.screen = menu; input.raw = null; pick(was, true); menu.show(false); fx.place('menu'); backdrop.hold('browser', false); send('where', {}); const w = $(`.word[data-p="${was}"]`); if (w) { w.style.viewTransitionName = 'word'; setTimeout(() => (w.style.viewTransitionName = ''), 620); } foot();
+    input.screen = menu; input.raw = null; rail.draw(); pick(was, true); menu.show(false); fx.place('menu'); backdrop.hold('browser', false); send('where', {}); const w = $(`.word[data-p="${was}"]`); if (w) { w.style.viewTransitionName = 'word'; setTimeout(() => (w.style.viewTransitionName = ''), 620); } foot();
   }, 'out');
 }
 export const app = { go, home, look, get place() { return here; }, finder, async rest() { if (here) await home(); rest.rest(); } };
@@ -119,11 +120,12 @@ input.global = (a) => {
   if (a === 'prevPlace' || a === 'nextPlace') { const l = order(), i = l.indexOf(here); if (i >= 0) go(l[(i + (a === 'nextPlace' ? 1 : -1) + l.length) % l.length]); return true; }
   if (!here) return false;
   if (a === 'prev' || a === 'next') return !!(part.frame && part.frame.step(a === 'next' ? 1 : -1));
-  if (a === 'back' || a === 'home') { sound.play('back'); home(); return true; }
+  if (a === 'back' || a === 'home' || a === 'exit') { sound.play('back'); home(); return true; }
   return false;
 };
 const quick = (at) => import('./quick.js').then((m) => m.open(app, at)), pickOne = () => import('./pickone.js').then((m) => m.open(app));
 Object.assign(keymap.run, {
+  back: () => rail.back(), home: () => rail.toMenu(), quit: () => leave(),
   quick: () => quick(), notes: () => quick('notes'), theme: () => { looks.surprise(); toast(`Theme: ${themeOf(store.own.look.theme).name}`); }, nextTheme: () => { looks.step(1); toast(`Theme: ${themeOf(store.own.look.theme).name}`); },
   scene: () => { const l = backdrop.SCENES.filter((s) => s[0] !== 'mine' || store.own.back.file), i = l.findIndex((s) => s[0] === store.own.back.kind), n = l[(i + 1) % l.length]; store.own.back.kind = n[0]; save(); look(); toast(`Scene: ${n[1]}`); },
   stream: () => { const s = store.own.stream; s.on = !s.on; save(); changed('stream'); toast(s.on ? 'Streamer mode is on' : 'Streamer mode is off'); }, ambience: () => { mix.power(!store.own.mix.on); toast(store.own.mix.on ? 'Ambience on' : 'Ambience off'); },
@@ -148,7 +150,7 @@ on('memory', (m) => { if (!store.own.look.memory) return; let n = $('#mem'); if 
 on('init', (m) => {
   load(m); looks.tick(true); library.ready(); deskReady(); const s = look(); alarms.init(); send('streamWatch', { on: store.own.stream.auto !== false }); setInterval(() => looks.tick(), 20000); if (store.cfg.leds?.enabled) send('ledApply', { leds: store.cfg.leds, accent: store.cfg.theme.accent, accent2: store.cfg.theme.accent2 }); if (!sky.init($('#sky'), s)) document.body.classList.add('nosky');
   sky.on('none', () => document.body.classList.add('nosky')); sky.on('error', (e) => send('clientError', { text: e.text }));
-  sky.hold('hidden', document.hidden); menu.init(go); input.screen = menu; document.body.dataset.native = native; vitals(); meter(); trophies.init(); rest.init(() => mode === 'home' && !here && !moving && !document.hidden && !layers.length && !$('#home').hidden && !document.querySelector('#tour, .sending'));
+  sky.hold('hidden', document.hidden); menu.init(go); rail.init(app); input.screen = menu; document.body.dataset.native = native; vitals(); meter(); trophies.init(); rest.init(() => mode === 'home' && !here && !moving && !document.hidden && !layers.length && !$('#home').hidden && !document.querySelector('#tour, .sending'));
   const enter = () => { document.body.classList.remove('cold'); fx.place('menu'); menu.show(!m.wake); foot(); send('menuShown'); sound.ready().then(() => { sound.ambient(true); mix.apply(); }); if (m.open) go(m.open.place, m.open.view, m.open.args || {}); if (library.added) toast(library.added === 1 ? 'One new game found on this PC' : `${library.added} new games found on this PC`); };
   const kind = document.body.classList.contains('calm') || m.wake || m.link ? 'off' : store.own.boot.kind; if (m.mode === 'hidden') { enter(); return; }
   const begin = () => boot(kind, () => { enter(); if (m.fresh && !m.wake && !m.link) setTimeout(() => import('./tour.js').then((t) => t.invite()), 2600); });
@@ -172,7 +174,7 @@ function meter() { const want = !!(store.own.sky.react > 0) && mode === 'home' &
 on('memoryPressure', (m) => { if (m.step === 'sky' && !lighter) { lighter = true; look(); toast('skyvaint utility used more memory than you allowed, so the sky is drawn lighter until the next start.'); } });
 on('leave', () => { document.body.classList.add('going'); }); on('mode', () => document.body.classList.remove('going'));
 on('openNexus', (m) => go('settings', 'bars', { bar: m.bar })); on('openMenu', () => home()); on('openWidgets', (m) => go('settings', 'widgets', { widget: m.id }));
-for (const k of ['sky', 'look', 'theme', 'back', 'planet', 'mouse', 'type', 'eyes', 'stream', 'streamAuto']) watch(k, () => { again ||= requestAnimationFrame(() => { again = 0; look(); vitals(); meter(); }); });
+for (const k of ['sky', 'look', 'theme', 'back', 'planet', 'mouse', 'type', 'eyes', 'stream', 'streamAuto']) watch(k, () => { again ||= requestAnimationFrame(() => { again = 0; look(); rail.draw(); vitals(); meter(); }); });
 watch('streamAuto', () => send('streamWatch', { on: store.own.stream.auto !== false }));
 // Lights: the shell draws the effect on your RGB devices through OpenRGB; the page only tells it the settings.
 const lights = () => { const l = store.cfg.leds; if (l) send('ledApply', { leds: l, accent: store.cfg.theme.accent, accent2: store.cfg.theme.accent2 }); };

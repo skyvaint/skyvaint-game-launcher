@@ -316,6 +316,7 @@ public sealed partial class MainForm : Form
 			["installed"] = EpicAccounts.Installed,
 			["active"] = EpicCurrent(),
 			["epicId"] = EpicAccounts.CurrentEpicId().id,
+			["seen"] = new JsonArray(Libraries.EpicSeen().Select(s => (JsonNode?)new JsonObject { ["epicId"] = s.id, ["at"] = s.at }).ToArray()),
 			["awaiting"] = epicAwaiting,
 			["remembered"] = EpicAccounts.HasRememberedLogin(),
 			["usable"] = new JsonObject(from a in EpicList()
@@ -414,6 +415,10 @@ public sealed partial class MainForm : Form
 			["error"] = error,
 			["epic"] = EpicState()
 		});
+		if (error == null)
+		{
+			_ = ScanLater();
+		}
 	}
 
 	private void PollEpicSignIn()
@@ -427,6 +432,7 @@ public sealed partial class MainForm : Form
 				["type"] = "epicSignedIn",
 				["epic"] = EpicState()
 			});
+			_ = ScanLater();
 		}
 	}
 
@@ -1657,22 +1663,21 @@ public sealed partial class MainForm : Form
 		thread.Start();
 	}
 
-	/// <summary>Chromium switches: GPU rasterization on regardless of the driver blocklist, and, when the user unlocked
-	/// it, no frame-rate limit or v-sync (read from the saved config, so it applies from the next start).</summary>
+	/// <summary>Chromium switches: GPU rasterization on regardless of the driver blocklist, and the graphics card and
+	/// memory chosen in the settings (read from the saved config, so it applies from the next start).</summary>
 	private static string BrowserArgs()
 	{
 		// Safe graphics (see StartupGuard) leaves out the GPU tricks, which some drivers draw as a black window.
-		bool uncapped = false, dgpu = false;
+		bool dgpu = false;
 		string gpu = "auto";
 		try
 		{
 			var saved = ReadJson(ConfigPath);
-			uncapped = saved?["perf"]?["uncapped"]?.GetValue<bool>() == true;
 			dgpu = saved?["perf"]?["dgpu"]?.GetValue<bool>() == true;
 			gpu = saved?["skyvaint"]?["mem"]?["gpu"]?.ToString() ?? "auto";
 		}
 		catch { }
-		return StartupGuard.BrowserArgs(uncapped, dgpu, gpu);
+		return StartupGuard.BrowserArgs(dgpu, gpu);
 	}
 
 	/// <summary>Runs one part of the start and logs it if it fails, handing back <paramref name="fallback"/>.</summary>
@@ -2239,7 +2244,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnMcpMessage(m) && !OnLinkMessage(m) && !OnFriendMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnRiotMessage(m) && !OnPeopleMessage(m) && !OnAlarmMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnAnimatingMessage(m) && !OnMcpMessage(m) && !OnLinkMessage(m) && !OnFriendMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnRiotMessage(m) && !OnPeopleMessage(m) && !OnAlarmMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}
@@ -2574,6 +2579,11 @@ public sealed partial class MainForm : Form
 			StartupGuard.Log("Launch: starting " + name);
 			if (epic)
 			{
+				Match missing = Regex.Match(target, "/apps/([^?/]+)\\?action=launch");
+				if (missing.Success && !GameScanner.EpicInstalled(Uri.UnescapeDataString(missing.Groups[1].Value).Split(':')[^1]))
+				{
+					target = "com.epicgames.launcher://apps/" + missing.Groups[1].Value + "?action=install";
+				}
 				if (!await EpicAccounts.LaunchUri(target, () => PidsOf(names).Except(before).Any()))
 				{
 					LaunchFailed(id, "Epic didn't react. Open the Epic Games Launcher once and try again.", game);

@@ -78,19 +78,50 @@ internal static class ShellImage
 		}
 	}
 
+	// Icons saved before this were kept with their empty border.
+	private static readonly DateTime Trimmed = new DateTime(2026, 12, 24, 23, 0, 0, DateTimeKind.Utc);
+
+	/// <summary>A program with only a small icon gives it in the middle of an empty 256 pixel picture. Without that border the
+	/// page sees how small it is, and shows the game's cover instead.</summary>
+	private static Bitmap Trim(Bitmap b)
+	{
+		int l = b.Width, t = b.Height, r = -1, m = -1, rim = b.Width / 20; // Windows draws a thin frame at the very edge
+		for (int y = rim; y < b.Height - rim; y++)
+		{
+			for (int x = rim; x < b.Width - rim; x++)
+			{
+				if (b.GetPixel(x, y).A > 40)
+				{
+					l = Math.Min(l, x);
+					r = Math.Max(r, x);
+					t = Math.Min(t, y);
+					m = Math.Max(m, y);
+				}
+			}
+		}
+		int side = Math.Max(r - l, m - t) + 1;
+		if (r < 0 || side >= b.Width * 0.6)
+		{
+			return new Bitmap(b);
+		}
+		int left = Math.Clamp((l + r + 1 - side) / 2, 0, b.Width - side), top = Math.Clamp((t + m + 1 - side) / 2, 0, b.Height - side);
+		return b.Clone(new Rectangle(left, top, side, side), b.PixelFormat);
+	}
+
 	public static string SaveIcon(string exe, string mediaDir, string mediaHost, string name)
 	{
 		try
 		{
 			string dest = Path.Combine(mediaDir, name + ".png");
-			if (!File.Exists(dest) || File.GetLastWriteTimeUtc(dest) < File.GetLastWriteTimeUtc(exe))
+			if (!File.Exists(dest) || File.GetLastWriteTimeUtc(dest) < File.GetLastWriteTimeUtc(exe) || File.GetLastWriteTimeUtc(dest) < Trimmed)
 			{
 				using Bitmap bmp = Get(exe, 256, 5, alpha: true);
 				if (bmp == null)
 				{
 					return "";
 				}
-				bmp.Save(dest, ImageFormat.Png);
+				using Bitmap tight = Trim(bmp);
+				tight.Save(dest, ImageFormat.Png);
 			}
 			return $"https://{mediaHost}/{name}.png";
 		}

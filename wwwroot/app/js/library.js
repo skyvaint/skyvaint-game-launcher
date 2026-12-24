@@ -10,8 +10,12 @@ const MEDIA = 'https://media.skyvaint.example/', THUMB = 'https://thumb.skyvaint
 export const thumb = (u, w) => (native && u && u.startsWith(MEDIA) && !/\.(mp4|webm|gif|svg)(\?|$)/i.test(u) ? `${THUMB}${w}/${u.slice(MEDIA.length).split('?')[0]}` : u || '');
 export const isVideo = (u) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u || '');
 
-let byScan = new Map();
-const reindex = () => { byScan = new Map(store.scan.map((s) => [s.scanId, s])); };
+let byScan = new Map(), byName = new Map();
+const plain = (n) => String(n || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const reindex = () => {
+  byScan = new Map(store.scan.map((s) => [s.scanId, s])); byName = new Map();
+  for (const s of store.scan) if (s.platform === 'steam' || s.platform === 'epic') { const k = plain(s.name); byName.set(k, [...(byName.get(k) || []), s]); }
+};
 export const scanOf = (g) => byScan.get(g.scanId);
 export const installed = (g) => { const s = scanOf(g); return s ? s.installed !== false : true; };
 export const art = (g, key) => ((store.cfg.art || {})[g.id] || {})[key] || g[key] || (scanOf(g) || {})[key] || '';
@@ -31,19 +35,37 @@ export const hue = (s) => hash(s) % 360;
 const known = (s) => store.cfg.games.some((g) => g.scanId === s.scanId || (s.target && g.target === s.target && (g.args || '') === (s.args || '')));
 function fromScan(s) { const { installed: _i, owners, ...rest } = s; return { id: s.scanId, args: '', tagline: '', cover: '', hero: '', icon: '', ...rest }; }
 
-// Each store's games come in once, the first time the scan sees any, and once more for each new Steam account: games you
-// take off the shelf stay off.
+// Every game of every account comes in by itself, once: a game you take off the shelf stays off, and one you hide stays
+// hidden. A game that is already here from another store is not listed twice until that second copy is installed.
 function bringIn() {
-  const c = store.cfg, done = (c.imported.steamAccounts ||= []); let n = 0;
-  const take = (l) => { for (const s of [...l.filter((x) => x.installed !== false), ...l.filter((x) => x.installed === false)]) if (!known(s)) { c.games.push(fromScan(s)); n++; } };
-  for (const k of ['roblox', 'epic', 'steam', 'riot', 'emu']) { const f = store.scan.filter((s) => s.platform === k); if (c.imported[k] || !f.length) continue; take(f); c.imported[k] = true; }
-  for (const o of new Set(store.scan.flatMap((s) => (s.platform === 'steam' && s.owners) || []))) if (!done.includes(o)) { take(store.scan.filter((s) => s.platform === 'steam' && (s.owners || []).includes(o))); done.push(o); }
-  if (n) save(); return n;
+  const c = store.cfg, first = !c.imported.seen, seen = new Set(c.imported.seen ||= []), was = seen.size, done = (c.imported.steamAccounts ||= []); let n = 0, more = 0;
+  const twin = (s) => s.installed === false && c.games.some((g) => (g.platform === 'steam' || g.platform === 'epic') && g.platform !== s.platform && plain(g.name) === plain(s.name));
+  for (const s of [...store.scan.filter((x) => x.installed !== false), ...store.scan.filter((x) => x.installed === false)]) {
+    const mine = c.games.find((g) => g.scanId === s.scanId); if (mine && !mine.process && s.process) { mine.process = s.process; more++; } // known since it was installed
+    if (seen.has(s.scanId) || twin(s)) continue; seen.add(s.scanId);
+    const offered = first && c.imported[s.platform] && s.platform !== 'steam' && s.platform !== 'epic'; // brought in before there was a list
+    if (!offered && !known(s)) { c.games.push(fromScan(s)); n++; }
+  }
+  // The same marks the 3.x page keeps, so it does not bring them in again.
+  for (const s of store.scan) { if (['roblox', 'epic', 'steam', 'riot', 'emu'].includes(s.platform)) c.imported[s.platform] = true; if (s.platform === 'steam') for (const o of s.owners || []) if (!done.includes(o)) { done.push(o); more++; } }
+  if (seen.size !== was) c.imported.seen = [...seen];
+  if (n || more || seen.size !== was) save(); return n;
+}
+
+// Epic accounts that were signed in on this PC but are not in the list here: each is added once, waiting for its sign-in.
+function bringAccounts() {
+  const c = store.cfg, seen = (c.imported.epicSeen ||= []), l = (c.epic.accounts ||= []); if (store.epic.awaiting) return; let n = 0;
+  for (const s of [...(store.epic.seen || [])].sort((a, b) => b.at - a.at)) {
+    if (seen.includes(s.epicId)) continue; seen.push(s.epicId); n++; if (l.some((a) => String(a.epicId || '').toLowerCase() === s.epicId)) continue;
+    const same = l.filter((a) => /^Lost Epic account/.test(a.name)).length, a = { id: id(), name: `Lost Epic account${same ? ' ' + (same + 1) : ''}`, epicId: s.epicId, avatar: '', lastUsed: s.at, lost: true };
+    l.push(a); (store.epic.usable ||= {})[a.id] = false;
+  }
+  if (n) { save(); changed('accounts'); }
 }
 
 export const library = {
   added: 0,
-  ready() { reindex(); this.added = bringIn(); },
+  ready() { reindex(); this.added = bringIn(); bringAccounts(); },
 
   games: () => store.cfg.games,
   game: (gid) => store.cfg.games.find((g) => g.id === gid),
@@ -65,11 +87,11 @@ export const library = {
 
   recent(n = 6) { return this.all().filter((x) => x.last && !x.hidden && (x.kind === 'game' || x.kind === 'place')).sort((a, b) => b.last - a.last).slice(0, n); },
 
-  // The order on the shelf: what is running, then yours, then by the chosen way of sorting.
+  // The order on the shelf: what is running, then what is installed, then yours, then by the chosen way of sorting.
   sorted(list, how = store.own.games.sort) {
     const pos = new Map(store.own.games.order.map((k, i) => [k, i])), at = (x) => pos.get(x.key) ?? 1e6;
     const by = { mine: (a, b) => b.fav - a.fav || at(a) - at(b) || b.last - a.last || a.name.localeCompare(b.name), recent: (a, b) => b.last - a.last || a.name.localeCompare(b.name), time: (a, b) => b.seconds - a.seconds || b.last - a.last, name: (a, b) => a.name.localeCompare(b.name) };
-    return [...list].sort((a, b) => b.on - a.on || (by[how] || by.mine)(a, b));
+    return [...list].sort((a, b) => b.on - a.on || b.installed - a.installed || (by[how] || by.mine)(a, b));
   },
 
   setArt(g, key, url) { const all = (store.cfg.art ||= {}), mine = (all[g.id] ||= {}); if (url) mine[key] = url; else delete mine[key]; if (!Object.keys(mine).length) delete all[g.id]; save(); changed('games'); },
@@ -85,6 +107,7 @@ export const library = {
   towers() { const l = store.cfg.games.map((g) => playtime(g.id)).sort((a, b) => b - a).slice(0, 24), top = l[0] || 1; return Array.from({ length: 24 }, (_, i) => Math.sqrt((l[i] || 0) / top)); },
 };
 
+on('epicState', () => bringAccounts());
 on('scan', () => { reindex(); const n = bringIn(); if (n) library.added = n; changed('games'); });
 watch('stats', () => changed('games')); watch('running', () => changed('games'));
 
@@ -95,17 +118,29 @@ export const accounts = {
   epic: () => store.cfg.epic.accounts || [],
   riot: () => store.cfg.riot.accounts || [],
   roblox: () => store.cfg.roblox.accounts || [],
+  // Who owns it, over all stores: [{ store, id, name }]. id is '' for an account that is not in the list here.
+  owners(item) {
+    if (item.kind !== 'game' || (item.platform !== 'steam' && item.platform !== 'epic')) return [];
+    const s = scanOf(item.ref), all = [s, ...(byName.get(plain(s ? s.name : item.name)) || []).filter((x) => x !== s)].filter(Boolean), out = [], steam = this.steam();
+    for (const x of all) for (const o of x.owners || []) {
+      const a = x.platform === 'steam' ? steam.find((y) => y.id === o) : this.epic().find((y) => String(y.epicId || '').toLowerCase() === o);
+      if (!out.some((y) => y.key === x.platform + o)) out.push({ key: x.platform + o, store: x.platform, id: a ? a.id : '', name: !a ? `another ${PLATFORM[x.platform]} account` : x.platform === 'steam' && a.login && steam.some((y) => y !== a && y.name === a.name) ? `${a.name} (${a.login})` : a.name || a.login });
+    }
+    return out;
+  },
+  // Is it known that this account does not own it?
+  lacks(item, aid) { const l = this.owners(item).filter((o) => o.store === item.platform); return l.length > 0 && !l.some((o) => o.id === aid); },
   // The account a game will start with, in one shape, or null when there is nothing to choose from.
   of(item) {
     const g = item.ref;
-    if (item.platform === 'steam') { const l = this.steam(), a = l.find((x) => x.id === store.steam.active || x.id === store.steam.signedIn) || l[0]; return a ? { id: a.id, name: a.name || a.login, img: a.avatar || '' } : null; }
-    if (item.platform === 'epic' || item.platform === 'riot') { const k = item.platform, l = this[k](), a = l.find((x) => x.id === (store.cfg[k].last || {})[g.id]) || l.find((x) => x.id === (store[k] || {}).active) || l[0]; return a ? { id: a.id, name: a.name, img: a.avatar || '' } : null; }
+    if (item.platform === 'steam') { const l = this.steam(), on = (x) => x.id === store.steam.active || x.id === store.steam.signedIn, a = l.find((x) => on(x) && !this.lacks(item, x.id)) || l.find((x) => !this.lacks(item, x.id)) || l.find(on) || l[0]; return a ? { id: a.id, name: a.name || a.login, img: a.avatar || '' } : null; }
+    if (item.platform === 'epic' || item.platform === 'riot') { const k = item.platform, l = this[k](), ok = (x) => !this.lacks(item, x.id) && ((store[k] || {}).usable || {})[x.id] !== false, a = l.find((x) => x.id === (store.cfg[k].last || {})[g.id]) || l.find((x) => x.id === (store[k] || {}).active && ok(x)) || l.find(ok) || l.find((x) => x.id === (store[k] || {}).active) || l[0]; return a ? { id: a.id, name: a.name, img: a.avatar || '' } : null; }
     if (item.platform === 'roblox' && item.kind !== 'app') { const l = this.roblox(), sel = store.cfg.roblox.selected || [], a = l.find((x) => sel.includes(x.id)) || l[0]; return a ? { id: a.id, name: a.displayName || a.username, img: a.head || '', more: Math.max(0, sel.length - 1) } : null; }
     return null;
   },
   list(item) {
-    if (item.platform === 'steam') return this.steam().map((a) => ({ id: a.id, name: a.name || a.login, img: a.avatar || '', on: a.id === (store.steam.active || store.steam.signedIn) }));
-    if (item.platform === 'epic' || item.platform === 'riot') return this[item.platform]().map((a) => ({ id: a.id, name: a.name, img: a.avatar || '', on: a.id === (this.of(item) || {}).id }));
+    if (item.platform === 'steam') return this.steam().map((a) => ({ id: a.id, name: a.name || a.login, img: a.avatar || '', on: a.id === (store.steam.active || store.steam.signedIn), sub: this.lacks(item, a.id) ? 'Does not own it' : '' }));
+    if (item.platform === 'epic' || item.platform === 'riot') return this[item.platform]().map((a) => ({ id: a.id, name: a.name, img: a.avatar || '', on: a.id === (this.of(item) || {}).id, sub: this.lacks(item, a.id) ? 'Does not own it' : '' }));
     if (item.platform === 'roblox') return this.roblox().map((a) => ({ id: a.id, name: a.displayName || a.username, sub: '@' + a.username, img: a.head || '', on: (store.cfg.roblox.selected || []).includes(a.id) }));
     return [];
   },

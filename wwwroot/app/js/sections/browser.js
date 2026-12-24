@@ -8,6 +8,7 @@ import { app } from '../main.js';
 import { send, ask, on } from '../host.js';
 import { store, save, watch } from '../store.js';
 import { sky } from '../sky.js';
+import { widgets, KINDS } from '../desk.js';
 import { sound } from '../sound.js';
 import { foot } from '../frame.js';
 import { $, $$, el, esc, fmt, icon, menu, question, confirm, sheet, toast, row, button, iconButton, toggle, slider, choice, debounce, layers, still } from '../ui.js';
@@ -32,7 +33,7 @@ const VIEWS = [['web', 'Browsing', 'globe'], ['tabs', 'Tabs', 'tabs'], ['bookmar
 // Places a Roblox developer goes every day, on the new tab page. Their own icons come from the sites themselves.
 const MAKE = [['Creator Hub', 'https://create.roblox.com/', 'wand'], ['Creations', 'https://create.roblox.com/dashboard/creations', 'board'], ['Creator docs', 'https://create.roblox.com/docs', 'file'], ['DevForum', 'https://devforum.roblox.com/', 'chat'], ['Luau', 'https://luau.org/', 'code'], ['GitHub', 'https://github.com/', 'branch'], ['Claude', 'https://claude.ai/', 'bulb'], ['ChatGPT', 'https://chatgpt.com/', 'chat']];
 
-let S = { tabs: [], active: '', bookmarks: [], downloads: [], closed: 0 }, box = null, ui = {}, page = 'web', offs = [], asks = [], box0 = '', covered = false, coverSent = false, full = false, often = [], dropped = false;
+let S = { tabs: [], active: '', bookmarks: [], downloads: [], closed: 0 }, box = null, ui = {}, page = 'web', offs = [], asks = [], box0 = '', covered = false, coverSent = false, cutSig = '', full = false, often = [], dropped = false;
 let recent = [], today = null, recentAt = 0, extOk = null, exts = [], refresh = null, ticker = 0, bmFolder = null, siteSel = '';
 const favs = new Map(), counted = new Map();
 const cur = () => S.tabs.find((t) => t.id === S.active), web = (op, d) => send('web', { op, ...d });
@@ -41,29 +42,35 @@ const learn = (l) => { for (const x of l || []) if (x && x.icon && x.url) favs.s
 on('web', (m) => { for (const k of ['tabs', 'active', 'bookmarks', 'downloads', 'closed']) if (m[k] !== undefined) S[k] = m[k]; learn(S.tabs); learn(S.bookmarks); if (box) draw(); });
 on('webDownloads', (m) => { const was = S.downloads.length; S.downloads = m.items || []; if (box) { if (page === 'downloads') again(); nav(); if (S.downloads.length > was) flash(); } });
 on('webAsk', (m) => { asks = asks.filter((a) => a.id !== m.id); asks.push(m); if (box) questions(); else toast(`${host(m.origin)} is asking for something in the Browser`); }); on('webAskGone', (m) => { asks = asks.filter((a) => a.id !== m.id); if (box) questions(); });
-on('webCover', (m) => { if (ui.stage && covered) { ui.stage.style.backgroundImage = m.img ? `url("${m.img}")` : ''; } });
-on('webFull', (m) => { full = !!m.on; box?.classList.toggle('whole', full); document.body.classList.toggle('webfull', full); place(); });
-on('webKey', (m) => { if (box) key(m.key); });
+// The still picture lies pixel on pixel where the page was: stretched by even half a pixel, all its text goes soft.
+on('webCover', async (m) => {
+  if (!ui.stage || !covered) return; const n = ui.stage; if (!m.img) { n.style.backgroundImage = ''; return; }
+  const i = new Image(), s = spot(), d = devicePixelRatio, off = (v) => `${Math.round(v * d) / d - v}px`; i.src = m.img; await i.decode().catch(() => {}); if (!covered || ui.stage !== n) return;
+  if (i.naturalWidth) { n.style.backgroundSize = `${i.naturalWidth / d}px ${i.naturalHeight / d}px`; n.style.backgroundPosition = `${off(s.left)} ${off(s.top)}`; } n.style.backgroundImage = `url("${m.img}")`;
+});
+on('webFull', (m) => { full = !!m.on; box?.classList.toggle('whole', full); document.body.classList.toggle('webfull', full); place(); setTimeout(cover, 60); });
+const out = () => { sound.play('back'); app.home(); };
+on('webKey', (m) => { if (box && m.run) { if (m.run === 'back') { if (full) web('unfull'); else out(); } else app.keys[m.run]?.(); } else if (box) key(m.key); });
 on('webZoom', (m) => { if (box) toast(`${Math.round(m.value * 100)}%`); });
-on('webExtension', (m) => { const was = extOk; extOk = true; if (m.items) exts = m.items; if (!box) return; if (m.error && page === 'extensions') toast(m.error, 'bad'); if (!was) { low(); $$('.bx-vs', ui.stage).forEach((n) => n.replaceChildren(...viewTabs(page, true))); } if (page === 'extensions') again(); });
+on('webExtension', (m) => { const was = extOk; extOk = true; if (m.items) exts = m.items; if (!box) return; nav(); if (m.error && page === 'extensions') toast(m.error, 'bad'); if (!was) { low(); $$('.bx-vs', ui.stage).forEach((n) => n.replaceChildren(...viewTabs(page, true))); } if (page === 'extensions') again(); });
 
 const browser = {
   bare: true, frame: null,
   async open(root, { view, url, ...args } = {}) {
-    box = el(`<div class="br"><div class="br-tabs"><button class="br-menu" title="Back to the menu" aria-label="Back to the menu"><svg viewBox="0 0 40 32" aria-hidden="true"><g transform="rotate(-14 20 16)"><path d="M3 16a17 5 0 0 1 34 0"/><circle cx="20" cy="16" r="8.6"/><path d="M3 16a17 5 0 0 0 34 0"/></g></svg></button><div class="br-list" role="tablist"></div><button class="ib br-add" title="New tab (Ctrl+T)" aria-label="New tab">${icon('plus')}</button><span class="br-gap"></span></div><div class="br-bar"><div class="br-nav"></div><label class="addr"><span class="lead0"></span><input spellcheck="false" autocomplete="off" aria-label="Address and search"><span class="br-star"></span></label><div class="br-tools"></div></div><div class="br-marks"></div><aside class="br-side"><div class="br-low"></div><div class="br-pins"></div><div class="br-foot"></div></aside><div class="br-ask"></div><section class="br-stage"></section><div class="br-drop" hidden></div></div>`); root.replaceChildren(box);
-    ui = { nav: $('.br-nav', box), addr: $('.addr input', box), lead: $('.lead0', box), star: $('.br-star', box), tools: $('.br-tools', box), marks: $('.br-marks', box), pins: $('.br-pins', box), list: $('.br-list', box), ask: $('.br-ask', box), low: $('.br-low', box), foot: $('.br-foot', box), stage: $('.br-stage', box), drop: $('.br-drop', box) };
+    box = el(`<div class="br"><div class="br-tabs"><button class="br-menu" title="Exit the Browser" aria-label="Exit the Browser"><svg viewBox="0 0 40 32" aria-hidden="true"><g transform="rotate(-14 20 16)"><path d="M3 16a17 5 0 0 1 34 0"/><circle cx="20" cy="16" r="8.6"/><path d="M3 16a17 5 0 0 0 34 0"/></g></svg><b>Exit</b></button><div class="br-list" role="tablist"></div><button class="ib br-add" title="New tab (Ctrl+T)" aria-label="New tab">${icon('plus')}</button><span class="br-gap"></span></div><div class="br-bar"><div class="br-nav"></div><label class="addr"><span class="lead0"></span><input spellcheck="false" autocomplete="off" aria-label="Address and search"><span class="br-star"></span></label><div class="br-tools"></div></div><div class="br-marks"></div><aside class="br-side"><div class="br-low"></div><div class="br-pins"></div><div class="br-foot"></div></aside><div class="br-ask"></div><section class="br-stage"></section><div class="br-drop" hidden></div><button class="br-out" title="Exit the Browser">${icon('x')}<b>Exit</b></button></div>`); root.replaceChildren(box);
+    ui = { nav: $('.br-nav', box), addr: $('.addr input', box), lead: $('.lead0', box), star: $('.br-star', box), tools: $('.br-tools', box), marks: $('.br-marks', box), pins: $('.br-pins', box), list: $('.br-list', box), ask: $('.br-ask', box), low: $('.br-low', box), foot: $('.br-foot', box), stage: $('.br-stage', box), drop: $('.br-drop', box), out: $('.br-out', box) }; ui.out.onclick = out;
     $('.br-menu', box).onclick = () => { sound.play('back'); app.home(); }; $('.br-add', box).onclick = () => { sound.play('confirm'); key('ctrl+t'); }; ui.list.onwheel = (e) => { if (look().tabs === 'top' && !e.shiftKey) ui.list.scrollLeft += e.deltaY; };
     address(); dress(); box0 = ''; page = 'web'; box.dataset.page = 'web';
     new ResizeObserver(() => place()).observe(ui.stage); for (const ms of [850, 1600]) setTimeout(() => place(), ms); // once it has settled, to the fraction of a pixel
     new ResizeObserver(() => marks()).observe(ui.marks);
-    offs = [watch('browser', () => { dress(); draw(); stage(true); })]; addEventListener('layers', cover); addEventListener('resize', place);
+    offs = [watch('browser', () => { dress(); draw(); stage(true); })]; addEventListener('layers', cover); addEventListener('resize', place); addEventListener('blur', unfocus);
     ticker = setInterval(tick, 5000);
-    if (extOk === null) ask('webExtension', { op: 'list' }, { wait: 3000 }).then((m) => { extOk = true; exts = m.items || []; }).catch(() => { if (extOk === null) extOk = false; });
+    if (extOk === null) ask('webExtension', { op: 'list' }, { wait: 3000 }).then((m) => { extOk = true; exts = m.items || []; if (box) nav(); }).catch(() => { if (extOk === null) extOk = false; });
     draw(); web('open0', { url: url ? toUrl(url) : '', restore: own().restore }); if (args.q) web('open', { url: toUrl(args.q) }); if (view && view !== 'web' && VIEWS.some((v) => v[0] === view)) show(view, true);
     loadRecent(); for (const [, u] of MAKE) if (!favs.has(host(u))) web('icon', { url: u });
     if (!url) often = (await ask('web', { op: 'suggest', q: '' }, { reply: 'webSuggest', wait: 2500 }).catch(() => ({ items: [] }))).items || []; learn(often); if (box && !(cur() || {}).url) stage(true);
   },
-  close() { offs.forEach((f) => f()); offs = []; clearInterval(ticker); removeEventListener('layers', cover); removeEventListener('resize', place); web('show', { on: false }); document.body.classList.remove('webon', 'webfull'); sky.hold('web', false); box = null; ui = {}; covered = false; coverSent = false; dropped = false; shown = null; refresh = null; page = 'web'; },
+  close() { if (full) { web('unfull'); full = false; } offs.forEach((f) => f()); offs = []; clearInterval(ticker); removeEventListener('layers', cover); removeEventListener('resize', place); web('show', { on: false }); document.body.classList.remove('webon', 'webfull'); sky.hold('web', false); box = null; ui = {}; removeEventListener('blur', unfocus); if (cutSig) web('cut', { holes: [] }); cutSig = ''; covered = false; coverSent = false; dropped = false; shown = null; refresh = null; page = 'web'; },
   goto(view, { url, q } = {}) { if (url || q) { web('open', { url: toUrl(url || q) }); if (page !== 'web') show('web', true); } else if (view && VIEWS.some((v) => v[0] === view)) show(view); },
   wake() { place(true); },
   raw(e) {
@@ -92,12 +99,23 @@ function place(force) {
   if (!box || !ui.stage) return; const r = spot(), live = liveNow() && !covered, k = [r.left, r.top, r.width, r.height, devicePixelRatio].map((v) => Math.round(v * 10) / 10).join();
   if (k !== box0 || force === true) { box0 = k; web('bounds', { x: r.left, y: r.top, w: r.width, h: r.height }); } if (live !== shown || force === true) { shown = live; web('show', { on: live }); }
 }
-// A menu or question over a live page: the shell swaps the page for a still picture. Over the Browser's own sections
-// there is nothing to swap, so nothing is sent.
-function cover() {
-  if (!box) return; const on0 = layers.length > 0 || dropped; if (on0 === covered) return; covered = on0;
-  if (on0) { if (liveNow()) { coverSent = true; web('cover', { on: true, still: !document.body.classList.contains('sending') }); shown = false; } return; }
-  if (coverSent) { coverSent = false; web('cover', { on: false }); } shown = null; place(); setTimeout(() => { if (!covered && ui.stage) ui.stage.style.backgroundImage = ''; }, 260);
+// Something of skyvaint's own over a live page. A menu or the address list: the shell cuts its shape out of the page,
+// which goes on playing round it. A whole-screen question: its box is cut out first, and once a still picture of the page
+// is there, that takes the page's place behind it. Over the Browser's own sections nothing is sent.
+const cover = () => queueMicrotask(cover0); // a menu gets its place right after it opens
+const small = (l) => l.el.classList.contains('menu');
+function hole(n) {
+  const s = spot(); let left = 0, top = 0; // the place it will rest in: a rect would give the middle of its opening move
+  for (let e = n; e; e = e.offsetParent) { left += e.offsetLeft; top += e.offsetTop; }
+  return { x: left - s.left, y: top - s.top, w: n.offsetWidth, h: n.offsetHeight, r: parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0 };
+}
+function unfocus() { if (cutSig && !covered) for (const l of [...layers].reverse()) if (small(l)) l.close(); } // a click into the page itself closes a menu
+function cover0() {
+  if (!box) return; const big = layers.some((l) => !small(l)), n = [...layers.map((l) => (small(l) ? l.el : l.el.querySelector('.ask, .finder') || l.el)), ...(dropped ? [ui.drop] : []), ...(full && ui.out ? [ui.out] : [])], holes = liveNow() || covered ? n.map(hole) : [], sig = holes.map((h) => Object.values(h).map(Math.round).join()).join(';');
+  if (big === covered) { if (sig !== cutSig) { cutSig = sig; web('cut', { holes, keep: !layers.length && !dropped }); } return; }
+  covered = big; cutSig = sig; if (big) { if (liveNow()) { coverSent = true; web('cover', { on: true, still: !document.body.classList.contains('sending'), holes }); shown = false; } return; }
+  web('cut', { holes });
+  if (coverSent) { coverSent = false; web('cover', { on: false, holes }); } shown = null; place(); setTimeout(() => { if (!covered && ui.stage) ui.stage.style.backgroundImage = ''; }, 260);
 }
 // Puts the chosen look on. Everything is an attribute or a colour on .br; css/browser.css does the rest.
 function dress() {
@@ -115,8 +133,15 @@ function nav() {
   b[0].disabled = !t.canBack; b[1].disabled = !t.canForward; b[2].disabled = !t.url; ui.nav.replaceChildren(...b); $('.addr', box).classList.toggle('busy', !!t.loading);
   const s = iconButton(saved ? 'bookmarkOn' : 'bookmark', saved ? 'Edit the bookmark' : 'Bookmark this page (Ctrl+D)', (n, e) => { e.preventDefault(); star(); }, saved ? 'on' : ''); s.hidden = !t.url; ui.star.replaceChildren(s);
   const run = S.downloads.filter((d) => d.state === 'running'), dl = iconButton('download', 'Downloads (Ctrl+J)', () => show(page === 'downloads' ? 'web' : 'downloads'), page === 'downloads' ? 'on' : ''); dl.dataset.v = 'downloads'; if (run.length) dl.append(el(`<i class="prog" style="--v:${run.reduce((a, d) => a + (d.total ? d.done / d.total : 0), 0) / run.length}"></i>`));
-  ui.tools.replaceChildren(dl, iconButton('wand', 'Customise the Browser', () => show(page === 'look' ? 'web' : 'look'), page === 'look' ? 'on' : ''), iconButton('dots', 'More', (n) => more(n), 'br-more'));
+  const mine = exts.filter((x) => x.on !== false && !x.error).slice(0, 5).map((x) => { const b = iconButton('plug', x.name, (n) => extMenu(n, x), 'br-xt'); if (x.icon) b.innerHTML = `<img src="${esc(x.icon)}" alt="">`; return b; });
+  ui.tools.replaceChildren(...mine, ...(extOk ? [iconButton('plug', 'Extensions', extsMenu, 'br-ext')] : []), iconButton('widget', 'Widgets', widgetsMenu, 'br-wdg'), dl, iconButton('wand', 'Customise the Browser', () => show(page === 'look' ? 'web' : 'look'), page === 'look' ? 'on' : ''), iconButton('dots', 'More', (n) => more(n), 'br-more'));
 }
+// The top right: your extensions, each with its own picture, the list of them all, and the widgets on your desktop.
+const addExt = async () => { const f = await ask('pickFile', { kind: 'folder' }, { reply: 'filePicked', wait: 0 }).catch(() => ({})); if (f.path) { send('webExtension', { op: 'add', path: f.path }); sound.play('confirm'); } };
+const extOn = (x, v) => { x.on = v; send('webExtension', { op: 'on', id: x.id, on: v }); sound.play('toggle'); nav(); };
+const extMenu = (at, x) => menu(at, [{ head: x.name }, x.popup && { icon: 'out', label: 'Open it', sub: 'Its own page, in a tab', run: () => { web('ext', { ext: x.id }); toWeb(); } }, { icon: 'eyeoff', label: 'Switch it off', run: () => extOn(x, false) }, { icon: 'gear', label: 'All extensions', run: () => show('extensions') }], { side: 'left' });
+const extsMenu = (at) => menu(at, [{ head: 'Extensions' }, ...exts.map((x) => ({ img: x.icon || undefined, icon: 'plug', label: x.name || x.id, on: x.on !== false, run: () => extOn(x, x.on === false) })), exts.length && '-', { icon: 'plus', label: 'Add from a folder', sub: 'An unpacked extension', run: addExt }, { icon: 'gear', label: 'All extensions', run: () => show('extensions') }], { side: 'left' });
+const widgetsMenu = (at) => menu(at, [{ head: 'Widgets on the desktop' }, ...widgets.all().map((x) => ({ icon: (KINDS[x.kind] || KINDS.custom)[1], label: widgets.name(x), on: x.enabled !== false, run: () => { x.enabled = x.enabled === false; widgets.keep(); sound.play('toggle'); } })), widgets.all().length && '-', { icon: 'plus', label: 'Add one', run: () => setTimeout(() => menu(at, [{ head: 'Add a widget' }, ...['clock', 'date', 'calendar', 'perf', 'net', 'music', 'note', 'countdown'].map((k) => ({ icon: KINDS[k][1], label: KINDS[k][0], run: () => { widgets.add(k); sound.play('pick'); toast(`${KINDS[k][0]} is on your desktop`, 'good'); } }))], { side: 'left' }), 0) }, { icon: 'gear', label: 'All widgets', run: () => app.go('settings', 'widgets') }], { side: 'left' });
 const iconOf = (x) => x.icon || favs.get(host(x.url)) || '';
 const pic = (x, cls = '') => { const ic = iconOf(x); return ic ? `<img class="fav ${cls}" src="${esc(ic)}" alt="" draggable="false">` : `<span class="fav ph ${cls}">${esc((host(x.url) || x.title || '·')[0] || '·').toUpperCase()}</span>`; };
 const openAt = (url, e) => web('open', { url, background: !!(e && (e.ctrlKey || e.button === 1)) });
@@ -201,7 +226,7 @@ function suggest(i, put, done) {
 }
 function navigate(url, background) { const t = cur(); if (!url) return; sound.play('confirm'); if (background || !t) web('open', { url, background: !!background }); else web('go', { id: t.id, url }); if (!background) toWeb(); }
 function address() {
-  const i = ui.addr, drop = (rows) => { ui.drop.hidden = !rows; ui.drop.replaceChildren(...(rows || [])); if (rows) { const a = $('.addr', box).getBoundingClientRect(), b = box.getBoundingClientRect(); Object.assign(ui.drop.style, { left: a.left - b.left + 'px', top: a.bottom - b.top + 4 + 'px', width: a.width + 'px' }); } if (dropped !== !!rows) { dropped = !!rows; cover(); } }, shut = () => { drop(null); showUrl(); };
+  const i = ui.addr, drop = (rows) => { ui.drop.hidden = !rows; ui.drop.replaceChildren(...(rows || [])); if (rows) { const a = $('.addr', box).getBoundingClientRect(), b = box.getBoundingClientRect(); Object.assign(ui.drop.style, { left: a.left - b.left + 'px', top: a.bottom - b.top + 4 + 'px', width: a.width + 'px' }); } dropped = !!rows; cover(); }, shut = () => { drop(null); showUrl(); };
   suggest(i, drop, shut); i.onfocus = () => { const t = cur(); if (t && t.url) i.value = t.url; setTimeout(() => i.select(), 0); }; i.onblur = () => setTimeout(() => { if (box && document.activeElement !== i) shut(); }, 60);
 }
 function focusAddr() { ui.addr.focus(); ui.addr.select(); }
@@ -395,10 +420,26 @@ function pSites() {
   refresh = () => { gather(); fillSide(); }; return P.n;
 }
 
+// Cookies: the shell puts them straight into the browser engine. The page only hears how many.
+async function cookies(id, name) {
+  if (id && !(await confirm(`Bring the cookies from ${name}?`, 'You are then signed in here where you are signed in there. Cookies you already have for the same sites are replaced.', 'Bring them'))) return;
+  const r = await ask('webImport', { op: 'cookies', id }, { wait: 0 }).catch((e) => ({ error: e.message })); if (r.cancelled) return; if (r.error) return toast(r.error, 'bad');
+  sound.play('star'); toast(`${fmt.num(r.cookies)} cookies from ${fmt.num(r.sites)} sites are here. Reload a page to be signed in.`, 'good');
+}
+// Your email addresses. One is put in where you choose it, and by itself on that site from then on.
+export async function addMail() {
+  const v = await question({ title: 'Add an email address', text: 'Kept on this PC. It is only given to sites where you choose it.', fields: [{ key: 'mail', label: 'Email', hint: 'you@example.com', need: true }], ok: 'Keep it' }); if (!v) return ''; const m = v.mail.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) { toast('That is not an email address', 'bad'); return ''; } const l = (own().mails ||= []); if (!l.includes(m)) l.push(m); if (l.length === 1) own().stay = true; save(); return m;
+}
+function mails(at, t) {
+  const put = (m) => { (own().mailSites ||= {})[new URL(t.url).host.toLowerCase()] = m; save(); web('mail', { id: t.id, mail: m }); sound.play('confirm'); toast(`${m} goes in on ${host(t.url)} from now on`, 'good'); }, k = new URL(t.url).host.toLowerCase(), now = (own().mailSites || {})[k];
+  menu(at, [{ head: `Sign in to ${host(t.url)} with` }, ...(own().mails || []).map((m) => ({ icon: 'user', label: m, on: m === now, run: () => put(m) })), { icon: 'plus', label: 'Add an email address', run: async () => { const m = await addMail(); if (m) put(m); } }, now && { icon: 'x', label: 'Stop filling it in here', run: () => { delete own().mailSites[k]; save(); } }]);
+}
+
 // ---- Bring over: from Opera GX, Chrome, Edge, Brave, Vivaldi or Firefox
 function pImport() {
-  const P = pageOf('import', { title: 'Bring your things over', sub: 'Bookmarks, history, open tabs and your search engine are copied. Nothing changes in the other browser, and passwords and sign-ins are never read: you sign in again where you need to.', stats: [], acts: [] });
-  const list = el('<div class="bx-im" role="list"><div class="bx-tail"><i class="spin"></i></div></div>'); if (own().brought) P.b.append(el(`<p class="bx-note">${icon('check')}Last brought over ${esc(fmt.ago(own().brought))}.</p>`)); P.b.append(list);
+  const P = pageOf('import', { title: 'Bring your things over', sub: 'Bookmarks, history, open tabs and your search engine are copied. Nothing changes in the other browser, and passwords are never read. Cookies, which keep you signed in, only come when you press their own button.', stats: [], acts: [] });
+  const list = el('<div class="bx-im" role="list"><div class="bx-tail"><i class="spin"></i></div></div>'); if (own().brought) P.b.append(el(`<p class="bx-note">${icon('check')}Last brought over ${esc(fmt.ago(own().brought))}.</p>`)); P.b.append(row({ title: 'Cookies from a file', text: 'For Opera, Chrome, Edge and Brave, which lock their cookies to themselves: export them there with a cookie extension (cookies.txt or JSON), then choose the file. It holds your sign-ins, so delete it afterwards.', control: button('Choose the file', () => cookies(''), { quiet: true, ic: 'file' }) }), list);
   ask('webImport', { op: 'sources' }, { wait: 20000 }).then((m) => {
     if (!list.isConnected) return; const l = m.sources || []; if (!l.length) return list.replaceChildren(empty(m.error || 'No other browser was found on this PC.')); P.add(l.length, l.length === 1 ? 'browser found' : 'browsers found'); P.add(l.reduce((a, x) => a + (x.bookmarks || 0), 0), 'bookmarks in them');
     list.replaceChildren(...l.map((x, i) => {
@@ -412,7 +453,7 @@ function pImport() {
         const res = await ask('webImport', { op: 'run', id: x.id, ...want }, { wait: 120000 }).catch((e) => ({ error: e.message })); go.disabled = false; prog.remove(); if (res.error) return toast(res.error, 'bad');
         own().brought = Date.now(); if (res.search && ENGINES[res.search]) own().search = res.search; if (res.home) own().home = res.home; save(); sound.play('star');
         const done0 = el('<p class="bx-done"></p>'); for (const [v, label] of [[res.bookmarks, 'bookmarks'], [res.history, 'pages'], [res.tabs, 'tabs']]) if (v) { const s = el(`<span><b class="num" data-k="imd:${esc(x.id)}:${label}">0</b> ${label}</span>`); done0.append(s); count($('b', s), v); } if (!done0.children.length) done0.textContent = 'Your settings were copied.'; form.append(done0); toast('Copied', 'good'); recentAt = 0; if (box) draw();
-      }, { main: true, ic: 'swap' }); form.append(go); return r;
+      }, { main: true, ic: 'swap' }); form.append(go); if (x.cookies) form.append(button('Bring its cookies', () => cookies(x.id, x.name), { quiet: true, ic: 'lock' })); return r;
     }));
   }).catch((e) => { if (list.isConnected) list.replaceChildren(empty(e.message)); });
   return P.n;
@@ -450,7 +491,7 @@ function pLook() {
 // ---- from another browser, as a sheet (Settings → Browser uses this one)
 export async function bring() {
   if (box) return show('import');
-  const list = el('<div class="list"><div class="spin" style="margin:1rem 0"></div></div>'), s = sheet('Bring your things over', list, { wide: false, text: 'Bookmarks, history, open tabs and your search engine are copied. Nothing is changed in the other browser, and passwords and sign-ins are never read: you sign in again where you need to.', acts: [{ label: 'Close', quiet: true }] });
+  const list = el('<div class="list"><div class="spin" style="margin:1rem 0"></div></div>'), s = sheet('Bring your things over', list, { wide: false, text: 'Bookmarks, history, open tabs and your search engine are copied. Nothing is changed in the other browser, and passwords are never read. Cookies, which keep you signed in, only come when you press their own button.', acts: [{ label: 'Close', quiet: true }] });
   const m = await ask('webImport', { op: 'sources' }, { wait: 20000 }).catch((e) => ({ error: e.message })); if (!(m.sources || []).length) return list.replaceChildren(el(`<p class="dim">${esc(m.error || 'No other browser was found on this PC.')}</p>`));
   list.replaceChildren(...m.sources.map((x) => row({ title: x.name + (x.profile && x.profile !== 'Default' ? `, ${x.profile}` : ''), text: [x.bookmarks && fmt.plural(x.bookmarks, 'bookmark'), x.history && `${fmt.num(x.history)} pages of history`, x.tabs && fmt.plural(x.tabs, 'open tab')].filter(Boolean).join(', ') || 'Nothing to copy', lead: icon('globe'), run: async () => {
     s.close(); const v = await question({ title: `From ${x.name}`, ok: 'Copy', two: true, fields: [{ key: 'bookmarks', label: `Bookmarks (${x.bookmarks || 0})`, type: 'switch', value: !!x.bookmarks }, { key: 'history', label: `History (${fmt.num(x.history || 0)})`, type: 'switch', value: !!x.history }, { key: 'tabs', label: `Open tabs (${x.tabs || 0})`, type: 'switch', value: false }, { key: 'search', label: 'Search engine and start page', type: 'switch', value: true }] }); if (!v) return; toast('Copying…');
@@ -467,7 +508,7 @@ function key(k) {
   const m = k.match(/^ctrl\+([1-9])$/); if (m) { const x = m[1] === '9' ? S.tabs.at(-1) : S.tabs[m[1] - 1]; if (x) { web('activate', { id: x.id }); toWeb(); } return true; } if (!K[k]) return false; K[k](); return true;
 }
 function more(at) {
-  const t = cur() || {}, id = t.id, no = !t.url || page !== 'web'; menu(at, [{ icon: 'plus', label: 'New tab', key: 'Ctrl+T', run: () => key('ctrl+t') }, { icon: 'history', label: 'Open the last closed tab', key: 'Ctrl+Shift+T', off: !S.closed, run: () => web('reopen') }, '-', { icon: 'search', label: 'Find in this page', key: 'Ctrl+F', off: no, run: () => web('find', { id }) }, { icon: 'zoom', label: `Size: ${Math.round((t.zoom || 1) * 100)}%`, sub: 'Ctrl and + or −, remembered for each site', off: no, run: () => zoom(t) }, { icon: 'pip', label: 'Video in a small window', off: no, run: () => web('pip', { id }) }, { icon: 'image', label: 'Picture of this page', off: no, run: () => web('shot', { id }) }, { icon: 'print', label: 'Print or save as PDF', key: 'Ctrl+P', off: no, run: () => web('print', { id }) }, { icon: 'out', label: 'Open in my other browser', off: !t.url, run: () => send('openUrl', { url: t.url, outside: true }) }, { icon: 'code', label: 'Developer tools', key: 'F12', off: no, run: () => web('tools', { id }) }, '-',
+  const t = cur() || {}, id = t.id, no = !t.url || page !== 'web'; menu(at, [{ icon: 'plus', label: 'New tab', key: 'Ctrl+T', run: () => key('ctrl+t') }, { icon: 'history', label: 'Open the last closed tab', key: 'Ctrl+Shift+T', off: !S.closed, run: () => web('reopen') }, '-', { icon: 'search', label: 'Find in this page', key: 'Ctrl+F', off: no, run: () => web('find', { id }) }, { icon: 'user', label: 'Fill in my email', sub: 'And by itself on this site from then on', off: no || !/^https:/.test(t.url || ''), run: () => setTimeout(() => mails(at, t), 0) }, { icon: 'zoom', label: `Size: ${Math.round((t.zoom || 1) * 100)}%`, sub: 'Ctrl and + or −, remembered for each site', off: no, run: () => zoom(t) }, { icon: 'pip', label: 'Video in a small window', off: no, run: () => web('pip', { id }) }, { icon: 'image', label: 'Picture of this page', off: no, run: () => web('shot', { id }) }, { icon: 'print', label: 'Print or save as PDF', key: 'Ctrl+P', off: no, run: () => web('print', { id }) }, { icon: 'out', label: 'Open in my other browser', off: !t.url, run: () => send('openUrl', { url: t.url, outside: true }) }, { icon: 'code', label: 'Developer tools', key: 'F12', off: no, run: () => web('tools', { id }) }, '-',
     { icon: 'tabs', label: 'All tabs', key: 'Ctrl+Shift+A', run: () => show('tabs') }, { icon: 'bookmark', label: 'Bookmarks', key: 'Ctrl+Shift+O', run: () => show('bookmarks') }, { icon: 'history', label: 'History', key: 'Ctrl+H', run: () => show('history') }, { icon: 'download', label: 'Downloads', key: 'Ctrl+J', run: () => show('downloads') }, { icon: 'shield', label: 'Sites and permissions', run: () => show('sites') }, ...(extOk ? [{ icon: 'plug', label: 'Extensions', run: () => show('extensions') }] : []), { icon: 'swap', label: 'Bring things from another browser', run: () => show('import') }, '-',
     { icon: 'wand', label: 'Customise the Browser', sub: 'Tabs, bars, colours, the new tab page', run: () => show('look') }, { icon: 'bookmark', label: 'Bookmarks bar', key: 'Ctrl+Shift+B', on: look().marks === 'on', run: () => key('ctrl+shift+b') }, { icon: 'full', label: 'Full screen', key: 'F11', run: () => send('window', { op: 'full' }) }, { icon: 'trash', label: 'Clear browsing data', run: clear }, { icon: 'gear', label: 'Browser settings', run: () => app.go('settings', 'browser') }]);
 }

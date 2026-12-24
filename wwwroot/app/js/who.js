@@ -132,7 +132,7 @@ export function choose(item, { job = null, own = null, must = false, follow = 0 
         const fit = many && r.outfit ? `<em class="who-fit">${r.outfit.thumb ? `<img src="${esc(r.outfit.thumb)}" alt="">` : ''}${esc(r.outfit.name)}</em>` : '';
         const b = el(`<button class="who-card ${on0 ? 'on' : ''} ${a.id === last ? 'last' : ''}" ${many ? `aria-pressed="${on0}"` : `role="option" aria-selected="${on0}"`} data-id="${esc(a.id)}" style="--i:${i}">
           ${i < 9 && list.length > 1 ? `<kbd class="who-n">${i + 1}</kbd>` : ''}${a.id === last ? '<em class="who-last">Last used</em>' : ''}
-          <span class="who-face"><i class="who-ring" aria-hidden="true"></i>${face(a)}</span><b>${esc(a.name)}</b><small>${esc((about[p] && about[p](r)) || a.sub || '')}</small>${fit}${on0 ? `<i class="who-tick">${icon('check')}</i>` : ''}</button>`);
+          <span class="who-face"><i class="who-ring" aria-hidden="true"></i>${face(a)}</span><b>${esc(a.name)}</b><small>${esc((!many && a.sub) || (about[p] && about[p](r)) || a.sub || '')}</small>${fit}${on0 ? `<i class="who-tick">${icon('check')}</i>` : ''}</button>`);
         b.onclick = () => {
           if (!many) { sound.play('confirm'); finish({ account: a.id }); return; }
           const k = picked.indexOf(a.id); if (k < 0) picked.push(a.id); else picked.splice(k, 1);

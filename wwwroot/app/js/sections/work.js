@@ -12,13 +12,13 @@ import { $, $$, el, esc, fmt, icon, menu, question, confirm, sheet, toast, row, 
 
 const { W, find, nameOf, cash } = M;
 let f = null, root = null, offs = [], tick = 0, month = null, day = null, activity = {}, project = '', heavy = null, stats = null, calm = false, lastView = '';
-const VIEWS = [['today', 'Today'], ['tasks', 'Tasks'], ['commissions', 'Commissions'], ['time', 'Time'], ['games', 'My games'], ['code', 'Code'], ['agents', 'Agents'], ['ai', 'Roblox AI'], ['kit', 'Toolkit'], ['library', 'Library'], ['board', 'Board'], ['links', 'Links']];
+const VIEWS = [['today', 'Today'], ['tasks', 'Tasks'], ['commissions', 'Commissions'], ['time', 'Time'], ['games', 'My games'], ['code', 'Code'], ['animating', 'Animating'], ['agents', 'Agents'], ['ai', 'Roblox AI'], ['kit', 'Toolkit'], ['library', 'Library'], ['board', 'Board'], ['links', 'Links']];
 on('work', (m) => { if (m.activity) activity = m.activity; }); on('activity', (m) => { activity = m.days || activity; });
 
 const work = {
   get frame() { return f; },
   async open(place, { view, ...args } = {}) {
-    root = place; f = frame(root, { title: 'Work', views: VIEWS.filter(([v]) => !['games', 'code', 'agents', 'ai'].includes(v) || has('work.' + v)), home: () => app.home(), onView: paint });
+    root = place; f = frame(root, { title: 'Work', views: VIEWS.filter(([v]) => !['games', 'code', 'animating', 'agents', 'ai'].includes(v) || has('work.' + v)), home: () => app.home(), onView: paint });
     const first = view || store.own.work.view || 'today'; f.body.append(el('<p class="empty">Opening your work…</p>')); await M.loadWork(); if (!f) return;
     badges(); f.show(first, args); offs = [watch('work', debounce(again, 30))]; tick = setInterval(clock, 1000);
   },
@@ -41,7 +41,7 @@ function paint(view, body, _f, args = {}) {
   heavy?.close?.(); heavy = null; store.own.work.view = view; root.dataset.view = view;
   // A view you chose slides in from the side it sits on; a redraw after a change stays still.
   const i = VIEWS.findIndex((v) => v[0] === view), j = VIEWS.findIndex((v) => v[0] === lastView); body.style.setProperty('--dx', lastView && lastView !== view ? (i > j ? 1 : -1) : 0); body.classList.toggle('wk-still', calm); calm = false; lastView = view;
-  if (['code', 'agents', 'ai'].includes(view)) { import(`./${view}.js`).then((m) => { if (f && f.view === view) { heavy = m.default; heavy.open(body, f, args); foot(); } }); return; }
+  if (['code', 'animating', 'agents', 'ai'].includes(view)) { import(`./${view}.js`).then((m) => { if (f && f.view === view) { heavy = m.default; heavy.open(body, f, args); foot(); } }); return; }
   ({ today, tasks, commissions, time, games, kit: toolkit, library, board, links }[view])(body, args);
 }
 // A change to the work file draws the view again, in place: same scroll, same focus, no entrance. While you type in a

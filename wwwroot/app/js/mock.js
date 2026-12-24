@@ -31,7 +31,7 @@ function gemIcon(hue) { // a small icon file in the console's own format
 }
 const snd = { level: 0.62, mute: false, device: 'd1', outputs: [{ id: 'd1', name: 'Headphones (USB)' }, { id: 'd2', name: 'Speakers (Realtek)' }], mic: { level: 0.8, mute: false, device: 'm1', devices: [{ id: 'm1', name: 'Microphone (USB)' }] }, apps: [{ key: 'fn', name: 'Fortnite', level: 0.8, mute: false }, { key: 'sp', name: 'Spotify', level: 0.45, mute: false }, { key: 'dc', name: 'Discord', level: 1, mute: true }] };
 // Each place can add its own sample answers in js/mock/<name>.js; they are asked first.
-const more = (await Promise.all(['games', 'code', 'mcp', 'work', 'extras', 'stats', 'browser', 'live'].map((n) => import(`./mock/${n}.js`).then((x) => x.default).catch(() => null)))).filter(Boolean);
+const more = (await Promise.all(['games', 'code', 'animating', 'mcp', 'work', 'extras', 'stats', 'browser', 'live'].map((n) => import(`./mock/${n}.js`).then((x) => x.default).catch(() => null)))).filter(Boolean);
 let ringing = [];
 export function answer(m, say) {
   const r = (type, d = {}, ms = 30) => setTimeout(() => say({ type, token: m.token, ...d }), ms), q = new URLSearchParams(location.search);
