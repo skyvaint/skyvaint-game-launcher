@@ -289,7 +289,7 @@ public sealed partial class MainForm : Form
 
 	private List<(string id, string epicId)> EpicList()
 	{
-		return (from a in (config?["epic"]?["accounts"] as JsonArray)?.OfType<JsonObject>()
+		return (from a in (config?["epic"]?["accounts"] as JsonArray)?.OfType<JsonObject>() ?? []
 			select (a["id"]?.ToString() ?? "", (a["epicId"]?.ToString() ?? "").ToLowerInvariant()) into a
 			where a.Item1 != ""
 			select a).ToList() ?? new List<(string, string)>();
