@@ -17,7 +17,7 @@
     <AssemblyName>Skyvaint</AssemblyName>
     <Product>skyvaint utility</Product>
     <AssemblyTitle>skyvaint utility</AssemblyTitle>
-    <Version>4.3.1</Version>
+    <Version>4.4.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The data folder and older versions sit beside the project when it runs from bin\; they are not part of it. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;data\**;versions\**;_realdata\**;_restore\**;publish\**;dist\**</DefaultItemExcludes>
@@ -48,6 +48,8 @@
 
   <ItemGroup>
     <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Your own drawings for the Custom creator: on this PC only, not in releases. -->
+    <Content Update="wwwroot\app\own\**" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <!-- Version 3 was SkyvaintGameLauncher.exe. A copy of the program under that name starts Skyvaint too (the program

@@ -22,7 +22,7 @@ public sealed partial class MainForm
     // What the shell tells the page that matters even if nobody is looking: these wake it up and arrive afterwards.
     // Everything else is about what's on screen, and the page asks for it again when it loads.
     // Changes made on the desktop (barsChanged, widgetsChanged) are saved by the shell and never wake it.
-    static readonly HashSet<string> NeedsPage = ["requestLaunch", "openNexus", "openMenu", "openWidgets", "socialAdd", "playSound", "timerStop"];
+    static readonly HashSet<string> NeedsPage = ["requestLaunch", "open", "openNexus", "openMenu", "openWidgets", "socialAdd", "playSound", "timerStop"];
 
     static WebView2 NewPageView() => new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(7, 5, 5) };
 

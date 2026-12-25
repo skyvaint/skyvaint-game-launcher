@@ -10,9 +10,10 @@ import { accounts } from '../library.js';
 import { start } from '../launch.js';
 import { nameOf } from '../accounts.js';
 import * as R from '../rbx.js';
+import * as phone from './phone.js';
 import { $, $$, el, esc, fmt, face, icon, menu, question, sheet, toast, button, iconButton, choice, debounce, layers } from '../ui.js';
 
-const VIEWS = [['all', 'Everyone'], ['roblox', 'Roblox'], ['steam', 'Steam'], ['riot', 'Riot'], ['discord', 'Discord']];
+const VIEWS = [['all', 'Everyone'], ['roblox', 'Roblox'], ['steam', 'Steam'], ['riot', 'Riot'], ['discord', 'Discord'], ['phone', 'Phone']];
 const NAME = { roblox: 'Roblox', steam: 'Steam', riot: 'Riot' };
 const kindsOf = (v) => (v !== 'all' ? [v] : ['roblox', 'steam', ...(store.riot.installed ? ['riot'] : [])]);
 const mine = () => { const o = (store.own.friends ||= {}); o.nick ||= {}; o.note ||= {}; o.pin ||= []; o.whose ||= {}; return o; };
@@ -87,17 +88,17 @@ export function joinRoblox(x) {
 // ================================================================ the page
 const part = {
   get frame() { return f; },
-  open(place, { view } = {}) { root = place; f = frame(root, { title: 'Friends', views: VIEWS, home: () => app.home(), onView: paint }); f.show(VIEWS.some((v) => v[0] === view) ? view : mine().view || 'all'); },
-  close() { leave(); f = null; root = null; }, goto(view) { f.show(view || f.view); }, wake() { if (f && f.view !== 'discord') read(); },
+  open(place, { view, phone: to } = {}) { root = place; if (to) phone.aim(to); f = frame(root, { title: 'Friends', views: VIEWS, home: () => app.home(), onView: paint }); f.show(VIEWS.some((v) => v[0] === view) ? view : mine().view || 'all'); },
+  close() { leave(); f = null; root = null; }, goto(view, a) { if (a?.phone) { phone.aim(a.phone); if (f.view === 'phone') return; } f.show(view || f.view); }, wake() { if (f && !['discord', 'phone'].includes(f.view)) read(); },
   action(a) { if (a === 'search') { const i = $('.fr-find input', root); if (i) { i.focus(); i.select(); return true; } } return false; },
-  hints: () => (f?.view === 'discord' ? [['back', 'Menu']] : [['ok', 'Open'], ['search', 'Search'], ['back', 'Menu']]), side: () => [['prev', ''], ['next', 'Views']],
+  hints: () => (['discord', 'phone'].includes(f?.view) ? [['back', 'Menu']] : [['ok', 'Open'], ['search', 'Search'], ['back', 'Menu']]), side: () => [['prev', ''], ['next', 'Views']],
 };
 export default part;
-const leave = () => { offs.forEach((o) => o()); offs = []; seq++; clearInterval(timer); };
+const leave = () => { phone.close(); offs.forEach((o) => o()); offs = []; seq++; clearInterval(timer); };
 let list = null, stage = null;
 
 function paint(view, body) {
-  leave(); mine().view = view; save(); root.dataset.view = view; foot(); if (view === 'discord') return discord(body);
+  leave(); mine().view = view; save(); root.dataset.view = view; foot(); if (view === 'discord') return discord(body); if (view === 'phone') return phone.open(body, f);
   const box = el('<div class="fr"><div class="scroll fr-l"></div><section class="scroll fr-p" aria-live="polite"></section></div>'); body.append(box); list = $('.fr-l', box); stage = $('.fr-p', box); whole = false;
   const find = el(`<label class="field fr-find">${icon('search')}<input placeholder="Find a friend" spellcheck="false" autocomplete="off"></label>`), i = $('input', find); i.value = want; i.oninput = debounce(() => { want = i.value.trim(); draw(); }, 140);
   f.right.append(find, button('Add a friend', () => addFriend(), { ic: 'plus' }), iconButton('users', 'Whose friends', (b) => pickWhose(b)), iconButton('reload', 'Look again', () => { sound.play('toggle'); read(true); }));

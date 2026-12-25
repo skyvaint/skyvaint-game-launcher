@@ -26,7 +26,8 @@ function near() {
   spots.forEach((s, i) => s.n.classList.toggle('top', i === top)); if (top !== last) { last = top; if (top >= 0) sound.play('nav'); }
 }
 // It opens once the mouse rests on it, not when it only passes by; and a click counts only on an icon or a name, after it
-// has opened. So nothing starts by accident at the edge of the screen.
+// has opened. So nothing starts by accident at the edge of the screen. Inside a place it never unfolds over the page: only the
+// icon under the mouse says its name, and what lies beside the bar stays free to click (css: #orbit:not([data-at='menu'])).
 let wait = 0, since = 0;
 function show() { lay(); since = performance.now(); node.classList.add('open'); track(my); }
 function hide() { clearTimeout(wait); since = 0; node.classList.remove('open'); track(null); }
@@ -37,7 +38,7 @@ export function draw() {
   if (!app || !store.own) return; const on = store.own.look.rail !== false, here = app.place; document.body.classList.toggle('rail', on); if (!on) { node?.remove(); node = null; return; }
   if (!node) {
     node = el('<nav id="orbit" aria-label="Places"><div class="ob-top"></div><div class="ob-arc"></div><div class="ob-low"></div></nav>'); document.body.append(node);
-    const arc = node.children[1]; arc.onpointerenter = (e) => { my = e.clientY; clearTimeout(wait); wait = setTimeout(show, 130); }; arc.onpointermove = (e) => { if (node.classList.contains('open')) track(e.clientY); else my = e.clientY; }; arc.onpointerleave = hide;
+    const arc = node.children[1]; arc.onpointerenter = (e) => { my = e.clientY; clearTimeout(wait); wait = setTimeout(show, app.place ? 220 : 130); }; arc.onpointermove = (e) => { if (node.classList.contains('open')) track(e.clientY); else my = e.clientY; }; arc.onpointerleave = hide;
   }
   node.dataset.at = here || 'menu'; const l = order(), sig = [here, ...l].join(); if (node.dataset.sig === sig) return; node.dataset.sig = sig;
   const [top, arc, low] = node.children, mid = (l.length - 1) / 2;

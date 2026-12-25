@@ -125,6 +125,9 @@ body.rail { --edge: clamp(5.2rem, 4vw, 6rem); }
 .ob-m > i { animation: ob-float 6s calc(var(--i) * -.7s) ease-in-out infinite; } @keyframes ob-float { 50% { translate: 0 -.14rem; } }
 body.calm #orbit i, body.calm #orbit i::before { animation: none; } body[data-input='pad'] #orbit { opacity: .55; }
 #orbit[data-at='menu'] .ob-top { visibility: hidden; }
+/* inside a place: no unfolding over the page, only the name of the icon under the mouse */
+#orbit:not([data-at='menu']) .ob-arc, #orbit:not([data-at='menu']).open .ob-arc { width: 4rem; } #orbit:not([data-at='menu']).open::before { opacity: 0; } #orbit:not([data-at='menu']).open { --o: .35; } #orbit:not([data-at='menu']) .ob-m > i { --p2: calc(var(--p) * .45); transform: translateX(calc(2.1rem - .3rem * var(--o) + .5rem * var(--c) * var(--o))) scale(calc(1 + .35 * var(--p))); }
+#orbit:not([data-at='menu']) .ob-m > b, #orbit:not([data-at='menu']).open .ob-m > b { opacity: 0; pointer-events: none; transform: translateX(3.7rem); margin-top: -1.05rem; padding: .5rem .95rem; border-radius: .5rem; background: #0b0e16; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ice) 45%, transparent), 0 .5rem 1.4rem rgb(0 0 0 / .7); font-size: 1.1rem; transition: opacity .12s; } #orbit:not([data-at='menu']).open .ob-m.top > b { opacity: 1; transform: translateX(4.1rem); }
 body.cold #orbit, body.sending #orbit, body:has(#boot:not([hidden])) #orbit, #orbit[data-at='browser'] { opacity: 0; visibility: hidden; }
 #foot { position: fixed; left: var(--edge); right: var(--edge); bottom: 1.5rem; height: 1.6rem; display: flex; justify-content: space-between; align-items: center; color: var(--mist); z-index: 20; transition: opacity .4s; pointer-events: none; }
 #foot > * { pointer-events: auto; }

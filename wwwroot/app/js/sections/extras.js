@@ -17,6 +17,7 @@ import { helpView } from './help.js';
 import { installView } from './tools.js';
 import { timeView } from './time.js';
 import { studio, mini, desk } from './wall.js';
+import { creatorView } from './creator.js';
 import { of, flip, pick, range, colour, words, go, own, file, sections } from '../settings-parts.js';
 
 let f = null, root = null, offs = [];
@@ -24,8 +25,9 @@ let f = null, root = null, offs = [];
 let rel = null, fix = null, clipList = null, medal = false, leds = null, discordState = '', rm = null, screens = [], filter = 'all', busy = '';
 // How the next drawing behaves: still (a redraw after news from the shell), and where the focus goes.
 let still = false, navFocus = false, first = true, lastView = '', more = null;
-const VIEWS = [['help', 'Help'], ['install', 'Install tools'], ['time', 'Time'], ['fix', 'Fix'], ['clips', 'Clips'], ['desktop', 'Desktop'], ['lights', 'Lights'], ['discord', 'Discord'], ['tools', 'Skins'], ['credits', 'Credits']];
+const VIEWS = [['creator', 'Custom creator'], ['help', 'Help'], ['install', 'Install tools'], ['time', 'Time'], ['fix', 'Fix'], ['clips', 'Clips'], ['desktop', 'Desktop'], ['lights', 'Lights'], ['discord', 'Discord'], ['tools', 'Skins'], ['credits', 'Credits']];
 const INFO = {
+  creator: ['wand', 'Custom creator', 'Your own main menu, background and game start'],
   help: ['info', 'Help', 'Tutorials, where things are, keys'],
   install: ['download', 'Install tools', 'Everything Claude and your games need'],
   time: ['clock', 'Time', 'Timers, alarms, a stopwatch and clocks'],
@@ -85,7 +87,7 @@ function paint(view, body, _f, args = {}) {
   }
   const box = el('<div class="scroll xs"></div>'), inner = el('<div class="xs-in"></div>'); box.append(inner); body.append(nav, box);
   const again = () => redraw(view);
-  ({ fix: fixView, clips: clipsView, desktop: (b, a, g) => desktopView(b, a, g), lights: lightsView, discord: discordView, tools: toolsView, credits: creditsView, help: (b, a, g) => helpView(b, header, a, g), install: (b, a) => installView(b, header, a), time: (b, a, g) => timeView(b, header, g) })[view](inner, again, args);
+  ({ fix: fixView, clips: clipsView, desktop: (b, a, g) => desktopView(b, a, g), lights: lightsView, discord: discordView, tools: toolsView, credits: creditsView, help: (b, a, g) => helpView(b, header, a, g), creator: (b, a) => creatorView(b, header, a), install: (b, a) => installView(b, header, a), time: (b, a, g) => timeView(b, header, g) })[view](inner, again, args);
   if (!still) [...inner.children].forEach((c, k) => { c.classList.add('xs-arrive'); c.style.setProperty('--i', Math.min(k, 12)); });
   if (navFocus) { $(`.xs-v[data-k="v-${view}"]`, nav)?.focus({ preventScroll: true }); navFocus = false; }
   still = false; first = false; lastView = view; foot();

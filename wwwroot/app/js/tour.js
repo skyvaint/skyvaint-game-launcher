@@ -1,6 +1,7 @@
 // The tour: you learn skyvaint by doing it. Each step waits for you to really turn the ring, open a place or find
 // something, and only then goes on; steps that only explain have a Next. Offered once on a fresh install, and always there
 // in Extras, Help. It never takes the page over: everything stays usable, and Skip ends it at any step.
+import { menuStyle } from './creator.js';
 import { app } from './main.js';
 import { store, save, has } from './store.js';
 import { send } from './host.js';
@@ -11,7 +12,7 @@ import { fx } from './fx.js';
 import { LINKS } from './links.js';
 import { $, el, icon, confirm } from './ui.js';
 
-const orbit = () => !['list', 'row'].includes(store.own.look.menu);
+const orbit = () => !['list', 'row', 'words'].includes(menuStyle());
 const viewOn = () => $('#place .view.on')?.dataset.v || '';
 
 // title, text (may hold key caps), at: what to light up, before: set the scene, start + done: what you have to do.

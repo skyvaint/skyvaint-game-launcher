@@ -5,7 +5,7 @@ import { useTheme } from './looks.js';
 import * as mix from './mix.js';
 import { sound } from './sound.js';
 
-const O = 'skyvaint.', KEPT = ['look.theme', 'look.colors', 'look.vfx', 'look.motion', 'look.menu', 'look.aurora', 'look.tube', 'look.hover', 'look.parallax', 'look.rest', 'look.face', 'sky', 'back', 'planet', 'mouse', 'type', 'eyes', 'mix.on', 'mix.sounds', 'mix.level', 'stream.on', 'themes.auto'].map((k) => O + k).concat('sound.master', 'sound.ambient', 'sound.ambientKind', 'sound.hover');
+const O = 'skyvaint.', KEPT = ['creator.on', 'look.theme', 'look.colors', 'look.vfx', 'look.motion', 'look.menu', 'look.aurora', 'look.tube', 'look.hover', 'look.parallax', 'look.rest', 'look.face', 'sky', 'back', 'planet', 'mouse', 'type', 'eyes', 'mix.on', 'mix.sounds', 'mix.level', 'stream.on', 'themes.auto'].map((k) => O + k).concat('sound.master', 'sound.ambient', 'sound.ambientKind', 'sound.hover');
 // [id, name, sentence, icon, theme, the settings]
 export const MODES = [
   ['focus', 'Focus', 'Still, dark, and a deep even sound', 'aim', 'midnight', { 'look.vfx': 'soft', 'look.hover': 'soft', 'look.aurora': false, 'back.kind': 'off', 'planet.comets': 0, 'planet.dust': 0.5, 'mouse.trail': 'off', 'mix.on': true, 'mix.sounds': { brown: 0.55 }, 'sound:ambient': 0 }],

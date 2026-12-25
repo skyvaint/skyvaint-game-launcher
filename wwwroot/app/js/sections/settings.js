@@ -8,6 +8,7 @@ import { sound } from '../sound.js';
 import { accounts, library } from '../library.js';
 import { add as addAccount, manage, nameOf, picOf, about } from '../accounts.js';
 import { NAMES, order } from '../menu.js';
+import { creator } from '../creator.js';
 import { frame, foot } from '../frame.js';
 import { bars, widgets } from '../desk.js';
 import { $, $$, el, esc, fmt, icon, face, row, button, iconButton, menu, slider, picker, toggle, question, confirm, sheet, toast, debounce, layers } from '../ui.js';
@@ -39,7 +40,7 @@ function look() {
     ['Size and movement', [
       pick(at(S('look.scale')), 'Size', 'Text, lists and pictures together.', [[0.85, 'Smaller'], [1, 'Normal'], [1.15, 'Larger'], [1.3, 'Largest']], { words: 'scale zoom text' }),
       pick(at(S('look.motion')), 'Movement', 'Off keeps the sky almost still and skips every transition.', [['full', 'All of it'], ['auto', 'Like Windows'], ['off', 'Off']], { words: 'animation reduce motion effects' }),
-      pick(at(S('look.menu')), 'Main menu', 'Planet: the words orbit a black planet and form from points of light. Console: a row of tiles, with the games you played last below. List: the words in a column.', [['planet', 'Planet'], ['row', 'Console'], ['list', 'List']], { words: 'menu saturn orbit ring words row tiles ps4' }),
+      pick({ get: () => (creator.now ? 'mine' : store.own.look.menu), set: (v) => { if (v === 'mine') { const l = creator.all(); if (l.length) creator.use(l[0].id); else app.go('extras', 'creator'); } else { if (creator.now) creator.use(''); set(S('look.menu'), v); } }, std: 'planet' }, 'Main menu', 'My own: made in Extras, Custom creator, with your pictures and an aura. Planet: the words orbit a black planet and form from points of light. Console: a row of tiles, with the games you played last below. List: the words in a column.', [['planet', 'Planet'], ['row', 'Console'], ['list', 'List'], ['mine', 'My own']], { words: 'menu saturn orbit ring words row tiles ps4' }),
       pick(at(S('look.rest')), 'Rest', 'When nobody touches the main menu, the planet turns into a crystal clock. Any key brings the menu back.', [[0, 'Never'], [3, '3 min'], [10, '10 min'], [30, '30 min']], { words: 'screensaver clock idle crystal' }),
       pick(at(S('look.face')), 'Its clock', '', [['crystal', 'Crystals'], ['digits', 'Big numbers'], ['hands', 'Hands'], ['words', 'In words'], ['dots', 'Sixty lights'], ['binary', 'Binary']], { words: 'clock face rest' }), go('See the clock', '', 'Rest now', () => app.rest(), { ic: 'clock' }),
       pick(at(S('look.vfx')), 'Effects', 'The planet and the light around it, the warp between places, waves where you click and the marks around buttons. Soft is lighter on the graphics card.', [['full', 'Full'], ['soft', 'Soft'], ['off', 'Off']], { words: 'vfx effects particles animation corners mesh sparks' }),

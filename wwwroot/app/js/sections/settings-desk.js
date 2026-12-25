@@ -1,7 +1,7 @@
 // Settings for what sits on your desktop: the bars and the widgets. Both change while you watch them.
 import { app } from '../main.js';
 import { send, ask, on } from '../host.js';
-import { store } from '../store.js';
+import { store, save, changed } from '../store.js';
 import { library } from '../library.js';
 import { sound } from '../sound.js';
 import { BAR, STARTS, bars, asItem, askSite, askRoblox, widgets, KINDS, LOOKS, FONTS } from '../desk.js';
@@ -21,6 +21,7 @@ export function barSections(again) {
   for (const x of bars.all()) { const t = el(`<button role="radio" aria-checked="${x === b}"><b>${esc(bars.name(x))}</b><small>${x.enabled === false || (x === bars.main() && !x.enabled) ? 'Off' : `${spotName(x)}${{ desktop: ', only on the desktop', apps: ', not on the desktop' }[x.visibility] || ''}`}</small></button>`); t.onclick = () => { bar = bars.id(x); sound.play('toggle'); again(); }; tabs.append(t); }
   const plus = el(`<button class="plus"><b>${icon('plus')} Another bar</b><small>With its own apps and look</small></button>`); plus.onclick = () => menu(plus, Object.entries(STARTS).map(([k, [n, say]]) => ({ label: n, sub: say, run: () => { bar = bars.add(k).id; again(); } }))); tabs.append(plus);
   return [
+    ['', [flip({ get: () => store.own.taskbar?.on !== false, set: (v) => { (store.own.taskbar ||= { on: true }).on = v; save(); changed('taskbar'); }, std: true }, 'Taskbar on the main menu', 'Your open windows, pinned apps, sound and clock inside skyvaint utility. Drag it anywhere; right-click it for more.', { words: 'windows taskbar nexus inside' })]],
     ['', [tabs, dock(b, again), { title: 'What is on the NEXUS bars', text: 'Add, arrange and change the icons.', words: 'nexus dock apps icons shortcuts', jump: true }]],
     ['Where and when', [
       flip({ get: () => !!b.enabled, set: (v) => { b.enabled = v; bars.keep(); }, std: undefined }, 'Show this bar', '', { re: true, words: 'nexus dock' }),

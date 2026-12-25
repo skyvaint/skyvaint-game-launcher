@@ -2103,6 +2103,7 @@ public sealed partial class MainForm : Form
 			pageReady = true;
 			menuUp = false;
 			if (!woke && !quiet) TakeLinks();
+			PhoneStart();
 			StartupGuard.Reached();
 			// Each part is fetched on its own: one failing (a scan, a store that isn't installed the way we expect on
 			// someone else's PC) must not stop the page from starting, or the screen stays black.
@@ -2244,7 +2245,7 @@ public sealed partial class MainForm : Form
 			Quit();
 			break;
 		default:
-			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnAnimatingMessage(m) && !OnMcpMessage(m) && !OnLinkMessage(m) && !OnFriendMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnRiotMessage(m) && !OnPeopleMessage(m) && !OnAlarmMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
+			if (!OnNetMessage(m) && !OnLibMessage(m) && !OnCodeMessage(m) && !OnAnimatingMessage(m) && !OnMcpMessage(m) && !OnLinkMessage(m) && !OnTaskbarMessage(m) && !OnPhoneMessage(m) && !OnFriendMessage(m) && !OnExtensionMessage(m) && !OnSkyvaintMessage(m) && !OnFixMessage(m) && !OnWorkMessage(m) && !OnConsoleMessage(m) && !OnAccountMessage(m) && !OnRiotMessage(m) && !OnPeopleMessage(m) && !OnAlarmMessage(m) && !OnInstallMessage(m) && !OnRainmeterMessage(m) && !OnLedMessage(m) && !OnDesktopMessage(m) && !OnLaunchSeqMessage(m) && !OnLibraryMessage(m) && !OnAssetMessage(m) && !OnScreenMessage(m) && !OnTaskMessage(m) && !OnExtraMessage(m) && !OnFeedsMessage(m) && !OnSocialMessage(m) && !OnUpdateMessage(m) && !OnSetupMessage(m) && !OnBudokaiMessage(m) && !OnCareMessage(m))
 			{
 				OnClipMessage(m);
 			}
@@ -3140,6 +3141,8 @@ public sealed partial class MainForm : Form
 			{
 				SetMode("mini");
 			});
+			// The same versions and repairs as Extras, Fix, for when the page does not start.
+			Add(menu, "Fix launcher…", OpenFixWindow);
 			menu.Items.Add(new ToolStripSeparator());
 			foreach (JsonObject current in (from g in Games()
 				orderby StatFor(g["id"]?.ToString() ?? "")["lastPlayed"]?.GetValue<long>() ?? 0 descending
@@ -3166,8 +3169,6 @@ public sealed partial class MainForm : Form
 				// The page writes the hours down; it is woken for that if it was closed.
 				Add(menu, "Stop the timer" + (timerText != "" ? ": " + timerText : ""), delegate { Send(new JsonObject { ["type"] = "timerStop" }); });
 			}
-			// The same versions and repairs as Extras, Fix, for when the page does not start.
-			Add(menu, "Fix skyvaint utility…", OpenFixWindow);
 			Add(menu, "Quit", Quit);
 		};
 		tray.Icon = MakeIcon(32);

@@ -257,7 +257,7 @@ function keepFocus(list, fill) { const a = document.activeElement, k = a && list
 // Old section out, new one in; the direction follows the order of the sections.
 function swap(n, dir = 0, quiet) {
   for (const o of [...ui.stage.children]) { if (o.classList.contains('gone')) continue; o.classList.add('gone'); if (still() || quiet || !n) { o.remove(); continue; } o.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-dir * 2}rem)` }], { duration: 110, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(() => o.remove(), () => o.remove()); }
-  if (!n) return; if (quiet) n.classList.add('hush'); ui.stage.append(n);
+  if (!n) return; if (quiet) n.classList.add('nofade'); ui.stage.append(n);
   if (!still() && !quiet) n.animate([{ opacity: 0, transform: `translateX(${dir * 3}rem)` }, { opacity: 1, transform: 'none' }], { delay: 100, fill: 'backwards', duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 function show(v, quiet) {
@@ -268,7 +268,7 @@ function show(v, quiet) {
   draw(); foot();
 }
 function stepView(d) { const vs = views().map((x) => x[0]), i = vs.indexOf(page); show(vs[(i + d + vs.length) % vs.length]); }
-function viewTabs(v, quiet) { return views().map(([id, label, ic], i) => { const b = el(`<button class="bx-v ${id === v ? 'on' : ''} ${quiet ? 'hush' : ''}" role="tab" aria-selected="${id === v}" style="--i:${i}">${icon(ic)}<span>${esc(id === 'web' && !(cur() || {}).url ? 'New tab' : label)}</span></button>`); b.onclick = () => { if (page !== id) show(id); }; return hover(b); }); }
+function viewTabs(v, quiet) { return views().map(([id, label, ic], i) => { const b = el(`<button class="bx-v ${id === v ? 'on' : ''} ${quiet ? 'nofade' : ''}" role="tab" aria-selected="${id === v}" style="--i:${i}">${icon(ic)}<span>${esc(id === 'web' && !(cur() || {}).url ? 'New tab' : label)}</span></button>`); b.onclick = () => { if (page !== id) show(id); }; return hover(b); }); }
 
 // The frame of a section: the sections, a heading that decodes, numbers that count, and the section's own buttons.
 function pageOf(v, { title, sub = '', stats = [], acts = [] }) {
@@ -320,7 +320,7 @@ function pTabs() {
     button('Close the sleeping ones', async () => { const l = S.tabs.filter((t) => t.sleeping && t.id !== S.active); if (!l.length) return toast('No tab is asleep'); if (await confirm(`Close ${fmt.plural(l.length, 'sleeping tab')}?`, 'Ctrl+Shift+T opens them again, one by one.', 'Close them')) web('closeMany', { ids: l.map((t) => t.id) }); }, { ic: 'x', quiet: true }),
   ] });
   const grid = el('<div class="bx-tg" role="list"></div>');
-  const fill = (hush) => keepFocus(grid, () => { const l = S.tabs.filter((t) => !q || (t.title + ' ' + t.url).toLowerCase().includes(q)); grid.classList.toggle('hush', !!hush); grid.replaceChildren(...l.map(tile)); if (!l.length) grid.append(empty(q ? 'No open tab matches.' : 'No tabs are open.')); N().forEach((v, i) => P.set(i, v)); });
+  const fill = (hush) => keepFocus(grid, () => { const l = S.tabs.filter((t) => !q || (t.title + ' ' + t.url).toLowerCase().includes(q)); grid.classList.toggle('nofade', !!hush); grid.replaceChildren(...l.map(tile)); if (!l.length) grid.append(empty(q ? 'No open tab matches.' : 'No tabs are open.')); N().forEach((v, i) => P.set(i, v)); });
   const tile = (t, i) => {
     const n = hover(el(`<div class="bx-tt alt0 ${t.id === S.active ? 'on' : ''} ${t.sleeping ? 'zz' : ''}" role="listitem" tabindex="0" data-k="${esc(t.id)}" style="--i:${Math.min(i, 18)}" title="${esc(t.url || 'New tab')}"><span class="bx-orb">${t.loading ? '<i class="spin"></i>' : t.url ? pic(t, 'big') : icon('aurora', 'fav big')}</span><span class="bx-tx"><b class="cut">${esc(t.title || host(t.url) || 'New tab')}</b><small class="cut">${esc([host(t.url) || 'New tab', t.id === S.active && 'in front', t.sleeping && 'asleep', t.audible && !t.muted && 'playing', t.muted && 'muted', t.zoom && t.zoom !== 1 && `${Math.round(t.zoom * 100)}%`].filter(Boolean).join(' · '))}</small></span><span class="bx-ta"></span></div>`));
     const sl = iconButton('moon', 'Put it to sleep', (b, e) => { e.stopPropagation(); web('sleep', { id: t.id }); sound.play('toggle'); }); sl.disabled = t.sleeping || !t.url || t.id === S.active;
@@ -337,7 +337,7 @@ function pBookmarks() {
   const wrap = el('<div class="bx-two"><aside class="bx-fl" role="tablist" aria-label="Folders"></aside><section><div class="bx-bt"></div><div class="bx-ls" role="list"></div></section></div>'), side = $('aside', wrap), top = $('.bx-bt', wrap), list = $('.bx-ls', wrap), facts = el('<div class="bx-facts"></div>');
   top.append(field('Search bookmarks', (v) => { q = v; fill(true); }), facts);
   const fill = (hush) => {
-    const fs = folders(); if (bmFolder && !fs.includes(bmFolder)) bmFolder = null; const none = S.bookmarks.filter((b) => !b.folder).length; wrap.classList.toggle('hush', !!hush);
+    const fs = folders(); if (bmFolder && !fs.includes(bmFolder)) bmFolder = null; const none = S.bookmarks.filter((b) => !b.folder).length; wrap.classList.toggle('nofade', !!hush);
     const fb = (k, label, n, ic) => { const b = hover(el(`<button class="bx-fo ${bmFolder === k ? 'on' : ''}" role="tab" aria-selected="${bmFolder === k}" data-k="f:${esc(k ?? '*')}">${icon(ic)}<span class="cut grow">${esc(label)}</span><small class="num">${n}</small></button>`)); b.onclick = () => { if (bmFolder === k) return; bmFolder = k; sound.play('nav'); fill(true); }; return b; };
     keepFocus(side, () => side.replaceChildren(fb(null, 'All bookmarks', S.bookmarks.length, 'bookmark'), ...fs.map((f) => fb(f, f, S.bookmarks.filter((b) => b.folder === f).length, 'folder')), ...(none && fs.length ? [fb('', 'Not in a folder', none, 'list')] : [])));
     const l = S.bookmarks.filter((b) => (bmFolder === null || (b.folder || '') === bmFolder) && (!q || (b.title + ' ' + b.url + ' ' + (b.folder || '')).toLowerCase().includes(q)));
@@ -463,7 +463,7 @@ function pImport() {
 function pExtensions() {
   const P = pageOf('extensions', { title: 'Extensions', sub: 'Unpacked extensions from a folder on this PC. They work in every tab. Only add ones you trust.', stats: [[exts.length, 'added'], [exts.filter((x) => x.on !== false).length, 'on']], acts: [button('Add from a folder', async () => { const f = await ask('pickFile', { kind: 'folder' }, { reply: 'filePicked', wait: 0 }).catch(() => ({})); if (f.path) { send('webExtension', { op: 'add', path: f.path }); sound.play('confirm'); } }, { ic: 'plus', main: true })] });
   const list = el('<div class="bx-ls" role="list"></div>');
-  const fill = (hush) => keepFocus(list, () => { list.classList.toggle('hush', !!hush); list.replaceChildren(...exts.map((x, i) => { const r = hover(el(`<div class="bx-r" role="listitem" data-k="${esc(x.id)}" style="--i:${Math.min(i, 14)}"><span class="bx-orb sm">${icon('plug', 'fav')}</span><span class="bx-tx"><b class="cut">${esc(x.name || x.id)}</b><small class="cut ${x.error ? 'bad' : ''}">${esc(x.error || x.path || '')}</small></span><span class="bx-ta"></span></div>`)); $('.bx-ta', r).append(toggle(x.on !== false, (v) => send('webExtension', { op: 'on', id: x.id, on: v }), x.name), iconButton('trash', 'Remove', async () => { if (await confirm(`Remove ${x.name}?`, 'Its folder stays on this PC.', 'Remove it')) { send('webExtension', { op: 'remove', id: x.id }); sound.play('back'); } })); return r; })); if (!exts.length) list.append(empty('No extensions yet. Unpack one into a folder (it has a manifest.json) and add that folder.')); P.set(0, exts.length); P.set(1, exts.filter((x) => x.on !== false).length); });
+  const fill = (hush) => keepFocus(list, () => { list.classList.toggle('nofade', !!hush); list.replaceChildren(...exts.map((x, i) => { const r = hover(el(`<div class="bx-r" role="listitem" data-k="${esc(x.id)}" style="--i:${Math.min(i, 14)}"><span class="bx-orb sm">${icon('plug', 'fav')}</span><span class="bx-tx"><b class="cut">${esc(x.name || x.id)}</b><small class="cut ${x.error ? 'bad' : ''}">${esc(x.error || x.path || '')}</small></span><span class="bx-ta"></span></div>`)); $('.bx-ta', r).append(toggle(x.on !== false, (v) => send('webExtension', { op: 'on', id: x.id, on: v }), x.name), iconButton('trash', 'Remove', async () => { if (await confirm(`Remove ${x.name}?`, 'Its folder stays on this PC.', 'Remove it')) { send('webExtension', { op: 'remove', id: x.id }); sound.play('back'); } })); return r; })); if (!exts.length) list.append(empty('No extensions yet. Unpack one into a folder (it has a manifest.json) and add that folder.')); P.set(0, exts.length); P.set(1, exts.filter((x) => x.on !== false).length); });
   P.b.append(list); fill(); send('webExtension', { op: 'list' }); refresh = () => fill(true); return P.n;
 }
 

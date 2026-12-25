@@ -1,6 +1,6 @@
 // The main menu: six words, the chosen one lit, with one true line about that place underneath. The points of light on
 // the left take a shape for each word.
-import { store, watch, loadWork, has } from './store.js';
+import { store, save, watch, loadWork, has } from './store.js';
 import { library, thumb, isVideo, hue } from './library.js';
 import { start } from './launch.js';
 import { sky } from './sky.js';
@@ -10,10 +10,14 @@ import { send, on } from './host.js';
 import { planet } from './planet.js';
 import { scramble } from './fx.js';
 import { turning } from './spin.js';
+import { menuStyle, creator, wordParts, wordsMove, placeWords } from './creator.js';
+import { panels } from './panels.js';
 
-export const NAMES = { browser: 'Browser', games: 'Games', roblox: 'Roblox', friends: 'Friends', media: 'Media', lab: 'Lab', classes: 'Classes', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras', settings: 'Settings' };
+export const NAMES = { browser: 'Browser', games: 'Games', friends: 'Friends', settings: 'Settings', roblox: 'Roblox', media: 'Media', lab: 'Lab', classes: 'Classes', stats: 'Stats', work: 'Work', console: 'Console', extras: 'Extras' };
 const SHAPE = { browser: 1, games: 2, roblox: 4, friends: 2, media: 3, lab: 1, classes: 6, stats: 5, work: 3, console: 4, extras: 5, settings: 6 };
-const orbit = () => !['list', 'row'].includes(store.own.look.menu), row = () => store.own.look.menu === 'row';
+const orbit = () => !['list', 'row', 'words'].includes(menuStyle()), row = () => menuStyle() === 'row', mine = () => menuStyle() === 'words';
+// Friends and Settings moved up, once; where you put them after that is yours.
+function moveUp() { const l = store.own.look; if (l.orderV) return; l.orderV = 1; const rest = l.order.filter((p) => p !== 'friends' && p !== 'settings'), i = rest.indexOf('games'); rest.splice(i < 0 ? Math.min(2, rest.length) : i + 1, 0, 'friends', 'settings'); l.order = rest; save(); }
 export const GLYPH = { browser: 'globe', games: 'pad', roblox: 'roblox', friends: 'users', media: 'film', lab: 'wand', classes: 'cap', stats: 'chart', work: 'board', console: 'disc', extras: 'layers', settings: 'gear' };
 // Your own order; a place that is new since you arranged it stands behind the one it follows by default.
 const DEFAULT = Object.keys(NAMES);
@@ -58,28 +62,29 @@ function paintLine(fresh) { const n = $('.word.on small span'); if (n) { const t
 export function pick(name, quiet, strong) {
   if (!NAMES[name]) return; const was = chosen; chosen = name;
   for (const w of $$('.word')) { const yes = w.dataset.p === name; w.classList.toggle('on', yes); w.tabIndex = yes ? 0 : -1; w.setAttribute('aria-current', yes); }
+  if (mine()) { placeWords($('#words'), creator.now, order().indexOf(name), { pick: (i) => pick(order()[i]), free: () => !document.querySelector('#layers > *') }); if (was !== name) { const b = $('.word.on'); b?.classList.remove('cut'); void b?.offsetWidth; b?.classList.add('cut'); } }
   paintLine(was !== name); if (store.own.sky.form !== false) sky.form(SHAPE[name]);
-  if (planet.on && was !== name) planet.pick(order().indexOf(name), strong);
+  if (planet.on && was !== name) planet.pick(order().indexOf(name), strong); if (was !== name && !$('#home').hidden) panels.word(order().indexOf(name));
   if (!quiet && was !== name) sound.play('nav');
 }
 
 // The mouse wheel turns the ring, one word a notch.
 let wheelAt = 0;
-addEventListener('wheel', (e) => { if (!planet.on || $('#home').hidden || document.querySelector('#layers > *') || Math.abs(e.deltaY) < 4) return; const now = performance.now(); if (now - wheelAt < 140) return; wheelAt = now; if (turning(e.deltaY > 0 ? 1 : -1, settle)) return; const l = order(), i = l.indexOf(chosen); pick(l[(i + (e.deltaY > 0 ? 1 : -1) + l.length) % l.length]); }, { passive: true });
+addEventListener('wheel', (e) => { if (!(planet.on || mine()) || $('#home').hidden || document.querySelector('#layers > *') || Math.abs(e.deltaY) < 4) return; const now = performance.now(); if (now - wheelAt < 140) return; wheelAt = now; if (turning(e.deltaY > 0 ? 1 : -1, settle)) return; const l = order(), i = l.indexOf(chosen); pick(l[(i + (e.deltaY > 0 ? 1 : -1) + l.length) % l.length]); }, { passive: true });
 
 // The ring was let go after running by itself: the word it stopped at is the chosen one.
 function settle(i) { const p = order()[i]; if (!p) return; if (p !== chosen) pick(p, true); $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); }
 
 export const menu = {
-  init(open) { go = open; watch('running', paintLine); watch('stats', paintLine); watch('work', () => { paintLine(); side(); }); watch('accounts', side); watch('look', () => { if (!$('#home').hidden) this.show(false); }); },
+  init(open) { go = open; moveUp(); $('#home').addEventListener('click', (e) => { if (!panels.on || e.target.closest('button, a, input')) return; panels.click(e.clientX, e.clientY); sound.play('toggle'); }); watch('running', paintLine); watch('stats', paintLine); watch('work', () => { paintLine(); side(); }); watch('accounts', side); watch('look', () => { if (!$('#home').hidden) this.show(false); }); },
   get chosen() { return chosen; },
 
   show(enter = true) {
     const home = $('#home'), list = order(); if (!list.includes(chosen)) chosen = list[0];
     $('#words').replaceChildren(...list.map((p, i) => {
-      const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${row() ? `<i class="w-t">${icon(GLYPH[p])}</i>` : ''}${NAMES[p]}<small><span></span></small></button>`);
+      const b = el(`<button class="word" data-p="${p}" style="--i:${i}">${row() ? `<i class="w-t">${icon(GLYPH[p])}</i>` : ''}${NAMES[p]}${mine() ? wordParts(p, i, icon(GLYPH[p])) : ''}<small><span></span></small></button>`);
       // Round the planet a word under the pointer would move away from it, so passing over one only lights it up.
-      b.onpointermove = () => { if (!orbit() && chosen !== p && document.body.dataset.input === 'mouse') pick(p); };
+      b.onpointermove = () => { if (!orbit() && !(mine() && wordsMove()) && chosen !== p && document.body.dataset.input === 'mouse') pick(p); };
       b.onfocus = () => { if (chosen !== p) pick(p); };
       b.onmousedown = (e) => { if (orbit()) e.preventDefault(); }; // or the focus alone would turn the ring away from under the pointer
       b.onclick = () => { if (opening) return; once(); pick(p, true); // one click opens the word that was clicked, wherever it stands on the ring
@@ -88,9 +93,9 @@ export const menu = {
     }));
     home.classList.toggle('tiles', row()); $('#lately')?.remove(); if (row()) lately(home);
     home.hidden = false; home.classList.toggle('enter', enter); if (enter) setTimeout(() => home.classList.remove('enter'), 1600);
-    sky.bare(orbit() || row()); sky.place('menu'); pick(chosen, true); // bare first, or the sky's own shapes flash up
+    sky.bare(orbit() || row() || mine()); sky.place('menu'); pick(chosen, true); // bare first, or the sky's own shapes flash up
     // By the next frame the menu may have changed again: then this one no longer counts.
-    if (orbit()) { const words = [...$('#words').children]; requestAnimationFrame(() => { if (orbit() && words[0]?.isConnected && !home.hidden) planet.show(home, words, list.indexOf(chosen), enter); }); } else { planet.off(home); if (row()) sky.bare(true); } tick(); side(); clearInterval(clock); clock = setInterval(tick, 1000);
+    if (orbit()) { const words = [...$('#words').children]; requestAnimationFrame(() => { if (orbit() && words[0]?.isConnected && !home.hidden) planet.show(home, words, list.indexOf(chosen), enter); }); } else { planet.off(home); if (row() || mine()) sky.bare(true); } tick(); side(); clearInterval(clock); clock = setInterval(tick, 1000);
     $(`.word[data-p="${chosen}"]`)?.focus({ preventScroll: true }); loadWork();
   },
   hide() { clearInterval(clock); planet.hide(); $('#home').hidden = true; },

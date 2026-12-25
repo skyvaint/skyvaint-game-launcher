@@ -14,6 +14,8 @@ import * as backdrop from './backdrop.js';
 import { asks, choose, dress } from './who.js';
 import { gather, squarePoints } from './orbs.js';
 import { fx, scramble } from './fx.js';
+import { creator, whole } from './creator.js';
+import { panels, stage as openStage } from './panels.js';
 
 let view = null, timer = 0;
 export const launching = () => !!view;
@@ -76,28 +78,37 @@ export async function disc(d, system) {
 // name has shown, unless the game covers the whole screen.
 let DIVE = 2500, MERGE = 3400, SHOWN = 5600; let since = 0, stage = 0, dive = 0, last = [];
 const launchLook = () => (store.own.launch ||= {}), sign = () => (launchLook().sign ?? 'skyvaint').slice(0, 24);
-function show(item, sub) {
+// A game start of your own (Extras, Custom creator): the theme with its colours and its picture for this game, or null.
+let own1 = null;
+function ownStart(theme, world, pic) {
+  const t = theme ? whole(theme) : creator.now && whole(creator.now), l = t?.launch; if (!l?.on || still()) return null;
+  const art = l.pic === 'game' ? [world || pic].filter(Boolean).map((u) => ({ u, cut: 'none' })) : l.pic === 'own' && l.u ? [{ u: l.u }] : t.art, a = l.a || t.aura.a, b = l.b || t.aura.b;
+  return { ...t, art, x: t.layout === 'hero' ? 0.5 + (t.x < 0.5 ? -0.17 : 0.17) : 0.5, y: 0.52, layout: l.kind === 'panels' && ['hero', 'full'].includes(t.layout) ? 'wall' : l.pic === 'game' && t.layout === 'hero' ? 'full' : t.layout, change: 'off', aura: { ...t.aura, on: true, a, b }, back: { ...t.back, kind: 'solid', lines: Math.max(0.3, t.back.lines), linesColor: b }, launch: { ...l, a, b } };
+}
+function show(item, sub, theme) {
   const own = launchLook(), rate = own.kind === 'short' ? 1.7 : 1; [DIVE, MERGE, SHOWN] = [2500 / rate, 3400 / rate, 5600 / rate];
   const g = item.ref || {}, pic = item.kind === 'game' ? art(g, 'icon') || art(g, 'cover') || art(g, 'hero') : g.icon || item.wide || '';
   const world = (item.kind === 'game' ? art(g, 'hero') || art(g, 'wide') : item.wide || g.thumb) || '';
+  const mt = ownStart(theme, world && thumb(world, 1600), pic && thumb(pic, 512)); own1 = null;
   const letters = [...String(item.name)].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
   const mono = esc(String(item.name).split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase());
   const node = el(`<div class="send lx" role="status">
     <div class="send-pic" ${pic ? `style="background-image:url('${esc(thumb(pic, 512))}')"` : ''}></div>
-    ${own.picture && (world || pic) ? `<div class="lx-world ${world ? '' : 'soft'}" aria-hidden="true"><i style="background-image:url('${esc(thumb(world || pic, 1600))}')"></i></div>` : ''}<p class="lx-hud" aria-hidden="true">Starting</p>
+    ${own.picture && (world || pic) ? `<div class="lx-world ${world ? '' : 'soft'}" aria-hidden="true"><i style="background-image:url('${esc(thumb(world || pic, 1600))}')"></i></div>` : ''}<p class="lx-hud" aria-hidden="true">Starting</p>${mt?.launch.say ? `<div class="lx-say ${mt.x < 0.5 ? '' : 'left'}" aria-hidden="true">${[...mt.launch.say.slice(0, 12)].map((c, i) => `<span style="--i:${i}">${esc(c)}</span>`).join('')}</div>` : ''}
     <div class="send-in"><div class="lx-logo">${pic ? `<img src="${esc(thumb(pic, 512))}" alt="">` : `<b>${mono}</b>`}</div>
       <h2 class="lx-name" aria-label="${esc(item.name)}">${letters}</h2><p class="dim lx-sub">${esc(sub)}</p><p class="send-line">Starting</p>
       <div class="send-acts"><button class="btn quiet" data-hide>Leave it in the background</button></div></div>
     <div class="lx-end" aria-hidden="true"><p>${[...sign()].map((c, i, l) => `<span style="--i:${i};--c:${(i - (l.length - 1) / 2).toFixed(1)}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</p></div></div>`);
-  document.body.classList.add('sending'); const full = fx.gpu && !still() && own.kind !== 'plain'; input.deaf('launch', true); since = performance.now(); clearTimeout(stage); clearTimeout(dive); if (full) node.classList.add('saturn'); sky.place(full ? 'sky' : 'send'); sound.hold(true); mix.quiet(true); backdrop.hold('send', true); if (!full) sound.play('launch'); sound.swell(1); rumble(0.8, 260); fx.place('send');
+  document.body.classList.add('sending'); const full = mt ? true : fx.gpu && !still() && own.kind !== 'plain'; if (mt) { node.classList.add('mine-start'); node.style.setProperty('--say', mt.launch.b); node.style.setProperty('--ice', mt.launch.b); node.style.setProperty('--violet', mt.launch.a); } input.deaf('launch', true); since = performance.now(); clearTimeout(stage); clearTimeout(dive); if (full) node.classList.add('saturn'); sky.place(full ? 'sky' : 'send'); sound.hold(true); mix.quiet(true); backdrop.hold('send', true); if (!full) sound.play('launch'); if (mt?.launch.sound) sound.file(mt.launch.sound); else sound.swell(1); rumble(0.8, 260); fx.place(mt ? 'browser' : 'send'); panels.hold('send', true);
   send('launchSequence', { start: Date.now(), textAt: full ? MERGE + 700 : 400, hold: full ? SHOWN - MERGE - 700 : 900, fade: 700, screens: false, ending: own.ending !== false });
   view = layer(node, { action: (a) => { if (a === 'back') { if (!view?.ending) hide(); return true; } return a !== 'ok'; }, onClose: () => {} });
   $('[data-hide]', node).onclick = hide;
+  if (mt) { own1 = openStage(node, { cls: 'pn-launch', before: $('.send-in', node) }); const st = own1, t0 = performance.now(); st.set(mt); Promise.race([st.loaded(), new Promise((ok) => setTimeout(ok, 700))]).then(() => { if (own1 === st) st.play({ how: mt.launch.kind, merge: Math.max(0.8, (MERGE - (performance.now() - t0)) / 1000), a: mt.launch.a, b: mt.launch.b }); }); }
   requestAnimationFrame(() => {
     node.classList.add('in'); const logo = $('.lx-logo', node), r = logo.getBoundingClientRect(), side = r.width || 160;
     const at = () => { const b = logo.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, s: 1 }; };
-    const c = at(); if (full) fx.launch(c.x, c.y, innerHeight * 0.15, { streaks: own.streaks === true, rate });
-    const form = () => { if (!view || view.el !== node) return; if (full) { sound.play('launch'); rumble(1, 320); }
+    const c = at(); if (full && !mt) fx.launch(c.x, c.y, innerHeight * 0.15, { streaks: own.streaks === true, rate });
+    const form = () => { if (!view || view.el !== node) return; if (full) { if (!mt?.launch.sound) sound.play('launch'); rumble(1, 320); }
       const formed = () => { if (view?.el !== node) return; node.classList.add('formed'); const sl = $('.lx-sub', node); if (sl && sl.textContent) scramble(sl, sl.textContent, { speed: 1.2 }); };
       if (full) formed(); else gather([{ pts: squarePoints(side), at, arrive: formed }], { from: 'edges', dur: 1350, hold: 200, fade: 600 }); };
     if (full) { dive = setTimeout(() => { if (view?.el !== node) return; node.classList.add('dive'); sound.swell(0.2); rumble(0.5, 700); }, DIVE); stage = setTimeout(form, MERGE); } else form();
@@ -109,7 +120,7 @@ const left = (ms) => Math.max(ms, view && view.el.classList.contains('saturn') ?
 function ending() {
   if (!view || view.ending) return; const v = view, n = v.el, big = n.classList.contains('saturn'); v.ending = true; clearTimeout(timer); input.deaf('ending', true);
   const at = (ms, fn) => last.push(setTimeout(() => { if (view === v) fn(); }, ms)), wait = Math.max(0, (big ? SHOWN : 1400) - (performance.now() - since)), t = big ? 1900 : 0;
-  at(wait, () => { n.classList.add('swarm'); if (big) { fx.launchOut(); sound.swell(0.45); } });
+  at(wait, () => { n.classList.add('swarm'); if (big) { if (own1) own1.out(); else fx.launchOut(); sound.swell(0.45); } });
   at(wait + t, () => { n.classList.add('black'); if (!big) sound.swell(0.3); });
   if (sign()) at(wait + t + 650, () => { n.classList.add('signed'); sound.play('star'); });
   const out = wait + t + (sign() ? 2500 : 800); at(out, () => { n.classList.add('gone'); send('launchEnded'); }); at(out + 2600, end);
@@ -117,10 +128,10 @@ function ending() {
 const arm = (s) => { clearTimeout(timer); timer = setTimeout(end, s * 1000); };
 function hide() { send('launchSkip'); end(); }
 // The whole of it with no game behind it, from Settings.
-export function rehearse() { if (view) return; const x = library.recent(1)[0] || library.all().find((g) => g.kind === 'game'); show(x || { name: 'Your game', kind: 'app', ref: {} }, 'Only a look'); setTimeout(() => { if (view) { line('Here it is', 'good'); ready(); } }, 2600); }
+export function rehearse(theme) { if (view) return; const x = library.recent(1)[0] || library.all().find((g) => g.kind === 'game'); show(x || { name: 'Your game', kind: 'app', ref: {} }, 'Only a look', theme?.launch ? theme : null); setTimeout(() => { if (view) { line('Here it is', 'good'); ready(); } }, 2600); }
 export function end() {
-  if (!view) return; last.forEach(clearTimeout); last = []; input.deaf('launch', false); input.deaf('ending', false); clearTimeout(timer); clearTimeout(stage); clearTimeout(dive); fx.launchEnd(); send('launchSequenceEnd'); const v = view; view = null; v.el.classList.remove('in'); document.body.classList.remove('sending'); sound.hold(false); mix.quiet(false); backdrop.hold('send', false);
-  setTimeout(() => v.close(), 420); dispatchEvent(new Event('launched'));
+  if (!view) return; last.forEach(clearTimeout); last = []; input.deaf('launch', false); input.deaf('ending', false); clearTimeout(timer); clearTimeout(stage); clearTimeout(dive); fx.launchEnd(); send('launchSequenceEnd'); const v = view; view = null; v.el.classList.remove('in'); document.body.classList.remove('sending'); sound.hold(false); mix.quiet(false); backdrop.hold('send', false); panels.hold('send', false); const st = own1; own1 = null;
+  setTimeout(() => { v.close(); st?.stop(); }, 420); dispatchEvent(new Event('launched'));
 }
 
 on('launchStep', (m) => line(m.text));

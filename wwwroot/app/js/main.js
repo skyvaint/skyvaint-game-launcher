@@ -28,6 +28,9 @@ import * as alarms from './alarms.js';
 import * as stream from './stream.js';
 import * as keymap from './keymap.js';
 import * as rail from './rail.js';
+import * as taskbar from './taskbar.js';
+import { creator, whole, dress as dressMenu, menuStyle } from './creator.js';
+import { panels } from './panels.js';
 import { start } from './launch.js';
 
 const PLACES = {
@@ -56,10 +59,14 @@ export function look() {
   const s = { sky: o.look.aurora ? o.sky.kind : 'void', colors: pal.colors || mine, intensity: o.sky.intensity, speed: calm ? 0.15 : o.sky.speed, stars: o.sky.stars, vignette: o.sky.vignette, glow: o.sky.glow, quality: lighter ? 'low' : o.sky.quality, fps: o.sky.fps, sharp: o.sky.sharp, react: o.sky.react, reduce: calm };
   if (sky.worker) sky.configure(s);
   toDesk(hues.accent, hues.extra);
-  const w = o.planet; looks.shape(); looks.eyes(); pointer.dress(light); backdrop.dress(light, calm); stream.apply();
+  const w = o.planet; looks.shape(); looks.eyes(); pointer.dress(light); backdrop.dress(light, calm); dressMenu(calm); holdPanels(); stream.apply();
   fx.init(light); fx.configure({ colors: light, level: o.look.vfx || 'full', calm, world: { kind: Math.max(0, KINDS.indexOf(w.kind)), ring: Math.max(0, RINGS.indexOf(w.ring)), speed: w.speed, field: w.field, dust: w.dust, stars: w.stars, comets: w.comets, glow: w.glow, lens: w.lens } });
   return s;
 }
+
+// A menu of your own (Extras, Custom creator) covers the sky; behind the places it is only there if you want it.
+function holdPanels() { const t = creator.now, p = t ? whole(t) : null; panels.hold('place', here === 'browser' || (!!here && !(p?.places > 0))); sky.hold('panels', !!p && p.back.kind !== 'clear' && panels.on); }
+const fxAt = (n) => (n === 'menu' && menuStyle() === 'words' ? 'browser' : n);
 
 // ---- moving around
 const css = (name) => { if (!sheets.has(name)) sheets.set(name, new Promise((ok) => { const l = el(`<link rel="stylesheet" href="css/${name}.css">`); l.onload = () => { gateHover(); looks.sheetCame(); ok(); }; l.onerror = ok; document.head.append(l); })); return sheets.get(name); };
@@ -94,9 +101,9 @@ export async function go(name, view, args = {}) {
     const done = change(() => {
       if (word) word.style.viewTransitionName = ''; if (part) part.close?.(); menu.hide();
       here = name; part = m.default; document.body.dataset.place = name; document.body.classList.toggle('bare', !!part.bare); root.hidden = false; root.className = 'in-' + name;
-      input.screen = part; input.raw = part.raw || null; part.open(root, { view, ...args }); rail.draw(); const t = $('.title', root); if (t) t.style.viewTransitionName = 'word'; foot();
+      input.screen = part; input.raw = part.raw || null; part.open(root, { view, ...args }); rail.draw(); taskbar.draw(); const t = $('.title', root); if (t) t.style.viewTransitionName = 'word'; foot();
     }, 'in');
-    backdrop.hold('browser', name === 'browser'); if (!m.default.ownSky) sky.place(name); fx.place(name); sound.play('open'); send('where', { place: name, view: view || '' }); await done;
+    backdrop.hold('browser', name === 'browser'); holdPanels(); if (!m.default.ownSky) sky.place(name); fx.place(name); sound.play('open'); send('where', { place: name, view: view || '' }); await done;
     const t = $('.title', root); if (t) t.style.viewTransitionName = '';
   } catch (e) { toast(`${NAMES[name]} didn't open: ${e.message}`, 'bad'); throw e; } finally { moving = false; }
 }
@@ -106,7 +113,7 @@ export async function home(enter = false) {
   if (t) t.style.viewTransitionName = 'word';
   await change(() => {
     if (t) t.style.viewTransitionName = ''; part?.close?.(); here = null; part = null; root.hidden = true; root.replaceChildren(); document.body.classList.remove('bare'); delete document.body.dataset.place;
-    input.screen = menu; input.raw = null; rail.draw(); pick(was, true); menu.show(false); fx.place('menu'); backdrop.hold('browser', false); send('where', {}); const w = $(`.word[data-p="${was}"]`); if (w) { w.style.viewTransitionName = 'word'; setTimeout(() => (w.style.viewTransitionName = ''), 620); } foot();
+    input.screen = menu; input.raw = null; rail.draw(); taskbar.draw(); pick(was, true); menu.show(false); fx.place(fxAt('menu')); backdrop.hold('browser', false); holdPanels(); send('where', {}); const w = $(`.word[data-p="${was}"]`); if (w) { w.style.viewTransitionName = 'word'; setTimeout(() => (w.style.viewTransitionName = ''), 620); } foot();
   }, 'out');
 }
 export const app = { go, home, look, get place() { return here; }, finder, async rest() { if (here) await home(); rest.rest(); } };
@@ -150,8 +157,8 @@ on('memory', (m) => { if (!store.own.look.memory) return; let n = $('#mem'); if 
 on('init', (m) => {
   load(m); looks.tick(true); library.ready(); deskReady(); const s = look(); alarms.init(); send('streamWatch', { on: store.own.stream.auto !== false }); setInterval(() => looks.tick(), 20000); if (store.cfg.leds?.enabled) send('ledApply', { leds: store.cfg.leds, accent: store.cfg.theme.accent, accent2: store.cfg.theme.accent2 }); if (!sky.init($('#sky'), s)) document.body.classList.add('nosky');
   sky.on('none', () => document.body.classList.add('nosky')); sky.on('error', (e) => send('clientError', { text: e.text }));
-  sky.hold('hidden', document.hidden); menu.init(go); rail.init(app); input.screen = menu; document.body.dataset.native = native; vitals(); meter(); trophies.init(); rest.init(() => mode === 'home' && !here && !moving && !document.hidden && !layers.length && !$('#home').hidden && !document.querySelector('#tour, .sending'));
-  const enter = () => { document.body.classList.remove('cold'); fx.place('menu'); menu.show(!m.wake); foot(); send('menuShown'); sound.ready().then(() => { sound.ambient(true); mix.apply(); }); if (m.open) go(m.open.place, m.open.view, m.open.args || {}); if (library.added) toast(library.added === 1 ? 'One new game found on this PC' : `${library.added} new games found on this PC`); };
+  sky.hold('hidden', document.hidden); menu.init(go); rail.init(app); taskbar.init(app); input.screen = menu; document.body.dataset.native = native; vitals(); meter(); trophies.init(); rest.init(() => mode === 'home' && !here && !moving && !document.hidden && !layers.length && !$('#home').hidden && !document.querySelector('#tour, .sending'));
+  const enter = () => { document.body.classList.remove('cold'); fx.place(fxAt('menu')); menu.show(!m.wake); foot(); send('menuShown'); sound.ready().then(() => { sound.ambient(true); mix.apply(); }); if (m.open) go(m.open.place, m.open.view, m.open.args || {}); if (library.added) toast(library.added === 1 ? 'One new game found on this PC' : `${library.added} new games found on this PC`); };
   const kind = document.body.classList.contains('calm') || m.wake || m.link ? 'off' : store.own.boot.kind; if (m.mode === 'hidden') { enter(); return; }
   const begin = () => boot(kind, () => { enter(); if (m.fresh && !m.wake && !m.link) setTimeout(() => import('./tour.js').then((t) => t.invite()), 2600); });
   if (!m.curtain) return begin();
@@ -174,10 +181,10 @@ function meter() { const want = !!(store.own.sky.react > 0) && mode === 'home' &
 on('memoryPressure', (m) => { if (m.step === 'sky' && !lighter) { lighter = true; look(); toast('skyvaint utility used more memory than you allowed, so the sky is drawn lighter until the next start.'); } });
 on('leave', () => { document.body.classList.add('going'); }); on('mode', () => document.body.classList.remove('going'));
 on('openNexus', (m) => go('settings', 'bars', { bar: m.bar })); on('openMenu', () => home()); on('openWidgets', (m) => go('settings', 'widgets', { widget: m.id }));
-for (const k of ['sky', 'look', 'theme', 'back', 'planet', 'mouse', 'type', 'eyes', 'stream', 'streamAuto']) watch(k, () => { again ||= requestAnimationFrame(() => { again = 0; look(); rail.draw(); vitals(); meter(); }); });
+for (const k of ['sky', 'look', 'theme', 'back', 'planet', 'mouse', 'type', 'eyes', 'stream', 'streamAuto']) watch(k, () => { again ||= requestAnimationFrame(() => { again = 0; look(); rail.draw(); if (!here) fx.place(fxAt('menu')); vitals(); meter(); }); });
 watch('streamAuto', () => send('streamWatch', { on: store.own.stream.auto !== false }));
 // Lights: the shell draws the effect on your RGB devices through OpenRGB; the page only tells it the settings.
 const lights = () => { const l = store.cfg.leds; if (l) send('ledApply', { leds: l, accent: store.cfg.theme.accent, accent2: store.cfg.theme.accent2 }); };
 watch('leds', lights); watch('theme', lights); watch('sound', () => sound.apply());
-addEventListener('launched', () => { sky.place(here || 'menu'); fx.place(here || 'menu'); }); addEventListener('layers', () => { if (!layers.length) foot(); });
+addEventListener('launched', () => { sky.place(here || 'menu'); fx.place(fxAt(here || 'menu')); }); addEventListener('layers', () => { if (!layers.length) foot(); });
 send('ready'); export { frame, act };

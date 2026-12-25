@@ -38,6 +38,9 @@ Your settings and accounts are saved in `%APPDATA%\SkyvaintGameLauncher` on your
 - **Friends:** Roblox, Steam and Riot friends in one list, requests, and adding somebody
 - **Play with friends:** from any game, you host and friends join through Parsec with their own controller
 - **Controllers:** every button live, and custom bindings for skyvaint, PCSX2 and Dolphin
+- **Custom creator:** your own main menu from manga panels, drawings or photos, with an aura, pictures that change, and your own game start
+- **Taskbar on the main menu:** open windows, pinned apps, sound, battery and clock, wherever you drag it
+- **Phone (Android):** notifications, texts and calls in Friends, through the free KDE Connect app and your own network. Off until you pair a phone; first version
 - **Hear yourself:** your microphone played back to you, off until you switch it on
 - **Codex:** beside Claude wherever a brief is handed to an AI
 - **Wallpaper studio:** design the live wallpaper behind your desktop icons: flowing colours, pictures, GIFs, videos or slides, 20 moving scenes, a ringed planet, a clock or your own words, filters, a look for each screen, and 18 ready ones. Stands still while you play.
